@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/scene.schema.json",
+  "title": "SceneSpec",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "backdrop",
+    "camera",
+    "lighting",
+    "waypoints"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "backdrop": {
+      "enum": [
+        "room",
+        "outdoor",
+        "studio"
+      ]
+    },
+    "camera": {
+      "type": "object",
+      "required": [
+        "target",
+        "distance",
+        "height",
+        "focal_length"
+      ],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/vec3"
+        },
+        "distance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number"
+        },
+        "focal_length": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "lighting": {
+      "type": "object",
+      "required": [
+        "key_dir",
+        "accent_pos",
+        "accent_color",
+        "day_key",
+        "dusk_key",
+        "night_key",
+        "day_ambient",
+        "dusk_ambient",
+        "night_ambient"
+      ],
+      "properties": {
+        "key_dir": {
+          "$ref": "#/$defs/vec3"
+        },
+        "accent_pos": {
+          "$ref": "#/$defs/vec3"
+        },
+        "accent_color": {
+          "$ref": "#/$defs/vec3"
+        },
+        "day_key": {
+          "$ref": "#/$defs/vec3"
+        },
+        "dusk_key": {
+          "$ref": "#/$defs/vec3"
+        },
+        "night_key": {
+          "$ref": "#/$defs/vec3"
+        },
+        "day_ambient": {
+          "$ref": "#/$defs/vec3"
+        },
+        "dusk_ambient": {
+          "$ref": "#/$defs/vec3"
+        },
+        "night_ambient": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "additionalProperties": true
+    },
+    "waypoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "pos_xz",
+          "yaw"
+        ],
+        "properties": {
+          "pos_xz": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "yaw": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

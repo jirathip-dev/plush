@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/pose.schema.json",
+  "title": "PlushPoseLibrary",
+  "description": "A pose library: { name: pose } (BODY.md \u00a72). Every field is optional and defaults to the stand.",
+  "type": "object",
+  "additionalProperties": {
+    "$ref": "#/$defs/pose"
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "pose": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "view": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "lean": {
+          "type": "number"
+        },
+        "roll": {
+          "type": "number"
+        },
+        "splay": {
+          "type": "number"
+        },
+        "ankleL": {
+          "type": "number"
+        },
+        "ankleR": {
+          "type": "number"
+        },
+        "tail": {
+          "type": "number"
+        },
+        "elbowL": {
+          "type": "number"
+        },
+        "elbowR": {
+          "type": "number"
+        },
+        "kneeL": {
+          "type": "number"
+        },
+        "kneeR": {
+          "type": "number"
+        },
+        "squash": {
+          "type": "number"
+        },
+        "head": {
+          "$ref": "#/$defs/vec3"
+        },
+        "armL": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "armR": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "legL": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "legR": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "eyes": {
+          "enum": [
+            "open",
+            "shut",
+            "narrow",
+            "wide",
+            "happy",
+            "strain",
+            "sleepy"
+          ]
+        },
+        "tongue": {
+          "type": "boolean"
+        },
+        "mouth": {
+          "type": "boolean"
+        },
+        "chalky": {
+          "type": "boolean"
+        },
+        "lie": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

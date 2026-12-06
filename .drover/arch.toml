@@ -1,0 +1,122 @@
+frozen = [".github/workflows/ci.yml"]
+
+[[collect]]
+dir = ".gatekeeper/gates"
+glob = "*.toml"
+
+[[layer]]
+name = "core"
+paths = ["crates/plushspec/src/**"]
+mods = ["plushspec"]
+may_use = []
+
+[[layer]]
+name = "wgsl"
+paths = ["crates/plush-wgsl/src/**"]
+mods = ["plush_wgsl"]
+may_use = ["core"]
+
+[[layer]]
+name = "msl"
+paths = ["crates/plush-msl/src/**"]
+mods = ["plush_msl"]
+may_use = []
+
+[[layer]]
+name = "animalese"
+paths = ["crates/plush-animalese/src/**"]
+mods = ["plush_animalese"]
+may_use = ["core"]
+
+[[layer]]
+name = "ffi"
+paths = ["crates/plush-ffi/src/**"]
+mods = ["plush_ffi"]
+may_use = ["core", "wgsl", "msl", "animalese"]
+
+[[ban]]
+pattern = "loom"
+paths = ["Cargo.toml", "crates/*/Cargo.toml", "Package.swift", "spec/**"]
+reason = "siblings: plush never depends on the engine or names it in the format; a game holds the adapter"
+comments = true
+ignore_case = true
+
+[[ban]]
+pattern = "wgpu"
+paths = ["Cargo.toml", "crates/**", "spec/**"]
+reason = "plush gives shader text and bytes; it opens no GPU device from Rust"
+comments = true
+
+[[ban]]
+pattern = "naga"
+paths = ["crates/*/src/**", "crates/*/Cargo.toml"]
+except = ["crates/plush-msl/**", "crates/plush-wgsl/Cargo.toml"]
+reason = "only the Metal step links naga; the WGSL writer's tests validate with it"
+
+[[ban]]
+pattern = "uniffi"
+paths = ["crates/*/src/**", "crates/*/Cargo.toml"]
+except = ["crates/plush-ffi/**"]
+reason = "the bindings are one crate; the core stays plain Rust"
+
+[[ban]]
+pattern = ".package("
+paths = ["Package.swift"]
+reason = "the Swift package depends on no other package: no cast, no speech library, no engine"
+comments = true
+
+[[ban]]
+pattern = "WhisperKit"
+paths = ["crates/**", "Sources/**", "Tests/**", "spec/**", "Package.swift"]
+reason = "speech to text belongs to the app that talks"
+comments = true
+
+[[ban]]
+pattern = "Kokoro"
+paths = ["crates/**", "Sources/**", "Tests/**", "spec/**", "Package.swift"]
+reason = "text to speech belongs to the app that talks; the format carries a neutral tts_voice hint"
+comments = true
+ignore_case = true
+
+[[ban]]
+pattern = "import Speech"
+paths = ["Sources/**", "Tests/**"]
+reason = "speech to text belongs to the app that talks"
+
+[[ban]]
+pattern = "terrain"
+paths = ["crates/*/src/**", "Sources/**"]
+reason = "plush asks the ground one point at a time through Ground; the terrain is the host's"
+ignore_case = true
+
+[[ban]]
+pattern = "import Metal"
+paths = ["Sources/PlushCore/**", "Sources/PlushRig/**", "Sources/PlushAnimalese/**"]
+reason = "only PlushMetal draws"
+
+[[ban]]
+pattern = "import AV"
+paths = ["Sources/PlushCore/**", "Sources/PlushRig/**", "Sources/PlushMetal/**"]
+reason = "only PlushAnimalese plays audio"
+
+[comments]
+policy = "strict"
+
+[[size]]
+paths = ["**/*.swift"]
+exclude = [".build/**"]
+max_file_lines = 300
+max_fn_lines = 60
+
+[[size]]
+paths = ["crates/*/src/**/*.rs", "crates/*/tests/**/*.rs"]
+max_file_lines = 300
+max_fn_lines = 60
+
+[[size]]
+paths = ["Package.swift", "Cargo.toml", "crates/*/Cargo.toml"]
+max_file_lines = 100
+
+[[size]]
+paths = [".github/workflows/*.yml"]
+max_file_lines = 200

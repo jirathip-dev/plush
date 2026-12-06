@@ -1,0 +1,24 @@
+name: ci
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, edited, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gates:
+    uses: jirathip-dev/gatekeeper/.github/workflows/gates.yml@005fa097f57d05b9461fa4a627e8ccbffad5269d # v1.9.0
+    with:
+      scope: ${{ contains(github.event.pull_request.labels.*.name, 'merge-ready') && 'full' || 'light' }}
+      runners: >-
+        ${{ vars.GATEKEEPER_RUNNERS || '{"linux": "ubuntu-latest", "macos": "macos-latest"}' }}
+    secrets:
+      private-names: ${{ secrets.PRIVATE_NAMES }}

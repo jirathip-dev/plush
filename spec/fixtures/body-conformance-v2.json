@@ -1,0 +1,1398 @@
+{
+  "cases": [
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "poke": 0.6,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.0312672,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.7176234,
+            0.7548521
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "torso_front",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.0,
+        0.5,
+        0.31
+      ],
+      "poke_at": [
+        0.0,
+        0.5,
+        0.3
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.1047715,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.7176234,
+            0.7548521
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "belly_inside",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.0,
+        0.45,
+        0.2
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.0001674,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "head_top",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.0,
+        1.42,
+        0.02
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.0158886,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "ear_left",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        -0.17,
+        1.42,
+        0.05
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.0039968,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.7548521,
+            0.7548521,
+            0.7931101
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.1,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "snout_tip",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.1725,
+        1.0800001,
+        0.2987787
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.0038161,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6120656,
+            0.5789061,
+            0.646235
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "ear_inner",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.2157051,
+        1.38,
+        -0.0263878
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.031224,
+        "part": "eye",
+        "surface": {
+          "alb": [
+            0.0013732,
+            0.0008405,
+            0.0008405
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 80.0,
+          "sheen": 0.0,
+          "spec": 1.2,
+          "wrap": 0.0
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "eye_left",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        -0.0045552,
+        1.1839676,
+        0.3061646
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blink": 0.2,
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 3.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.0248309,
+        "part": "eye",
+        "surface": {
+          "alb": [
+            0.0013732,
+            0.0008405,
+            0.0008405
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 80.0,
+          "sheen": 0.0,
+          "spec": 1.2,
+          "wrap": 0.0
+        }
+      },
+      "look": [
+        0.4,
+        -0.2
+      ],
+      "name": "eye_right_wave",
+      "outfit": false,
+      "pitch": -0.10000000149011612,
+      "point": [
+        0.2385311,
+        1.2533073,
+        0.1519272
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "wave",
+      "yaw": 0.30000001192092896
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": -0.0080808,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.5385817,
+            0.5574654,
+            0.5845273
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "left_paw",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        -0.0921854,
+        0.602998,
+        0.5241908
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blink": 0.2,
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 3.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.0352303,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.4,
+        -0.2
+      ],
+      "name": "right_arm_wave",
+      "outfit": false,
+      "pitch": -0.10000000149011612,
+      "point": [
+        0.35,
+        1.0,
+        0.15
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "wave",
+      "yaw": 0.30000001192092896
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 0.01,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "foot_bare",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        -0.0949046,
+        0.13,
+        0.2829866
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.01,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "tail_tip",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        -0.2,
+        0.25,
+        -0.3864101
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.0083832,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.7176234,
+            0.7548521
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "sitting_lap",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.0,
+        0.3,
+        0.3
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "sit",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 1.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": -0.0976554,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.7176234,
+            0.7548521
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "lying",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        0.1,
+        0.4,
+        0.1
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "rest",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.0,
+        "chalk_R": 0.0,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 0.0
+      },
+      "expected": {
+        "distance": 1.3205726,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.2684095,
+            0.3016765,
+            0.3493508
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "air",
+      "outfit": false,
+      "pitch": 0.0,
+      "point": [
+        1.5,
+        1.0,
+        1.0
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": -0.0159695,
+        "part": "boot",
+        "surface": {
+          "alb": [
+            0.325037,
+            0.0993001,
+            0.0289912
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 14.0,
+          "sheen": 0.0,
+          "spec": 0.1,
+          "wrap": 0.0
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "boot_left",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        -0.0949046,
+        0.13,
+        0.2829866
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": 0.001055,
+        "part": "boot",
+        "surface": {
+          "alb": [
+            0.0153957,
+            0.0153957,
+            0.0177445
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 14.0,
+          "sheen": 0.0,
+          "spec": 0.1,
+          "wrap": 0.0
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "boot_sole",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        -0.1116054,
+        0.06,
+        0.1641544
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": -0.0221332,
+        "part": "boot",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.4562634,
+            0.2176376
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 14.0,
+          "sheen": 0.0,
+          "spec": 0.1,
+          "wrap": 0.0
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "boot_lace",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        -0.1060385,
+        0.19,
+        0.2037651
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": 0.02,
+        "part": "crate",
+        "surface": {
+          "alb": [
+            0.4562634,
+            0.2684095,
+            0.0993001
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.0,
+          "spec": 0.0,
+          "wrap": 0.1
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "crate_on",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        0.6,
+        0.12,
+        0.33
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "channels": {
+        "blush_amount": 0.5,
+        "blush_size": 1.0,
+        "chalk_L": 0.5,
+        "chalk_R": 0.5,
+        "eye_kind": 0.0,
+        "eye_scale": 1.0,
+        "fur_scale": 1.0,
+        "head_scale": 1.0,
+        "props": 1.0
+      },
+      "expected": {
+        "distance": 0.0039744,
+        "part": "skin",
+        "surface": {
+          "alb": [
+            0.6993936,
+            0.7176234,
+            0.7548521
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.3,
+          "spec": 0.0,
+          "wrap": 0.4
+        }
+      },
+      "look": [
+        0.0,
+        0.0
+      ],
+      "name": "belly_dressed",
+      "outfit": true,
+      "pitch": 0.0,
+      "point": [
+        0.0,
+        0.45,
+        0.31
+      ],
+      "poke_at": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pose": "stand",
+      "yaw": 0.0
+    }
+  ],
+  "noise": [
+    {
+      "point": [
+        0.11,
+        0.23,
+        0.37
+      ],
+      "sherpa": 0.2789513,
+      "sherpa_clump": 0.1660416,
+      "vnoise": 0.0853927,
+      "worley": 0.2998333
+    },
+    {
+      "point": [
+        0.5,
+        1.25,
+        -0.75
+      ],
+      "sherpa": 0.25974,
+      "sherpa_clump": 0.3550981,
+      "vnoise": 0.6280317,
+      "worley": 0.4730433
+    },
+    {
+      "point": [
+        0.03,
+        0.04,
+        0.05
+      ],
+      "sherpa": 0.2731715,
+      "sherpa_clump": 0.3543234,
+      "vnoise": 0.0558739,
+      "worley": 0.1048809
+    }
+  ],
+  "noise_tolerance": 0.005,
+  "outfit": "neutral-outfit.outfit.json",
+  "plush": "neutral-plush.plush.json",
+  "poses": "neutral-poses.poses.json",
+  "schema_version": 2,
+  "skeleton": [
+    {
+      "expected": {
+        "arm_root_L": [
+          -0.1691864,
+          0.782161,
+          0.1724452
+        ],
+        "boot_tip_mark": [
+          [
+            -0.1001932,
+            0.105,
+            0.2453564
+          ],
+          [
+            0.2625815,
+            0.105,
+            0.0359083
+          ]
+        ],
+        "elbow_R": [
+          0.3762085,
+          0.6605252,
+          0.0748436
+        ],
+        "eye_mark": [
+          [
+            -0.0045552,
+            1.1839676,
+            0.3061646
+          ],
+          [
+            0.2674239,
+            1.1839676,
+            0.1491374
+          ]
+        ],
+        "head": [
+          0.01,
+          1.14,
+          0.0173205
+        ],
+        "hips": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "paw_L": [
+          -0.0921854,
+          0.5529979,
+          0.5041908
+        ],
+        "paw_R": [
+          0.4827347,
+          0.5529979,
+          0.1722605
+        ],
+        "point_count": 11,
+        "shin_L": [
+          -0.1185641,
+          0.36,
+          0.114641
+        ],
+        "shoe_R": [
+          0.1585641,
+          0.16,
+          -0.045359
+        ],
+        "tail3": [
+          -0.2,
+          0.25,
+          -0.3464102
+        ]
+      },
+      "pitch": 0.0,
+      "pose": "stand",
+      "yaw": 0.0
+    },
+    {
+      "expected": {
+        "arm_root_L": [
+          -0.217963,
+          0.782161,
+          0.1041803
+        ],
+        "boot_tip_mark": [
+          [
+            -0.1780676,
+            0.105,
+            0.1962915
+          ],
+          [
+            0.2344645,
+            0.105,
+            0.123551
+          ]
+        ],
+        "elbow_R": [
+          0.3936253,
+          0.9126828,
+          0.1099221
+        ],
+        "eye_mark": [
+          [
+            -0.0373761,
+            1.2197992,
+            0.298155
+          ],
+          [
+            0.2385311,
+            1.2533071,
+            0.1519272
+          ]
+        ],
+        "head": [
+          0.003473,
+          1.14,
+          0.0196962
+        ],
+        "hips": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "paw_L": [
+          -0.2590694,
+          0.5529979,
+          0.4422551
+        ],
+        "paw_R": [
+          0.4891373,
+          1.0610988,
+          0.0745644
+        ],
+        "point_count": 11,
+        "shin_L": [
+          -0.1506233,
+          0.36,
+          0.067176
+        ],
+        "shoe_R": [
+          0.1645152,
+          0.16,
+          0.0116086
+        ],
+        "tail3": [
+          -0.0694593,
+          0.25,
+          -0.3939231
+        ]
+      },
+      "pitch": -0.10000000149011612,
+      "pose": "wave",
+      "yaw": 0.30000001192092896
+    },
+    {
+      "expected": {
+        "arm_root_L": [
+          -0.1691864,
+          0.532161,
+          0.1724452
+        ],
+        "boot_tip_mark": [
+          [
+            -0.0197319,
+            0.0100918,
+            0.3269874
+          ],
+          [
+            0.2930455,
+            0.0100918,
+            0.1464054
+          ]
+        ],
+        "elbow_R": [
+          0.3762085,
+          0.4105252,
+          0.0748436
+        ],
+        "eye_mark": [
+          [
+            -0.0045552,
+            0.9339676,
+            0.3061646
+          ],
+          [
+            0.2674239,
+            0.9339676,
+            0.1491374
+          ]
+        ],
+        "head": [
+          0.01,
+          0.89,
+          0.0173205
+        ],
+        "hips": [
+          0.0,
+          0.25,
+          0.0
+        ],
+        "paw_L": [
+          -0.0921854,
+          0.3029979,
+          0.5041908
+        ],
+        "paw_R": [
+          0.4827347,
+          0.3029979,
+          0.1722605
+        ],
+        "point_count": 11,
+        "shin_L": [
+          -0.0920137,
+          0.1793343,
+          0.1480841
+        ],
+        "shoe_R": [
+          0.2540879,
+          0.1447949,
+          0.174448
+        ],
+        "tail3": [
+          -0.1711856,
+          0.097735,
+          -0.2965021
+        ]
+      },
+      "pitch": 0.0,
+      "pose": "sit",
+      "yaw": 0.0
+    },
+    {
+      "expected": {
+        "arm_root_L": [
+          0.3408993,
+          0.802437,
+          0.1724452
+        ],
+        "boot_tip_mark": [
+          [
+            -0.2841993,
+            0.5776215,
+            0.3213233
+          ],
+          [
+            -0.2509984,
+            0.2596408,
+            0.0359083
+          ]
+        ],
+        "elbow_R": [
+          0.3158183,
+          0.244206,
+          0.0748436
+        ],
+        "eye_mark": [
+          [
+            0.7651893,
+            0.7100798,
+            0.3061646
+          ],
+          [
+            0.812418,
+            0.4422328,
+            0.1491374
+          ]
+        ],
+        "head": [
+          0.7244172,
+          0.6881109,
+          0.0173205
+        ],
+        "hips": [
+          0.0924039,
+          0.5868241,
+          0.0
+        ],
+        "paw_L": [
+          0.1285889,
+          0.686812,
+          0.5041908
+        ],
+        "paw_R": [
+          0.2284227,
+          0.1206262,
+          0.1722605
+        ],
+        "point_count": 11,
+        "shin_L": [
+          -0.0540807,
+          0.6715815,
+          0.1313683
+        ],
+        "shoe_R": [
+          -0.2148964,
+          0.3716286,
+          -0.045359
+        ],
+        "tail3": [
+          -0.1885277,
+          0.7403736,
+          -0.3464102
+        ]
+      },
+      "pitch": 0.0,
+      "pose": "rest",
+      "yaw": 0.0
+    }
+  ],
+  "tolerance": 0.00001
+}

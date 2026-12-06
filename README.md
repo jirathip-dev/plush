@@ -1,0 +1,47 @@
+# plush
+
+Procedural SDF plush characters: the PlushSpec format, one Rust core, shader text for any host, a Swift/Metal kit, Animalese and the walker.
+
+## Goals
+
+- **The PlushSpec format**: versioned recipes, outfits, poses and scenes, with the maths reference and neutral conformance fixtures.
+- **One Rust core** (`plushspec`): read, resolve, evaluate, rig, pose and gait, the only CPU reader.
+- **The shader writer**: a plush's body as shader text and its uniform bytes, for any host's own GPU pass.
+- **The Swift/Metal kit**: a stage that draws a plush on Apple platforms, over bindings to the core.
+- **Animalese**: a plush's voice as notes, samples and mouth shapes.
+- **The walker**: where a figure stands and its pose with the feet placed, on ground the host answers.
+- **Public-ready, tagged releases**: consumers pin a semver tag.
+
+## Non-goals
+
+- No cast or real rooms: private characters and their rooms live in each app's own repository.
+- No engine or mesher: a host's own engine meshes and draws what the core samples.
+- No terrain or pathfinding: the host answers the ground, one point at a time.
+- No speech recognition or text to speech: the format carries a neutral voice hint, the app speaks.
+
+## Layout
+
+- `spec/MATH.md` — Canonical SDF primitives, polynomial `smin`, units, axes, handedness, plush fleece lighting, and shared procedural gait math
+- `spec/BODY.md` — The body language a recipe's body is written in
+- `spec/schemas/` (also `schema/`) — JSON Schemas (Draft 2020-12) for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json` and a single primitive
+- `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) and `body-conformance-v2.json` (the blended character's expected distances at fixed points)
+- `crates/plushspec/` — Zero-unsafe Rust crate
+- `docs/architecture/plush-workspace/` — The workspace ADR and its slices
+
+Private character recipes and app-specific scenes live in each private app repository and load through `PlushSpec::from_json_str`.
+
+## Verification
+
+```bash
+cargo test --workspace
+./.gatekeeper/run check
+```
+
+## Releases
+
+Versions are semver git tags; consumers pin a tag.
+
+- A new primitive or field bumps `schema_version` and the minor version; readers refuse a
+  `schema_version` they do not know.
+- A fix that changes no schema or fixture value bumps the patch version.
+- `Cargo.toml`'s `version` matches the tag.

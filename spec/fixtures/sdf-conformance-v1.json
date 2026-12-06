@@ -1,0 +1,759 @@
+{
+  "schema_version": 1,
+  "tolerance": 1e-05,
+  "primitives": [
+    {
+      "name": "sphere_outside",
+      "shape": {
+        "id": "p1",
+        "kind": "sphere",
+        "center": [
+          0.1,
+          -0.2,
+          0.3
+        ],
+        "r": 0.5,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.6,
+        0.2,
+        0.3
+      ],
+      "expected_distance": 0.1403124
+    },
+    {
+      "name": "ellipsoid_surface",
+      "shape": {
+        "id": "p2",
+        "kind": "ellipsoid",
+        "center": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "radii": [
+          0.5,
+          0.4,
+          0.3
+        ],
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.35,
+        1.25,
+        0.15
+      ],
+      "expected_distance": 0.0251237
+    },
+    {
+      "name": "round_box_corner",
+      "shape": {
+        "id": "p3",
+        "kind": "roundBox",
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "half_extents": [
+          0.4,
+          0.3,
+          0.2
+        ],
+        "r": 0.05,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.48,
+        0.32,
+        0.25
+      ],
+      "expected_distance": 0.1283255
+    },
+    {
+      "name": "capsule_mid",
+      "shape": {
+        "id": "p4",
+        "kind": "capsule",
+        "a": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "b": [
+          0.0,
+          0.8,
+          0.2
+        ],
+        "r": 0.12,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.22,
+        0.4,
+        0.1
+      ],
+      "expected_distance": 0.1
+    },
+    {
+      "name": "capsule_ignores_center",
+      "shape": {
+        "id": "p4b",
+        "kind": "capsule",
+        "center": [
+          5.0,
+          5.0,
+          5.0
+        ],
+        "a": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "b": [
+          0.0,
+          0.8,
+          0.2
+        ],
+        "r": 0.12,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.22,
+        0.4,
+        0.1
+      ],
+      "expected_distance": 0.1
+    },
+    {
+      "name": "round_cone_taper_mid",
+      "shape": {
+        "id": "p5",
+        "kind": "roundCone",
+        "a": [
+          0.0,
+          0.4,
+          -0.2
+        ],
+        "b": [
+          0.0,
+          0.2,
+          -0.7
+        ],
+        "r1": 0.16,
+        "r2": 0.08,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.12,
+        0.3,
+        -0.45
+      ],
+      "expected_distance": -0.0013315
+    },
+    {
+      "name": "round_cone_cap_a",
+      "shape": {
+        "id": "p5a",
+        "kind": "roundCone",
+        "a": [
+          0.0,
+          0.4,
+          -0.2
+        ],
+        "b": [
+          0.0,
+          0.2,
+          -0.7
+        ],
+        "r1": 0.16,
+        "r2": 0.08,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.0,
+        0.65,
+        0.15
+      ],
+      "expected_distance": 0.2701163
+    },
+    {
+      "name": "round_cone_cap_b",
+      "shape": {
+        "id": "p5b",
+        "kind": "roundCone",
+        "a": [
+          0.0,
+          0.4,
+          -0.2
+        ],
+        "b": [
+          0.0,
+          0.2,
+          -0.7
+        ],
+        "r1": 0.16,
+        "r2": 0.08,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.0,
+        0.05,
+        -1.05
+      ],
+      "expected_distance": 0.3007887
+    },
+    {
+      "name": "round_cone_equal_radii",
+      "shape": {
+        "id": "p5eq",
+        "kind": "roundCone",
+        "a": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "b": [
+          0.0,
+          0.6,
+          0.0
+        ],
+        "r1": 0.15,
+        "r2": 0.15,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.25,
+        0.3,
+        0.0
+      ],
+      "expected_distance": 0.1
+    },
+    {
+      "name": "cylinder_edge",
+      "shape": {
+        "id": "p6",
+        "kind": "cylinder",
+        "center": [
+          0.0,
+          0.5,
+          0.0
+        ],
+        "r": 0.3,
+        "h": 0.4,
+        "smin_k": 0.0,
+        "material": "fur"
+      },
+      "point": [
+        0.4,
+        0.95,
+        0.0
+      ],
+      "expected_distance": 0.1118034
+    }
+  ],
+  "smin": [
+    {
+      "a": 0.12,
+      "b": 0.18,
+      "k": 0.15,
+      "expected": 0.1065
+    },
+    {
+      "a": -0.04,
+      "b": 0.08,
+      "k": 0.12,
+      "expected": -0.04
+    },
+    {
+      "a": 0.3,
+      "b": 0.02,
+      "k": 0.0,
+      "expected": 0.02
+    }
+  ],
+  "lighting": [
+    {
+      "name": "neutral_all_on_day",
+      "normal": [
+        0.0,
+        0.25,
+        0.9682458
+      ],
+      "light_dir": [
+        0.5,
+        0.7,
+        0.509902
+      ],
+      "view_dir": [
+        0.0,
+        0.15,
+        0.988686
+      ],
+      "albedo_linear": [
+        0.44,
+        0.22,
+        0.1
+      ],
+      "key_color": [
+        1.15,
+        1.06,
+        0.96
+      ],
+      "ambient_color": [
+        0.34,
+        0.3,
+        0.32
+      ],
+      "rim_color": [
+        1.0,
+        0.92,
+        0.8
+      ],
+      "wrap": 0.52,
+      "rim_strength": 0.5,
+      "fuzz": 0.65,
+      "ao": 0.92,
+      "expected_linear": [
+        0.4724085,
+        0.2156425,
+        0.0921767
+      ],
+      "expected_srgb": [
+        0.7913627,
+        0.5991172,
+        0.3697374
+      ]
+    },
+    {
+      "name": "neutral_grazing_rim",
+      "normal": [
+        -0.78,
+        0.32,
+        0.5377732
+      ],
+      "light_dir": [
+        0.4,
+        0.6,
+        -0.6928203
+      ],
+      "view_dir": [
+        0.0,
+        0.1,
+        0.9949874
+      ],
+      "albedo_linear": [
+        0.44,
+        0.22,
+        0.1
+      ],
+      "key_color": [
+        1.05,
+        0.72,
+        0.48
+      ],
+      "ambient_color": [
+        0.22,
+        0.18,
+        0.26
+      ],
+      "rim_color": [
+        1.0,
+        0.78,
+        0.55
+      ],
+      "wrap": 0.52,
+      "rim_strength": 0.5,
+      "fuzz": 0.3,
+      "ao": 0.84,
+      "expected_linear": [
+        0.105122,
+        0.0531625,
+        0.0339541
+      ],
+      "expected_srgb": [
+        0.4023927,
+        0.2532923,
+        0.1836329
+      ]
+    },
+    {
+      "name": "neutral_wrap_off_rim_off_fuzz_off",
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "light_dir": [
+        0.5,
+        0.5,
+        0.7071068
+      ],
+      "view_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "albedo_linear": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "key_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rim_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wrap": 0.0,
+      "rim_strength": 0.0,
+      "fuzz": 0.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.3288047,
+        0.3288047,
+        0.3288047
+      ],
+      "expected_srgb": [
+        0.7103909,
+        0.7103909,
+        0.7103909
+      ]
+    },
+    {
+      "name": "neutral_hemi_only",
+      "normal": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "light_dir": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "view_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "albedo_linear": [
+        0.4,
+        0.45,
+        0.5
+      ],
+      "key_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ambient_color": [
+        0.5,
+        0.6,
+        0.7
+      ],
+      "rim_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wrap": 0.0,
+      "rim_strength": 0.0,
+      "fuzz": 0.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.06696,
+        0.090396,
+        0.11718
+      ],
+      "expected_srgb": [
+        0.2979023,
+        0.365035,
+        0.4305468
+      ]
+    },
+    {
+      "name": "neutral_wrap_on",
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "light_dir": [
+        0.5,
+        0.5,
+        0.7071068
+      ],
+      "view_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "albedo_linear": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "key_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rim_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wrap": 0.52,
+      "rim_strength": 0.0,
+      "fuzz": 0.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.3753978,
+        0.3753978,
+        0.3753978
+      ],
+      "expected_srgb": [
+        0.7418848,
+        0.7418848,
+        0.7418848
+      ]
+    },
+    {
+      "name": "neutral_hemi_on",
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "light_dir": [
+        0.5,
+        0.5,
+        0.7071068
+      ],
+      "view_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "albedo_linear": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "key_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ambient_color": [
+        0.5,
+        0.6,
+        0.7
+      ],
+      "rim_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wrap": 0.0,
+      "rim_strength": 0.0,
+      "fuzz": 0.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.4869047,
+        0.5185247,
+        0.5501447
+      ],
+      "expected_srgb": [
+        0.7973543,
+        0.8094363,
+        0.8203202
+      ]
+    },
+    {
+      "name": "neutral_rim_on",
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "light_dir": [
+        0.5,
+        0.5,
+        0.7071068
+      ],
+      "view_dir": [
+        0.8,
+        0.0,
+        0.6
+      ],
+      "albedo_linear": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "key_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rim_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wrap": 0.0,
+      "rim_strength": 0.5,
+      "fuzz": 0.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.3658666,
+        0.3658666,
+        0.3658666
+      ],
+      "expected_srgb": [
+        0.735934,
+        0.735934,
+        0.735934
+      ]
+    },
+    {
+      "name": "neutral_fuzz_on",
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "light_dir": [
+        0.5,
+        0.5,
+        0.7071068
+      ],
+      "view_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "albedo_linear": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "key_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ambient_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rim_color": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wrap": 0.0,
+      "rim_strength": 0.0,
+      "fuzz": 1.0,
+      "ao": 1.0,
+      "expected_linear": [
+        0.3712311,
+        0.3712311,
+        0.3712311
+      ],
+      "expected_srgb": [
+        0.7393119,
+        0.7393119,
+        0.7393119
+      ]
+    }
+  ],
+  "gait": [
+    {
+      "name": "neutral_mid_stride",
+      "plush_id": "neutral-plush",
+      "phase": 1.05,
+      "speed": 1.0,
+      "expected": {
+        "foot_l_z": 0.1734846,
+        "foot_r_z": -0.1734846,
+        "foot_l_y": 0.0497571,
+        "foot_r_y": 0.0,
+        "pelvis_y_offset": 0.0419337,
+        "torso_roll": 0.073731,
+        "arm_l_swing": -0.3035981,
+        "arm_r_swing": 0.3035981,
+        "ear_bounce": 0.1495298,
+        "tail_yaw": 0.0995142
+      }
+    },
+    {
+      "name": "neutral_half_speed",
+      "plush_id": "neutral-plush",
+      "phase": 2.4,
+      "speed": 0.5,
+      "expected": {
+        "foot_l_z": 0.0675463,
+        "foot_r_z": -0.0675463,
+        "foot_l_y": 0.0,
+        "foot_r_y": 0.0368697,
+        "pelvis_y_offset": 0.0155165,
+        "torso_roll": 0.0287072,
+        "arm_l_swing": -0.1182061,
+        "arm_r_swing": 0.1182061,
+        "ear_bounce": -0.0701289,
+        "tail_yaw": -0.0737394
+      }
+    },
+    {
+      "name": "neutral_idle_zero",
+      "plush_id": "neutral-plush",
+      "phase": 0.8,
+      "speed": 0.0,
+      "expected": {
+        "foot_l_z": 0.0,
+        "foot_r_z": -0.0,
+        "foot_l_y": 0.0,
+        "foot_r_y": 0.0,
+        "pelvis_y_offset": 0.0,
+        "torso_roll": 0.0,
+        "arm_l_swing": -0.0,
+        "arm_r_swing": 0.0,
+        "ear_bounce": 0.0,
+        "tail_yaw": 0.0
+      }
+    }
+  ]
+}

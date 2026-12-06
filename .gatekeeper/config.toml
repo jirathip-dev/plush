@@ -1,0 +1,25 @@
+packs = ["core", "rust"]
+integration = "staging"
+
+[rust.exported]
+"crates/plushspec/src/lib.rs" = "public shared PlushSpec crate re-exports consumed by Rust hosts"
+"crates/plushspec/src/types.rs" = "public PlushSpec and SceneSpec decoders consumed by Rust hosts"
+"crates/plushspec/src/sdf.rs" = "public reference SDF and lighting evaluators consumed by Rust hosts"
+"crates/plushspec/src/gait.rs" = "public canonical gait solver consumed by Rust hosts"
+"crates/plushspec/src/rig/frame.rs" = "public bone frames (apply, local) for Rust hosts"
+"crates/plushspec/src/body/typing.rs" = "public body-language names, bones and function types for a host's shader writer"
+"crates/plushspec/src/body/model.rs" = "public recipe body model and outfit merge for Rust hosts"
+"crates/plushspec/src/body/noise.rs" = "public noise and eye helpers for a host sampling the body on the CPU"
+"crates/plushspec/src/body/resolve.rs" = "public resolved body for a host's shader writer"
+"crates/plushspec/src/rig/pose.rs" = "public pose library reader and blend for Rust hosts"
+
+[cache]
+recheck = 1
+
+[pin]
+version = "1.9.0"
+aarch64-apple-darwin = "2024729f9b0127cb89a52c096088011bf12bac3de3c5539a2850e3359eb9be4a"
+x86_64-unknown-linux-gnu = "e37b8f5259e4be82295bc3142be308b05a3e53f72fca342968509d48fd922cb7"
+
+[docs]
+watch = [".gatekeeper/config.toml", "Cargo.toml", "spec/MATH.md"]

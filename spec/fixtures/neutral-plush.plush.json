@@ -1,0 +1,410 @@
+{
+  "schema_version": 2,
+  "id": "neutral-plush",
+  "display_name": "Neutral Test Doll",
+  "species": "mannequin",
+  "tagline": "Synthetic geometric fixture covering all six SDF primitive kinds",
+  "palette": {
+    "fur": [
+      0.55,
+      0.58,
+      0.62
+    ],
+    "belly": [
+      0.85,
+      0.86,
+      0.88
+    ],
+    "inner_ear": [
+      0.8,
+      0.78,
+      0.82
+    ],
+    "muzzle": [
+      0.88,
+      0.88,
+      0.9
+    ],
+    "paw_pad": [
+      0.7,
+      0.72,
+      0.74
+    ],
+    "blush": [
+      0.85,
+      0.6,
+      0.62
+    ],
+    "stitch": [
+      0.2,
+      0.22,
+      0.25
+    ],
+    "shoe_upper": [
+      0.3,
+      0.45,
+      0.55
+    ],
+    "shoe_sole": [
+      0.18,
+      0.18,
+      0.2
+    ]
+  },
+  "proportions": {
+    "body_scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "head_scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "fur_amplitude": 0.005,
+    "wrap_diffuse": 0.5,
+    "rim_strength": 0.45
+  },
+  "voice": {
+    "animalese_pitch_hz": 320.0,
+    "default_tts_voice": "neutral_test"
+  },
+  "gait": {
+    "stride_length": 0.2,
+    "step_height": 0.1,
+    "hop_bias": 0.25,
+    "body_bob": 0.05,
+    "arm_swing": 0.35,
+    "ear_bounce": 0.15,
+    "tail_sway": 0.2
+  },
+  "rig": {
+    "hips": [
+      0,
+      0.5,
+      0
+    ],
+    "head": [
+      0,
+      0.64,
+      0.02
+    ],
+    "shoulder": [
+      0.24,
+      0.28,
+      0.1
+    ],
+    "upper_arm": 0.2,
+    "forearm": 0.18,
+    "arm_root": [
+      0,
+      0.03,
+      -0.02
+    ],
+    "hip_joint": [
+      0.16,
+      0.42,
+      0.02
+    ],
+    "knee": [
+      0,
+      -0.06,
+      0.02
+    ],
+    "ankle": [
+      0,
+      -0.2,
+      0
+    ],
+    "tail_root": [
+      0,
+      -0.42,
+      0
+    ],
+    "tail": [
+      [
+        0,
+        0.2,
+        -0.22,
+        0.09
+      ],
+      [
+        0,
+        0.18,
+        -0.3,
+        0.08
+      ],
+      [
+        0,
+        0.17,
+        -0.36,
+        0.07
+      ],
+      [
+        0,
+        0.17,
+        -0.4,
+        0.05
+      ]
+    ],
+    "lie": {
+      "offset": [
+        -0.4,
+        0.5,
+        0
+      ],
+      "roll": -80
+    },
+    "marks": {
+      "crown": {
+        "bone": "head",
+        "points": [
+          [
+            0,
+            0.34,
+            0
+          ]
+        ]
+      },
+      "eye": {
+        "bone": "head",
+        "points": [],
+        "directions": [
+          [
+            0.5,
+            0.15,
+            0.8
+          ]
+        ],
+        "radii": [
+          0.3,
+          0.28,
+          0.29
+        ]
+      },
+      "boot_tip": {
+        "bone": "shoe",
+        "points": [
+          [
+            0,
+            -0.05,
+            0.12
+          ]
+        ],
+        "scale": 1.1
+      }
+    },
+    "bound": [
+      "paw",
+      "crown",
+      "elbow",
+      "tail",
+      "boot_tip"
+    ]
+  },
+  "body": {
+    "spaces": {
+      "b": {
+        "bone": "hips"
+      },
+      "h": {
+        "bone": "head"
+      },
+      "l_{side}": {
+        "bone": "leg.{side}"
+      },
+      "f_{side}": {
+        "bone": "shoe.{side}"
+      }
+    },
+    "let": [
+      [
+        "hs",
+        "h.x < 0.0 ? -1.0 : 1.0"
+      ],
+      [
+        "torso",
+        "ellipsoid(b, vec3(0.34, 0.38, 0.3))"
+      ],
+      [
+        "poked",
+        "poke != 0.0 ? torso + poke * 0.05 * exp(-dot(p - poke_at, p - poke_at) * 20.0) : torso"
+      ],
+      [
+        "head_d",
+        "ellipsoid(h, vec3(0.3, 0.28, 0.29))"
+      ],
+      [
+        "ear",
+        "length(vec3(h.x * hs, h.y, h.z) - vec3(0.2, 0.24, -0.02)) - 0.08"
+      ],
+      [
+        "snout",
+        "ellipsoid(h - vec3(0.0, -0.06, 0.24), vec3(0.12, 0.09, 0.08))"
+      ],
+      [
+        "head_all",
+        "smin(smin(head_d, ear, 0.04), snout, 0.05) * head_scale"
+      ],
+      [
+        "leg_{side}",
+        "ellipsoid(l_{side} - vec3(0.0, -0.12, 0.02), vec3(0.11, 0.17, 0.12))"
+      ],
+      [
+        "foot_{side}",
+        "ellipsoid(f_{side} - vec3(0.0, -0.03, 0.05), vec3(0.08, 0.05, 0.11))"
+      ],
+      [
+        "limb_{side}",
+        "smin(leg_{side}, foot_{side}, 0.04)"
+      ],
+      [
+        "arm_{side}",
+        "round_cone(p, arm_root_{side}, paw_{side}, 0.08, 0.06)"
+      ],
+      [
+        "tail_d",
+        "round_cone(p, tail0, tail3, tail0_r, tail3_r)"
+      ],
+      [
+        "lower",
+        "smin(smin(poked, limb_L, 0.08), limb_R, 0.08)"
+      ],
+      [
+        "upper",
+        "smin(smin(lower, arm_L, 0.06), arm_R, 0.06)"
+      ],
+      [
+        "figure",
+        "smin(smin(upper, tail_d, 0.06), head_all, 0.1)"
+      ],
+      [
+        "eye_r",
+        "(eye_kind == 3.0 ? 0.05 : 0.04) * eye_scale"
+      ],
+      [
+        "eye_n_L",
+        "eye_dir(-1.0, vec3(0.5, 0.15, 0.8), vec2(0.2, 0.15))"
+      ],
+      [
+        "eye_L",
+        "bead_eye(h - eye_n_L * vec3(0.3, 0.28, 0.29) * 0.97, eye_n_L, -1.0, eye_r)"
+      ],
+      [
+        "eye_n_R",
+        "eye_dir(1.0, vec3(0.5, 0.15, 0.8), vec2(0.2, 0.15))"
+      ],
+      [
+        "eye_R",
+        "bead_eye(h - eye_n_R * vec3(0.3, 0.28, 0.29) * 0.97, eye_n_R, 1.0, eye_r)"
+      ]
+    ],
+    "materials": [
+      "skin",
+      "eye"
+    ],
+    "parts": [
+      {
+        "material": "skin",
+        "d": "figure"
+      },
+      {
+        "material": "eye",
+        "d": "eye_L"
+      },
+      {
+        "material": "eye",
+        "d": "eye_R"
+      }
+    ],
+    "paint": {
+      "skin": {
+        "base": {
+          "alb": "lin(palette.fur)",
+          "wrap": "0.4",
+          "sheen": "0.3"
+        },
+        "let": [
+          [
+            "bel",
+            "length((b.xy - vec2(0.0, -0.05)) / vec2(0.22, 0.28))"
+          ]
+        ],
+        "rules": [
+          {
+            "name": "belly",
+            "when": "b.z > 0.12 && bel < 1.0",
+            "set": {
+              "alb": "mix(lin(palette.belly), alb, smoothstep(0.8, 1.0, bel))"
+            }
+          },
+          {
+            "name": "inner_ear",
+            "when": "ear < 0.01 && h.z > 0.0",
+            "set": {
+              "alb": "lin(palette.inner_ear)"
+            }
+          },
+          {
+            "name": "muzzle",
+            "when": "snout < 0.005",
+            "set": {
+              "alb": "lin(palette.muzzle)",
+              "sheen": "0.1"
+            }
+          },
+          {
+            "name": "blush",
+            "when": "length(vec3(h.x * hs, h.y, h.z) - normalize(vec3(0.6, -0.1, 0.8)) * 0.3) < 0.05 * blush_size",
+            "set": {
+              "alb": "mix(alb, lin(palette.blush), blush_amount)"
+            }
+          },
+          {
+            "name": "pads",
+            "sides": true,
+            "when": "f_{side}.y < -0.06",
+            "set": {
+              "alb": "lin(palette.paw_pad)"
+            }
+          },
+          {
+            "name": "chalk",
+            "sides": true,
+            "when": "chalk_{side} > 0.0",
+            "set": {
+              "alb": "mix(alb, lin(vec3(0.95, 0.95, 0.95)), chalk_{side} * smoothstep(0.1, 0.04, length(p - paw_{side})))"
+            }
+          }
+        ]
+      },
+      "eye": {
+        "base": {
+          "alb": "lin(vec3(0.05, 0.04, 0.04))",
+          "spec": "1.2",
+          "gloss": "80.0"
+        },
+        "let": [
+          [
+            "e_n",
+            "eye_dir(hs, vec3(0.5, 0.15, 0.8), vec2(0.2, 0.15))"
+          ],
+          [
+            "e_c",
+            "e_n * vec3(0.3, 0.28, 0.29) * 0.97"
+          ]
+        ],
+        "rules": [
+          {
+            "name": "catchlight",
+            "when": "eye_kind == 0.0 && blink < 0.5",
+            "set": {
+              "emit": "vec3(0.9, 0.9, 1.0) * smoothstep(eye_r * 0.4, eye_r * 0.3, length(h - (e_c + eye_r * normalize(vec3(-0.3, 0.6, 0.75)))))"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
