@@ -1,0 +1,17 @@
+about = "L4: Vec3::normalize never yields NaN or infinity, maps zero to zero, and produces unit-length vectors"
+fix = "fix Vec3::normalize in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/lighting.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-lighting-normalize.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::lighting::normalize_finite_and_unit_bound"
+
+[law]
+holds = ["crates/plushspec/src/proofs/lighting.rs"]

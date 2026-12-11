@@ -16,6 +16,10 @@ integration = "staging"
 [cache]
 recheck = 1
 
+[scope]
+graphs = ["cargo"]
+ignore = ["docs/**", "**/*.md"]
+
 [docs]
 watch = [".gatekeeper/config.toml", "Cargo.toml", "spec/MATH.md"]
 

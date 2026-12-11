@@ -2,6 +2,8 @@ pub mod body;
 mod error;
 pub mod gait;
 mod outfit;
+#[cfg(kani)]
+mod proofs;
 pub mod rig;
 mod scene;
 pub mod sdf;

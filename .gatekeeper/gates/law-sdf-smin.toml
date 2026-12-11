@@ -1,0 +1,17 @@
+about = "L1: polynomial smin stays within [min(a,b)-k/4, min(a,b)] and degrades to hard min outside |a-b| >= k or k <= 0"
+fix = "fix smin in crates/plushspec/src/sdf.rs; rerun with -Z concrete-playback --concrete-playback=print to inspect counterexample"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/sdf.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-smin.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::sdf::smin_bounds_and_algebra"
+
+[law]
+holds = ["crates/plushspec/src/proofs/sdf.rs"]
