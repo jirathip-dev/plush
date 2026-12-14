@@ -8,8 +8,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OutfitPalette {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shoe_upper: Option<[f32; 3]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shoe_sole: Option<[f32; 3]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub shoe_accent: Option<[f32; 3]>,
 }
 
@@ -21,7 +24,7 @@ pub struct PlushOutfit {
     pub id: String,
     pub display_name: String,
     pub palette: OutfitPalette,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chalk: Option<f32>,
     pub body: PlushBody,
 }

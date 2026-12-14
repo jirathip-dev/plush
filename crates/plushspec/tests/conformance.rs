@@ -1,5 +1,5 @@
 use plushspec::{
-    LightingInput, PlushPrimitive, PlushSpec, PlushSpecError, SCENE_SCHEMA_VERSION,
+    LightingInput, Plush, PlushPrimitive, PlushSpecError, SCENE_SCHEMA_VERSION,
     SUPPORTED_SCHEMA_VERSION, SceneBackdrop, SceneSpec, Vec3, evaluate_plush_lighting,
     evaluate_primitive, sample_gait, smin,
 };
@@ -18,6 +18,8 @@ mod language;
 mod refusals;
 #[path = "conformance/schemas.rs"]
 mod schemas;
+#[path = "conformance/walk.rs"]
+mod walk;
 
 #[derive(Deserialize)]
 struct ConformanceFixture {
@@ -98,9 +100,9 @@ fn load_fixture() -> Result<ConformanceFixture, Box<dyn Error>> {
     Ok(serde_json::from_str(&raw)?)
 }
 
-pub(crate) fn load_neutral_plush() -> Result<PlushSpec, Box<dyn Error>> {
+pub(crate) fn load_neutral_plush() -> Result<Plush, Box<dyn Error>> {
     let raw = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
-    Ok(PlushSpec::from_json_str(&raw)?)
+    Ok(Plush::read(&raw)?)
 }
 
 pub(crate) fn assert_close(actual: f32, expected: f32, tol: f32, label: &str) {
@@ -114,9 +116,9 @@ pub(crate) fn assert_close(actual: f32, expected: f32, tol: f32, label: &str) {
 #[test]
 fn neutral_fixtures_decode_and_reject_unknown_schema() -> Result<(), Box<dyn Error>> {
     let plush = load_neutral_plush()?;
-    assert_eq!(plush.id, "neutral-plush");
-    assert_eq!(plush.schema_version, SUPPORTED_SCHEMA_VERSION);
-    assert_eq!(plush.resolved_body()?.materials, vec!["skin", "eye"]);
+    assert_eq!(plush.spec().id, "neutral-plush");
+    assert_eq!(plush.spec().schema_version, SUPPORTED_SCHEMA_VERSION);
+    assert_eq!(plush.materials(), ["skin", "eye"]);
 
     let raw_scene = fs::read_to_string(spec_root().join("fixtures/neutral-scene.scene.json"))?;
     let scene = SceneSpec::from_json_str(&raw_scene)?;
@@ -126,7 +128,7 @@ fn neutral_fixtures_decode_and_reject_unknown_schema() -> Result<(), Box<dyn Err
 
     let raw_plush = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
     let bumped = raw_plush.replace("\"schema_version\": 3", "\"schema_version\": 99");
-    let err = PlushSpec::from_json_str(&bumped);
+    let err = Plush::read(&bumped);
     assert!(matches!(
         err,
         Err(PlushSpecError::UnsupportedSchemaVersion(99))
@@ -189,8 +191,8 @@ fn gait_conformance() -> Result<(), Box<dyn Error>> {
     let tol = fixture.tolerance;
 
     for tc in &fixture.gait {
-        assert_eq!(plush.id, tc.plush_id);
-        let pose = sample_gait(&plush.gait, tc.phase, tc.speed);
+        assert_eq!(plush.spec().id, tc.plush_id);
+        let pose = sample_gait(&plush.spec().gait, tc.phase, tc.speed);
         assert_close(pose.foot_l_z, tc.expected.foot_l_z, tol, &tc.name);
         assert_close(pose.foot_r_z, tc.expected.foot_r_z, tol, &tc.name);
         assert_close(pose.foot_l_y, tc.expected.foot_l_y, tol, &tc.name);

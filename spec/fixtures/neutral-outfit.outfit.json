@@ -45,59 +45,30 @@
         "length(max(abs(crate_q) - vec3(0.1, 0.12, 0.1), 0.0)) - 0.01"
       ]
     ],
-    "materials": [
-      "boot",
-      "crate"
-    ],
     "parts": [
       {
         "material": "boot",
         "d": "boot_L",
-        "layer": 5
+        "layer": 5.0
       },
       {
         "material": "boot",
         "d": "boot_R",
-        "layer": 6
+        "layer": 6.0
       },
       {
         "material": "crate",
         "d": "crate",
         "when": "props > 0.5",
-        "layer": 50
+        "layer": 50.0
       }
     ],
-    "bound": [
-      [
-        0.6,
-        0.0,
-        0.2
-      ],
-      [
-        0.6,
-        0.24,
-        0.2
-      ]
+    "materials": [
+      "boot",
+      "crate"
     ],
     "paint": {
-      "skin": {
-        "rules": [
-          {
-            "name": "pads",
-            "when": "1.0 < 0.0",
-            "set": {
-              "alb": "alb"
-            }
-          }
-        ]
-      },
       "boot": {
-        "let": [
-          [
-            "sh",
-            "dot(bt_R, bt_R) < dot(bt_L, bt_L) ? bt_R : bt_L"
-          ]
-        ],
         "base": {
           "alb": "lin(palette.shoe_upper)",
           "spec": "0.1",
@@ -106,6 +77,12 @@
           "sheen": "0.0",
           "emit": "vec3(0.0, 0.0, 0.0)"
         },
+        "let": [
+          [
+            "sh",
+            "dot(bt_R, bt_R) < dot(bt_L, bt_L) ? bt_R : bt_L"
+          ]
+        ],
         "rules": [
           {
             "name": "sole",
@@ -132,7 +109,30 @@
           "sheen": "0.0",
           "emit": "vec3(0.0, 0.0, 0.0)"
         }
+      },
+      "skin": {
+        "rules": [
+          {
+            "name": "pads",
+            "when": "1.0 < 0.0",
+            "set": {
+              "alb": "alb"
+            }
+          }
+        ]
       }
-    }
+    },
+    "bound": [
+      [
+        0.6,
+        0.0,
+        0.2
+      ],
+      [
+        0.6,
+        0.24,
+        0.2
+      ]
+    ]
   }
 }

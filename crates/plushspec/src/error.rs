@@ -17,6 +17,7 @@ pub enum PlushSpecError {
     UnsupportedSchemaVersion(u32),
     MissingPrimitiveField { id: String, field: &'static str },
     LookNotWritten { what: String },
+    UnknownKey { at: String },
     OutfitMaterialTaken { material: String },
     Body(BodyError),
     Json(serde_json::Error),
@@ -30,6 +31,7 @@ impl fmt::Display for PlushSpecError {
                 write!(f, "primitive `{id}` is missing required field `{field}`")
             }
             Self::LookNotWritten { what } => write!(f, "a look is not written out: {what}"),
+            Self::UnknownKey { at } => write!(f, "a key the schema does not know: `{at}`"),
             Self::OutfitMaterialTaken { material } => {
                 write!(
                     f,

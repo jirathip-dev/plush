@@ -87,12 +87,12 @@
   },
   "rig": {
     "hips": [
-      0,
+      0.0,
       0.5,
-      0
+      0.0
     ],
     "head": [
-      0,
+      0.0,
       0.64,
       0.02
     ],
@@ -101,10 +101,8 @@
       0.28,
       0.1
     ],
-    "upper_arm": 0.2,
-    "forearm": 0.18,
     "arm_root": [
-      0,
+      0.0,
       0.03,
       -0.02
     ],
@@ -114,41 +112,43 @@
       0.02
     ],
     "knee": [
-      0,
+      0.0,
       -0.06,
       0.02
     ],
     "ankle": [
-      0,
+      0.0,
       -0.2,
-      0
+      0.0
     ],
     "tail_root": [
-      0,
+      0.0,
       -0.42,
-      0
+      0.0
     ],
+    "upper_arm": 0.2,
+    "forearm": 0.18,
     "tail": [
       [
-        0,
+        0.0,
         0.2,
         -0.22,
         0.09
       ],
       [
-        0,
+        0.0,
         0.18,
         -0.3,
         0.08
       ],
       [
-        0,
+        0.0,
         0.17,
         -0.36,
         0.07
       ],
       [
-        0,
+        0.0,
         0.17,
         -0.4,
         0.05
@@ -158,18 +158,29 @@
       "offset": [
         -0.4,
         0.5,
-        0
+        0.0
       ],
-      "roll": -80
+      "roll": -80.0
     },
     "marks": {
+      "boot_tip": {
+        "bone": "shoe",
+        "points": [
+          [
+            0.0,
+            -0.05,
+            0.12
+          ]
+        ],
+        "scale": 1.1
+      },
       "crown": {
         "bone": "head",
         "points": [
           [
-            0,
+            0.0,
             0.34,
-            0
+            0.0
           ]
         ],
         "scale": 1.0
@@ -190,17 +201,6 @@
           0.28,
           0.29
         ]
-      },
-      "boot_tip": {
-        "bone": "shoe",
-        "points": [
-          [
-            0,
-            -0.05,
-            0.12
-          ]
-        ],
-        "scale": 1.1
       }
     },
     "bound": [
@@ -217,16 +217,16 @@
         "bone": "hips",
         "scale": 1.0
       },
+      "f_{side}": {
+        "bone": "shoe.{side}",
+        "scale": 1.0
+      },
       "h": {
         "bone": "head",
         "scale": 1.0
       },
       "l_{side}": {
         "bone": "leg.{side}",
-        "scale": 1.0
-      },
-      "f_{side}": {
-        "bone": "shoe.{side}",
         "scale": 1.0
       }
     },
@@ -312,10 +312,6 @@
         "bead_eye(h - eye_n_R * vec3(0.3, 0.28, 0.29) * 0.97, eye_n_R, 1.0, eye_r)"
       ]
     ],
-    "materials": [
-      "skin",
-      "eye"
-    ],
     "parts": [
       {
         "material": "skin",
@@ -333,7 +329,40 @@
         "layer": 20.0
       }
     ],
+    "materials": [
+      "skin",
+      "eye"
+    ],
     "paint": {
+      "eye": {
+        "base": {
+          "alb": "lin(vec3(0.05, 0.04, 0.04))",
+          "spec": "1.2",
+          "gloss": "80.0",
+          "wrap": "0.0",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
+        },
+        "let": [
+          [
+            "e_n",
+            "eye_dir(hs, vec3(0.5, 0.15, 0.8), vec2(0.2, 0.15))"
+          ],
+          [
+            "e_c",
+            "e_n * vec3(0.3, 0.28, 0.29) * 0.97"
+          ]
+        ],
+        "rules": [
+          {
+            "name": "catchlight",
+            "when": "eye_kind == 0.0 && blink < 0.5",
+            "set": {
+              "emit": "vec3(0.9, 0.9, 1.0) * smoothstep(eye_r * 0.4, eye_r * 0.3, length(h - (e_c + eye_r * normalize(vec3(-0.3, 0.6, 0.75)))))"
+            }
+          }
+        ]
+      },
       "skin": {
         "base": {
           "alb": "lin(palette.fur)",
@@ -381,47 +410,18 @@
           },
           {
             "name": "pads",
-            "sides": true,
             "when": "f_{side}.y < -0.06",
+            "sides": true,
             "set": {
               "alb": "lin(palette.paw_pad)"
             }
           },
           {
             "name": "chalk",
-            "sides": true,
             "when": "chalk_{side} > 0.0",
+            "sides": true,
             "set": {
               "alb": "mix(alb, lin(vec3(0.95, 0.95, 0.95)), chalk_{side} * smoothstep(0.1, 0.04, length(p - paw_{side})))"
-            }
-          }
-        ]
-      },
-      "eye": {
-        "base": {
-          "alb": "lin(vec3(0.05, 0.04, 0.04))",
-          "spec": "1.2",
-          "gloss": "80.0",
-          "wrap": "0.0",
-          "sheen": "0.0",
-          "emit": "vec3(0.0, 0.0, 0.0)"
-        },
-        "let": [
-          [
-            "e_n",
-            "eye_dir(hs, vec3(0.5, 0.15, 0.8), vec2(0.2, 0.15))"
-          ],
-          [
-            "e_c",
-            "e_n * vec3(0.3, 0.28, 0.29) * 0.97"
-          ]
-        ],
-        "rules": [
-          {
-            "name": "catchlight",
-            "when": "eye_kind == 0.0 && blink < 0.5",
-            "set": {
-              "emit": "vec3(0.9, 0.9, 1.0) * smoothstep(eye_r * 0.4, eye_r * 0.3, length(h - (e_c + eye_r * normalize(vec3(-0.3, 0.6, 0.75)))))"
             }
           }
         ]

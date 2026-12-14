@@ -1,0 +1,76 @@
+use super::{V3, wrap};
+use crate::body::math::dot;
+use crate::rig::PlushRigSpec;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Legs {
+    pub(super) hip: V3,
+    knee: V3,
+    ankle: V3,
+}
+
+impl Legs {
+    pub(super) fn of(rig: &PlushRigSpec) -> Self {
+        Self {
+            hip: rig.hip_joint,
+            knee: rig.knee,
+            ankle: rig.ankle,
+        }
+    }
+
+    pub(super) fn rest(&self, side: f32) -> [f32; 2] {
+        [
+            side * self.hip[0] + self.knee[0] + self.ankle[0],
+            self.hip[2] + self.knee[2] + self.ankle[2],
+        ]
+    }
+
+    pub(super) fn ankle_rest_height(&self) -> f32 {
+        self.hip[1] + self.knee[1] + self.ankle[1]
+    }
+
+    pub(super) fn reach(&self) -> f32 {
+        let p = [
+            self.knee[0] + self.ankle[0],
+            self.knee[1] + self.ankle[1],
+            self.knee[2] + self.ankle[2],
+        ];
+        dot(p, p).sqrt()
+    }
+
+    pub(super) fn drop(&self, hip: V3, ankle: V3) -> f32 {
+        let across = (ankle[0] - hip[0]).powi(2) + (ankle[2] - hip[2]).powi(2);
+        let below = (self.reach().powi(2) - across).max(0.0).sqrt();
+        (hip[1] - ankle[1] - below).max(0.0)
+    }
+
+    pub(super) fn solve(&self, aim: V3) -> [f32; 3] {
+        let [kx, ky, kz] = self.knee;
+        let [ax, ay, az] = self.ankle;
+        let along = ky * ay + kz * az;
+        let across = kz * ay - ky * az;
+        let bend = along.hypot(across);
+        let want = (dot(aim, aim) - dot(self.knee, self.knee) - dot(self.ankle, self.ankle)) / 2.0
+            - kx * ax;
+        let knee = if bend > 0.0 {
+            (across.atan2(along) + (want / bend).clamp(-1.0, 1.0).acos()).max(0.0)
+        } else {
+            0.0
+        };
+        let (ks, kc) = knee.sin_cos();
+        let shin = [kx + ax, ky + ay * kc - az * ks, kz + ay * ks + az * kc];
+        let side = shin[0].hypot(shin[1]);
+        let roll = if side > 0.0 {
+            let turn = (aim[0] / side).clamp(-1.0, 1.0).acos();
+            let lean = shin[1].atan2(shin[0]);
+            let [a, b] = [wrap(-turn - lean), wrap(turn - lean)];
+            if a.abs() <= b.abs() { a } else { b }
+        } else {
+            0.0
+        };
+        let (rs, rc) = roll.sin_cos();
+        let down = rs * shin[0] + rc * shin[1];
+        let pitch = wrap(aim[2].atan2(aim[1]) - shin[2].atan2(down));
+        [pitch, roll, knee]
+    }
+}

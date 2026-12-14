@@ -97,7 +97,8 @@ fn typer_infers_and_refuses() -> Result<(), BodyError> {
 
 #[test]
 fn sides_expand_left_then_right() -> Result<(), Box<dyn Error>> {
-    let body = load_neutral_plush()?.resolved_body()?;
+    let plush = load_neutral_plush()?;
+    let body = plush.body();
     let names: Vec<&str> = body.lets.iter().map(|l| l.name.as_str()).collect();
     let left = names.iter().position(|x| *x == "leg_L").ok_or("leg_L")?;
     assert_eq!(names.get(left + 1), Some(&"leg_R"));

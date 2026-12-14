@@ -3,7 +3,7 @@
 Canonical mathematical contract for the Rust core (`plushspec`) and every host that draws or samples a plush.
 Recipes and outfits are schema v3: the body itself is written in the body language of `BODY.md`, which
 uses the formulas below. Any formula change requires bumping `schema_version` and updating the fixtures
-(`sdf-conformance-v1.json` for §2–4 and the gait, `body-conformance-v2.json` for the body language and
+(`sdf-conformance-v1.json` for §2–4 and the gait, `walk-conformance-v1.json` for the walk, `body-conformance-v2.json` for the body language and
 §7). The core's conformance tests must match every fixture to `<= 1e-5` (§7's noise
 vectors: `noise_tolerance`).
 
@@ -154,6 +154,65 @@ arm_r_swing     = arm_swing * sin_p * s
 ear_bounce      = ear_bounce * sin(phase * 2.0 - 0.45) * s
 tail_yaw        = tail_sway * cos_p * s
 ```
+
+### 5.1 The walk and the ground (`plushspec::walk`)
+
+A `Walker` stands at `at = (x, z)` facing `heading` (radians about +Y, `forward = (sin heading, cos heading)`),
+with a gait `phase` that starts at `0` and a speed `s` in `0…1` that starts at `0`. The host answers
+`Ground::at(x, z)`: the ground's height there and its rise along X and along Z. `wrap` brings an angle into
+`[-π, π)`; `side` is `-1` for `L`, `+1` for `R`; `rot(h)(x, z) = (x·cos h + z·sin h, -x·sin h + z·cos h)`.
+Each `step(dt, walk, ground)`:
+
+1. **Towards the spot.** With a spot `t` farther than `0.03` m:
+   ```
+   d       = |t - at|
+   way     = atan2(t.x - at.x, t.z - at.z)
+   heading = wrap(heading + clamp(wrap(way - heading), -π·dt, π·dt))
+   want    = max(0, cos(wrap(way - heading))) * min(1, d / (pace * 0.25))
+   s       = s + clamp(want - s, -dt / 0.25, dt / 0.25)
+   moved   = min(s * pace * dt, d)
+   at      = at + forward * moved
+   phase   = (phase + moved * 2π / (4 * stride_length)) mod 2π
+   ```
+2. **Standing** (no spot, or within `0.03` m, `arrived`): while `s > 0`, `s = max(s - dt / 0.25, 0.25)` and the
+   phase runs on by `s * pace * dt * 2π / (4 * stride_length)` until it reaches the next landing
+   `π/2 + k·π`; there it stops and `s = 0`.
+3. `g = gait(phase, s)` (above). A foot is lifted while `g.foot_S_y > 0`, else planted.
+4. **Spots.** A foot's rest offset is `rest.S = (side * hip_joint.x + knee.x + ankle.x, hip_joint.z + knee.z + ankle.z)`,
+   its spot `spot.S(ahead) = at + rot(heading)(rest.S + (0, ahead))`. `Walker::new` plants each foot on `spot.S(0)`.
+5. **A lifted foot** asks the ground at `land = spot.S(stride_length * s)`. On lifting it keeps its point as
+   `from` and its swing progress as `u0`; the progress is `u.L = (sin phase + 1) / 2`, `u.R = (1 - sin phase) / 2`,
+   the share travelled `v = clamp((u - u0) / (1 - u0), 0, 1)`. Its line point is `line = from + (land - from) * v`
+   (`land` at the height asked), and the foot is at `line + (0, g.foot_S_y, 0)`.
+6. **A planted foot** asks the ground at its own `(x, z)` and stands at the height given. A foot that plants
+   lands on `land`, or keeps its line point when its swing stopped part way (`s = 0`).
+7. **The pose.** The caller's pose with `y += pelvis_y_offset`, `roll += torso_roll`, `armL[0] += arm_l_swing`,
+   `armR[0] += arm_r_swing`, `tail += tail_yaw` (radians to degrees); `ears = ear_bounce`.
+8. **The legs**, in the walk frame (origin at `(at.x, base - drop, at.z)`, `+Z` forward), where `base` is the
+   mean of the two feet's ground (a lifted foot's is its line's height), `rest_height = hip_joint.y + knee.y + ankle.y`
+   and `reach = |knee + ankle|`:
+   ```
+   H.S    = (side * hip_joint.x, pose.y + hip_joint.y, hip_joint.z)
+   A.S    = (rot(-heading)(foot.xz - at), foot.y + rest_height - base + drop)
+   drop   = max(0, max over planted feet of (H.y - A0.y - sqrt(max(reach² - across², 0))))
+   D      = A.S - H.S
+   C      = knee.y * ankle.y + knee.z * ankle.z,   S = knee.z * ankle.y - knee.y * ankle.z
+   kneeS  = max(0, atan2(S, C) + acos(clamp(((|D|² - |knee|² - |ankle|²) / 2 - knee.x * ankle.x) / hypot(C, S), -1, 1)))
+   P      = knee + rx(kneeS) · ankle
+   legS.1 = whichever of wrap(±acos(clamp(D.x / hypot(P.x, P.y), -1, 1)) - atan2(P.y, P.x)) is nearer 0
+   legS.0 = wrap(atan2(D.z, D.y) - atan2(P.z, sin(legS.1) * P.x + cos(legS.1) * P.y))
+   ankleS = clamp(-atan(slope.x * sin heading + slope.z * cos heading), -30°, 30°)
+   ```
+   `A0` is `A` with `drop = 0`, `across` the horizontal distance from `H` to `A`, and `slope` the answer asked for
+   that foot. A lifted foot out of reach does not bring the hips down: its leg stretches towards it.
+9. **The placement.** `world = t(at.x, base - drop, at.z) · ry(heading - pose.view)`, so the figure faces its
+   heading whatever the pose's `view`; `squash = pose.squash`. With `Feet::AsPosed` the ground is asked once,
+   under `at`, the figure stands at that height, its feet are planted on `spot.S(0)` and the pose is returned
+   as given.
+
+The ground is asked at most three times a step (twice with the feet placed, once as posed) and no answer is
+kept for the next step. No random number is drawn. `walk-conformance-v1.json` holds the neutral plush walked
+over a level floor, a ramp and a kerb, every tenth step's stance, to `1e-5`.
 
 ## 6. Outfits (`*.outfit.json`, schema `outfit.schema.json`)
 

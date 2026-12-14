@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use super::resolve::SURFACE_FIELDS;
+use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
 
 /// A named coordinate space: `inverse(bone) · p / scale` (BODY.md §3).
@@ -33,49 +34,54 @@ impl From<PlushLet> for (String, String) {
 pub struct PlushPart {
     pub material: String,
     pub d: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer: Option<f32>,
 }
 
 /// One paint rule: when `when` holds, set the named surface fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushPaintRule {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides: Option<bool>,
+    #[serde(serialize_with = "surface_order")]
     pub set: BTreeMap<String, String>,
 }
 
 /// A material's paint: base fields, lets and ordered rules (BODY.md §4).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct PlushPaint {
-    #[serde(default)]
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        serialize_with = "surface_order"
+    )]
     pub base: BTreeMap<String, String>,
-    #[serde(default, rename = "let")]
+    #[serde(default, rename = "let", skip_serializing_if = "Vec::is_empty")]
     pub lets: Vec<PlushLet>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<PlushPaintRule>,
 }
 
 /// A recipe's body: spaces, lets, parts, materials, paint and extra bound points.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct PlushBody {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub spaces: BTreeMap<String, PlushSpace>,
-    #[serde(default, rename = "let")]
+    #[serde(default, rename = "let", skip_serializing_if = "Vec::is_empty")]
     pub lets: Vec<PlushLet>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<PlushPart>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub materials: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub paint: BTreeMap<String, PlushPaint>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bound: Vec<[f32; 3]>,
 }
 
@@ -138,4 +144,14 @@ impl PlushPaint {
         lets.extend(extra.lets.iter().cloned());
         Self { base, lets, rules }
     }
+}
+
+fn surface_order<S: Serializer>(
+    fields: &BTreeMap<String, String>,
+    out: S,
+) -> Result<S::Ok, S::Error> {
+    let rank = |k: &str| SURFACE_FIELDS.iter().position(|(f, _)| *f == k);
+    let mut sorted: Vec<_> = fields.iter().collect();
+    sorted.sort_by_key(|(k, _)| rank(k));
+    out.collect_map(sorted)
 }

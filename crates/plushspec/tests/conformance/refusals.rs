@@ -1,5 +1,5 @@
 use super::{load_neutral_plush, spec_root};
-use plushspec::{BodyError, PlushOutfit, PlushSpec, PlushSpecError};
+use plushspec::{BodyError, Plush, PlushOutfit, PlushSpec, PlushSpecError};
 use std::error::Error;
 use std::fs;
 
@@ -12,11 +12,12 @@ fn outfit_layers_onto_the_body() -> Result<(), Box<dyn Error>> {
     let base = load_neutral_plush()?;
     let outfit = PlushOutfit::from_json_str(&raw("neutral-outfit.outfit.json")?)?;
     let dressed = base.wearing(&outfit)?;
+    let (base, dressed) = (base.spec(), dressed.spec());
     assert!((dressed.chalk - 0.5).abs() < f32::EPSILON);
     assert_eq!(dressed.palette.shoe_upper, [0.6, 0.35, 0.2]);
     assert_eq!(dressed.palette.fur, base.palette.fur);
     let at = |p: &PlushSpec| p.body.lets.iter().position(|e| e.name == "limb_{side}");
-    assert_eq!(at(&dressed), at(&base), "a let replaces in place");
+    assert_eq!(at(dressed), at(base), "a let replaces in place");
     let limb = dressed
         .body
         .lets
@@ -46,7 +47,7 @@ fn outfit_layers_onto_the_body() -> Result<(), Box<dyn Error>> {
     );
     assert_eq!(
         base,
-        load_neutral_plush()?,
+        load_neutral_plush()?.spec(),
         "wearing leaves the base unchanged"
     );
     Ok(())
@@ -75,26 +76,26 @@ fn outfit_refuses_unknown_keys_and_versions() -> Result<(), Box<dyn Error>> {
 fn bad_recipes_are_refused() -> Result<(), Box<dyn Error>> {
     let text = raw("neutral-plush.plush.json")?;
     let short = text.replace(
-        "\"hips\": [\n      0,\n      0.5,\n      0\n    ]",
+        "\"hips\": [\n      0.0,\n      0.5,\n      0.0\n    ]",
         "\"hips\": [0, 0.5]",
     );
     assert_ne!(short, text);
-    assert!(PlushSpec::from_json_str(&short).is_err());
+    assert!(Plush::read(&short).is_err());
     let bad_name = text.replace("ellipsoid(b, ", "ellipsoid(nowhere, ");
     assert!(matches!(
-        PlushSpec::from_json_str(&bad_name),
+        Plush::read(&bad_name),
         Err(PlushSpecError::Body(BodyError::UnknownName(n))) if n == "nowhere"
     ));
     let bad_bone = text.replace("\"bone\": \"hips\"", "\"bone\": \"wing\"");
-    assert!(PlushSpec::from_json_str(&bad_bone).is_err());
+    assert!(Plush::read(&bad_bone).is_err());
     let negative = text.replace("\"schema_version\": 3", "\"schema_version\": -1");
     assert!(matches!(
-        PlushSpec::from_json_str(&negative),
+        Plush::read(&negative),
         Err(PlushSpecError::Json(_))
     ));
     let old = text.replace("\"schema_version\": 3", "\"schema_version\": 1");
     assert!(matches!(
-        PlushSpec::from_json_str(&old),
+        Plush::read(&old),
         Err(PlushSpecError::UnsupportedSchemaVersion(1))
     ));
     Ok(())

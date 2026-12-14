@@ -2,7 +2,9 @@ mod outfit_v2;
 mod plush_v2;
 
 use crate::error::{PlushSpecError, SUPPORTED_SCHEMA_VERSION, schema_version};
-use crate::types::{PlushOutfit, PlushSpec};
+use crate::plush::Plush;
+use crate::types::PlushOutfit;
+use serde::Serialize;
 use serde_json::Value;
 
 /// The oldest plush and outfit version a reader converts; anything older is refused.
@@ -28,15 +30,15 @@ pub struct Converted {
 /// A plush file of any version from `OLDEST_CONVERTED` up, as the current version.
 pub fn plush(json: &str) -> Result<Converted, PlushSpecError> {
     let (tree, from) = plush_tree(json)?;
-    PlushSpec::from_current(tree.clone())?;
-    written(&tree, from)
+    let read = Plush::from_current(tree.clone())?;
+    written(&tree, read.spec(), from)
 }
 
 /// An outfit file of any version from `OLDEST_CONVERTED` up, as the current version.
 pub fn outfit(json: &str) -> Result<Converted, PlushSpecError> {
     let (tree, from) = outfit_tree(json)?;
-    PlushOutfit::from_current(tree.clone())?;
-    written(&tree, from)
+    let typed = PlushOutfit::from_current(tree.clone())?;
+    written(&tree, &typed, from)
 }
 
 pub(crate) fn plush_tree(json: &str) -> Result<(Value, u32), PlushSpecError> {
@@ -60,7 +62,30 @@ fn current(json: &str, steps: &[Step]) -> Result<(Value, u32), PlushSpecError> {
     Ok((tree, from))
 }
 
-fn written(tree: &Value, from: u32) -> Result<Converted, PlushSpecError> {
-    let json = serde_json::to_string_pretty(tree)?;
+fn written(tree: &Value, typed: &impl Serialize, from: u32) -> Result<Converted, PlushSpecError> {
+    known(tree, &serde_json::to_value(typed)?, "")?;
+    let json = serde_json::to_string_pretty(typed)?;
     Ok(Converted { json, from })
+}
+
+fn known(tree: &Value, kept: &Value, at: &str) -> Result<(), PlushSpecError> {
+    match (tree, kept) {
+        (Value::Object(given), Value::Object(kept)) => {
+            for (key, value) in given {
+                let here = format!("{at}/{key}");
+                let Some(back) = kept.get(key) else {
+                    return Err(PlushSpecError::UnknownKey { at: here });
+                };
+                known(value, back, &here)?;
+            }
+            Ok(())
+        }
+        (Value::Array(given), Value::Array(kept)) => {
+            for (i, (value, back)) in given.iter().zip(kept).enumerate() {
+                known(value, back, &format!("{at}/{i}"))?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
 }

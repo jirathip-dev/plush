@@ -1,6 +1,6 @@
 use super::{assert_close, load_neutral_plush, spec_root};
 use plushspec::body::{sherpa, vnoise, worley};
-use plushspec::{BodyChannels, PlushOutfit, PlushRigSkeleton, PlushSpec, pose_library};
+use plushspec::{BodyChannels, Plush, PlushOutfit, PlushRigSkeleton, pose_library};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -101,9 +101,7 @@ fn skeleton_matches_fixture() -> Result<(), Box<dyn Error>> {
     let plush = load_neutral_plush()?;
     let library = poses()?;
     for c in &fixture.skeleton {
-        let sk = plush
-            .rig
-            .skeleton(library.get(&c.pose).ok_or("pose")?, c.yaw, c.pitch);
+        let sk = plush.skeleton(library.get(&c.pose).ok_or("pose")?, [c.yaw, c.pitch]);
         for (name, got) in joints(&sk) {
             let want: [f32; 3] = serde_json::from_value(c.expected.get(name).ok_or(name)?.clone())?;
             close3(got, want, fixture.tolerance, name);
@@ -137,26 +135,23 @@ fn samples_match(folder: &str) -> Result<(), Box<dyn Error>> {
     let fixture = load()?;
     assert_eq!(fixture.schema_version, 2);
     let read = |name: &str| fs::read_to_string(spec_root().join(folder).join(name));
-    let plush = PlushSpec::from_json_str(&read("neutral-plush.plush.json")?)?;
+    let plush = Plush::read(&read("neutral-plush.plush.json")?)?;
     let dressed = plush.wearing(&PlushOutfit::from_json_str(&read(
         "neutral-outfit.outfit.json",
     )?)?)?;
     let library = poses()?;
     let tol = fixture.tolerance;
     for c in &fixture.cases {
-        let spec = if c.outfit { &dressed } else { &plush };
-        let body = spec.resolved_body()?;
-        let sk = spec
-            .rig
-            .skeleton(library.get(&c.pose).ok_or("pose")?, c.yaw, c.pitch);
+        let plush = if c.outfit { &dressed } else { &plush };
+        let sk = plush.skeleton(library.get(&c.pose).ok_or("pose")?, [c.yaw, c.pitch]);
         let channels = BodyChannels {
             floats: c.channels.clone(),
             poke_at: c.poke_at,
             look: c.look,
         };
-        let s = body.sample(c.point, &sk, &spec.palette, &channels)?;
+        let s = plush.sample(c.point, &sk, &channels)?;
         assert_close(s.distance, c.expected.distance, tol, &c.name);
-        let part = s.part.and_then(|i| body.materials.get(i)).cloned();
+        let part = s.part.and_then(|i| plush.materials().get(i)).cloned();
         assert_eq!(part, c.expected.part, "{}", c.name);
         let e = &c.expected.surface;
         close3(s.surface.alb, e.alb, tol, &c.name);
@@ -188,17 +183,14 @@ fn noise_matches_fixture() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn neutral_head_sits_on_the_body() -> Result<(), Box<dyn Error>> {
-    let mut plush = load_neutral_plush()?;
-    plush.body.parts = vec![plushspec::PlushPart {
-        material: "skin".into(),
-        d: "max(torso, head_all)".into(),
-        when: None,
-        layer: None,
-    }];
-    let body = plush.resolved_body()?;
-    let sk = plush
-        .rig
-        .skeleton(&plushspec::PlushRigPose::default(), 0.0, 0.0);
+    let mut tree: serde_json::Value = serde_json::from_str(&fs::read_to_string(
+        spec_root().join("fixtures/neutral-plush.plush.json"),
+    )?)?;
+    *tree.pointer_mut("/body/parts").ok_or("parts")? = serde_json::json!([
+        { "material": "skin", "d": "max(torso, head_all)", "layer": 0.0 }
+    ]);
+    let plush = Plush::read(&tree.to_string())?;
+    let sk = plush.skeleton(&plushspec::PlushRigPose::default(), [0.0, 0.0]);
     let (hips, head) = (sk.hips.origin, sk.head.origin);
     let mut overlap = f32::MAX;
     let mut along = 0.0_f32;
@@ -207,10 +199,32 @@ fn neutral_head_sits_on_the_body() -> Result<(), Box<dyn Error>> {
         for (p, h) in point.iter_mut().zip(head) {
             *p += (h - *p) * along;
         }
-        let sample = body.sample(point, &sk, &plush.palette, &BodyChannels::default())?;
+        let sample = plush.sample(point, &sk, &BodyChannels::default())?;
         overlap = overlap.min(sample.distance);
         along += 0.01;
     }
     assert!(overlap <= 0.0, "head and torso gap {overlap}");
+    Ok(())
+}
+
+#[test]
+fn bounds_hold_the_bound_points_and_the_outfit_extra_ones() -> Result<(), Box<dyn Error>> {
+    let outfit = fs::read_to_string(spec_root().join("fixtures/neutral-outfit.outfit.json"))?;
+    let plush = load_neutral_plush()?.wearing(&PlushOutfit::from_json_str(&outfit)?)?;
+    let sk = plush.skeleton(&plushspec::PlushRigPose::default(), [0.0, 0.0]);
+    let [low, high] = plush.bounds(&sk);
+    let mut points = sk.points();
+    assert_ne!(points.len(), 0);
+    let extra = [[0.6, 0.0, 0.2], [0.6, 0.24, 0.2]];
+    assert_eq!(plush.body().bound, extra);
+    points.extend(extra);
+    let least = points.iter().fold([f32::INFINITY; 3], |m, p| {
+        [m[0].min(p[0]), m[1].min(p[1]), m[2].min(p[2])]
+    });
+    let most = points.iter().fold([f32::NEG_INFINITY; 3], |m, p| {
+        [m[0].max(p[0]), m[1].max(p[1]), m[2].max(p[2])]
+    });
+    assert_eq!([low, high], [least, most]);
+    assert!(high[0] >= 0.6, "the outfit's extra points are inside");
     Ok(())
 }

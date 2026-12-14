@@ -1,7 +1,4 @@
-use crate::body::BodyError;
 use crate::body::model::PlushBody;
-use crate::body::resolve::ResolvedBody;
-use crate::convert;
 use crate::looks;
 use crate::rig::PlushRigSpec;
 use serde::{Deserialize, Serialize};
@@ -152,26 +149,12 @@ pub struct PlushSpec {
 }
 
 impl PlushSpec {
-    /// Decodes a recipe, reading `schema_version` first and converting an older one, then resolving its body.
-    pub fn from_json_str(input: &str) -> Result<Self, PlushSpecError> {
-        let (tree, _) = convert::plush_tree(input)?;
-        Self::from_current(tree)
-    }
-
     pub(crate) fn from_current(tree: serde_json::Value) -> Result<Self, PlushSpecError> {
         looks::plush(&tree)?;
-        let spec: Self = serde_json::from_value(tree)?;
-        spec.resolved_body()?;
-        Ok(spec)
+        Ok(serde_json::from_value(tree)?)
     }
 
-    /// The body with every name expanded, parsed and typed.
-    pub fn resolved_body(&self) -> Result<ResolvedBody, BodyError> {
-        ResolvedBody::new(&self.body)
-    }
-
-    /// The same plush wearing `outfit`: its body fragment layered on, its shoe colours and chalk.
-    pub fn wearing(&self, outfit: &PlushOutfit) -> Result<Self, PlushSpecError> {
+    pub(crate) fn wearing(&self, outfit: &PlushOutfit) -> Result<Self, PlushSpecError> {
         if let Some(taken) = outfit
             .body
             .materials
