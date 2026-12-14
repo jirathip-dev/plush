@@ -151,7 +151,7 @@ fn nearest(placed: &[Placed]) -> String {
             wgsl,
             "    let placed_{i} = props.placed[{i}];
     let edge_{i} = plush_placed_edge(at, placed_{i});
-    if (edge_{i} > 0.0) {{
+    if (edge_{i} > 0.02) {{
         best = plush_props_nearer(best, PlushHit(edge_{i}, -1, 0.0), 0);
     }} else {{
         let hit_{i} = plush_prop_{k}(plush_placed_point(at, placed_{i}), placed_{i}.knobs.x);

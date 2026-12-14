@@ -24,12 +24,17 @@ let package = Package(
     .library(name: "PlushCore", targets: ["PlushCore"]),
     .library(name: "PlushRig", targets: ["PlushRig"]),
     .library(name: "PlushMetal", targets: ["PlushMetal"]),
+    .executable(name: "plush-compile", targets: ["PlushCompileCLI"]),
+    .executable(name: "plush-snapshot", targets: ["PlushSnapshotCLI"]),
   ],
   targets: [
     .binaryTarget(name: "PlushCoreFFI", path: "PlushCoreFFI.xcframework"),
     .target(name: "PlushCore", dependencies: ["PlushCoreFFI"], swiftSettings: strict),
     .target(name: "PlushRig", dependencies: ["PlushCore"], swiftSettings: strict),
     .target(name: "PlushMetal", dependencies: ["PlushCore", "PlushRig"], swiftSettings: strict),
+    .executableTarget(name: "PlushCompileCLI", dependencies: ["PlushCore"], swiftSettings: strict),
+    .executableTarget(
+      name: "PlushSnapshotCLI", dependencies: ["PlushCore", "PlushMetal"], swiftSettings: strict),
     .testTarget(
       name: "PlushTests", dependencies: ["PlushCore", "PlushRig", "PlushMetal"],
       swiftSettings: strict),

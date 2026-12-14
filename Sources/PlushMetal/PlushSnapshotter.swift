@@ -7,11 +7,12 @@ import PlushRig
 import UniformTypeIdentifiers
 import simd
 
-/// One still PNG to draw: the plush standing on the sky, seen from the scene's camera.
+/// One still PNG to draw: the plush standing in its scene among the props, seen from the scene's camera.
 public struct PlushSnapshotRequest: Sendable {
   public var filename: String
   public var plush: Plush
   public var scene: Scene
+  public var props: [Prop]
   public var width: Int
   public var height: Int
   public var timeOfDay: Float
@@ -22,12 +23,12 @@ public struct PlushSnapshotRequest: Sendable {
   public var pose: Pose
   public var time: Float
   public var faceOverride: PlushFaceState?
-  public var lights: PlushLights
 
   public init(
     filename: String,
     plush: Plush,
     scene: Scene,
+    props: [Prop],
     width: Int = 720,
     height: Int = 900,
     timeOfDay: Float = 1.0,
@@ -37,12 +38,12 @@ public struct PlushSnapshotRequest: Sendable {
     camOrbit: Float = 0.0,
     pose: Pose = standPose(),
     time: Float = 0.0,
-    faceOverride: PlushFaceState? = nil,
-    lights: PlushLights = .neutral
+    faceOverride: PlushFaceState? = nil
   ) {
     self.filename = filename
     self.plush = plush
     self.scene = scene
+    self.props = props
     self.width = width
     self.height = height
     self.timeOfDay = timeOfDay
@@ -53,7 +54,6 @@ public struct PlushSnapshotRequest: Sendable {
     self.pose = pose
     self.time = time
     self.faceOverride = faceOverride
-    self.lights = lights
   }
 }
 
@@ -69,17 +69,18 @@ public enum PlushSnapshotter {
     }
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-    var cache: [ObjectIdentifier: PlushHybridPipeline] = [:]
+    var cache: [PlushHybridPipeline] = []
     var written: [URL] = []
     for req in requests {
       let hybrid: PlushHybridPipeline
-      if let existing = cache[ObjectIdentifier(req.plush)] {
+      if let existing = cache.first(where: { $0.draws(req.plush, in: req.scene, with: req.props) })
+      {
         hybrid = existing
       } else {
         let built = try PlushHybridPipeline(
-          plush: req.plush, device: device, queue: queue,
+          plush: req.plush, scene: req.scene, props: req.props, device: device, queue: queue,
           colorFormat: .rgba8Unorm, depthFormat: .depth32Float)
-        cache[ObjectIdentifier(req.plush)] = built
+        cache.append(built)
         hybrid = built
       }
       let outURL = directory.appendingPathComponent(req.filename)
@@ -128,9 +129,9 @@ public enum PlushSnapshotter {
         ? baseFace.applyingViseme(Viseme(open: req.talk, round: 0.35, smile: 0.3))
         : baseFace)
     let u = PlushUniforms(
-      palette: hybrid.info.palette, camera: req.scene.camera, lights: req.lights,
-      resolution: SIMD2(Float(rw), Float(rh)), time: req.time, timeOfDay: req.timeOfDay,
-      gaze: .zero, orbit: req.camOrbit)
+      palette: hybrid.info.palette, scene: req.scene, resolution: SIMD2(Float(rw), Float(rh)),
+      time: req.time, timeOfDay: req.timeOfDay, gaze: .zero, orbit: req.camOrbit,
+      figure: .zero)
     var frame = PlushFrame(
       hybrid: hybrid, rig: rigState, face: face, uniforms: u, motion: SIMD3(0, -0.35, 0))
 

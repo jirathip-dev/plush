@@ -30,24 +30,35 @@ internal struct PlushStageFurUniforms {
   }
 }
 
-/// The stage's Metal source for a plush: its generated body, then the stage's own shaders.
+/// The stage's Metal source for a plush in a scene: its generated body and props, then the stage's own shaders.
 public enum PlushShaderLibrary {
-  /// The joined text the stage compiles: the four generated functions, the sky, the baker, fur and face.
-  public static func metalSource(for plush: Plush) throws -> String {
+  /// The joined text the stage compiles: the generated body and props, the backdrop, the baker, fur and face.
+  public static func metalSource(for plush: Plush, scene: Scene, props: [Prop]) throws -> String {
     [
-      try plush.shader().msl,
+      try propsShader(plush: plush, scene: scene, props: props).msl,
       PlushShaderCore.source,
+      PlushFurShaders.backdrop,
       PlushFurShaders.baker,
       PlushFurShaders.shells,
       PlushFurShaders.faceParts,
     ].joined(separator: "\n")
   }
+
+  internal static func shadowedParts(scene: Scene, props: [Prop]) -> [Float] {
+    let parts = scene.props.flatMap { at -> [Float] in
+      let painted = props.first { $0.id() == at.prop }?.materials().filter { $0 != "sky" }
+      return Array(repeating: at.shadowed ? 1 : 0, count: painted?.count ?? 0)
+    }
+    return parts.isEmpty ? [0] : parts
+  }
 }
 
 internal final class PlushHybridPipeline {
   internal let plush: Plush
+  internal let scene: Scene
+  internal let props: [Prop]
   internal let info: PlushInfo
-  internal let skyPipe: MTLRenderPipelineState
+  internal let backdropPipe: MTLRenderPipelineState
   internal let furBasePipe: MTLRenderPipelineState
   internal let furShellPipe: MTLRenderPipelineState
   internal let facePipe: MTLRenderPipelineState
@@ -55,6 +66,8 @@ internal final class PlushHybridPipeline {
   internal let depthReadOnlyState: MTLDepthStencilState
   internal let bakedMesh: PlushBakedMesh
   internal let faceMesh: PlushFaceMesh
+  internal let shadowed: [Float]
+  private let restPlaced: [UInt8]
   internal let shellCount: Int = PlushHybridPipeline.platformShells
 
   #if os(iOS)
@@ -65,18 +78,24 @@ internal final class PlushHybridPipeline {
 
   internal init(
     plush: Plush,
+    scene: Scene,
+    props: [Prop],
     device: MTLDevice,
     queue: MTLCommandQueue,
     colorFormat: MTLPixelFormat,
     depthFormat: MTLPixelFormat
   ) throws {
     self.plush = plush
+    self.scene = scene
+    self.props = props
     self.info = plush.info()
-    let src = try PlushShaderLibrary.metalSource(for: plush)
+    self.shadowed = PlushShaderLibrary.shadowedParts(scene: scene, props: props)
+    self.restPlaced = [UInt8](try placed(scene: scene, props: props, timeOfDay: 0))
+    let src = try PlushShaderLibrary.metalSource(for: plush, scene: scene, props: props)
     let lib = try device.makeLibrary(source: src, options: nil)
 
-    self.skyPipe = try Self.makePipeline(
-      device: device, lib: lib, vert: "plushVertex", frag: "plushSkyFragment",
+    self.backdropPipe = try Self.makePipeline(
+      device: device, lib: lib, vert: "plushVertex", frag: "plushBackdropFragment",
       colorFormat: colorFormat, depthFormat: depthFormat, blend: false)
     self.furBasePipe = try Self.makePipeline(
       device: device, lib: lib, vert: "plushFurVertex", frag: "plushFurBaseFragment",
@@ -106,6 +125,15 @@ internal final class PlushHybridPipeline {
     self.faceMesh = try PlushFaceGeometry.build(device: device)
   }
 
+  internal func draws(_ plush: Plush, in scene: Scene, with props: [Prop]) -> Bool {
+    self.plush === plush && self.scene == scene && self.props.elementsEqual(props, by: ===)
+  }
+
+  internal func placedBytes(timeOfDay: Float) -> [UInt8] {
+    (try? placed(scene: scene, props: props, timeOfDay: timeOfDay)).map { [UInt8]($0) }
+      ?? restPlaced
+  }
+
   internal func encode(
     into enc: MTLRenderCommandEncoder,
     uniforms u: inout PlushUniforms,
@@ -113,12 +141,14 @@ internal final class PlushHybridPipeline {
     bones: [simd_float4x4]
   ) {
     fur.place(bakedMesh.faceAnchors)
+    let placed = placedBytes(timeOfDay: u.timeOfDay)
     enc.setCullMode(.none)
-    enc.setDepthStencilState(depthReadOnlyState)
-    enc.setRenderPipelineState(skyPipe)
-    enc.setFragmentBytes(&u, length: MemoryLayout<PlushUniforms>.stride, index: 0)
-    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     enc.setDepthStencilState(depthWriteState)
+    enc.setRenderPipelineState(backdropPipe)
+    enc.setFragmentBytes(&u, length: MemoryLayout<PlushUniforms>.stride, index: 0)
+    enc.setFragmentBytes(placed, length: placed.count, index: 1)
+    enc.setFragmentBytes(shadowed, length: shadowed.count * MemoryLayout<Float>.stride, index: 2)
+    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
     drawBody(enc, furBasePipe, &u, &fur, bones, instances: 1)
     drawFace(

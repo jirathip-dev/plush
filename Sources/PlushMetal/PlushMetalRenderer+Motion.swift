@@ -15,8 +15,8 @@ extension PlushMetalRenderer {
     stepImpulses(dt: dt, elapsed: elapsed)
     stepBlinkAndGaze(dt: dt)
     stepTalk(dt: dt, elapsed: elapsed)
-    stepFacing(dt: dt)
     stepPose(dt: dt)
+    stepWander(dt: dt)
   }
 
   private func stepImpulses(dt: Float, elapsed: Float) {
@@ -105,14 +105,49 @@ extension PlushMetalRenderer {
     currentFace = currentFace.blended(toward: moodFace, min(1.0, dt * 11.0))
   }
 
-  private func stepFacing(dt: Float) {
-    let targetYaw = state.isBusy ? state.camOrbitTarget : 0
-    let yawDiff = Self.shortestAngleDelta(from: facingYaw, to: targetYaw)
-    facingYaw += yawDiff * min(1.0, dt * 5.2)
+  private func pickWalkSpot(dt: Float) {
+    let busy = state.isPetting || state.isTalking || state.isBusy || poke > 0.1
+    let waypoints = state.scene.waypoints
+    guard state.isWandering, !busy, state.walkTargetXZ == nil, waypoints.count >= 2 else { return }
+    nextWanderIn -= dt
+    guard nextWanderIn <= 0 else { return }
+    var next = Int.random(in: 0..<waypoints.count)
+    if next == waypointIndex { next = (next + 1) % waypoints.count }
+    waypointIndex = next
+    state.walkTargetXZ = waypoints[next].posXz.simd
+    state.desiredIdleYaw = waypoints[next].yaw
+    nextWanderIn = Float.random(in: 5.5...9.0)
+  }
+
+  private func stepWander(dt: Float) {
+    pickWalkSpot(dt: dt)
+    if walker?.plush !== state.plush {
+      walker = (state.plush, Walker(plush: state.plush, at: Vec2(state.plushPosXZ), heading: 0))
+    }
+    guard let walker = walker?.walker else { return }
+    let towards = state.walkTargetXZ ?? (state.isWandering ? nil : .zero)
+    let now = walker.step(
+      dt: dt, towards: towards.map(Vec2.init), pose: currentPose, feet: .placed,
+      ground: state.ground)
+    if now.arrived { state.walkTargetXZ = nil }
+    stance = now
+    walkSpeed = now.speed
+    let origin = now.place.world.origin
+    state.plushPosXZ = SIMD2(origin.x, origin.z)
+
+    let r = now.place.world.rotation.row0
+    let heading = atan2(r.z, r.x)
+    let idleYaw =
+      state.isBusy && state.walkTargetXZ == nil
+      ? state.camOrbitTarget : (state.isWandering ? state.desiredIdleYaw : 0)
+    let turn = walkSpeed > 0.05 ? 0 : Self.shortestAngleDelta(from: heading, to: idleYaw)
+    facingTurn += (turn - facingTurn) * min(1.0, dt * 5.2)
+    facingYaw = heading + facingTurn
   }
 
   private func stepPose(dt: Float) {
-    var target = state.poses[state.moodPoses[state.mood] ?? "steady"] ?? standPose()
+    let baseName = walkSpeed > 0.15 ? "steady" : (state.moodPoses[state.mood] ?? "steady")
+    var target = state.poses[baseName] ?? standPose()
     target.view = 0
     if !poseInitialized {
       currentPose = target
@@ -124,7 +159,7 @@ extension PlushMetalRenderer {
   }
 
   public func makeRigState(elapsed: Float, squash: Float) -> PlushRigState {
-    var rigState = PlushRigState(pose: currentPose)
+    var rigState = PlushRigState(pose: stance?.pose ?? currentPose)
     rigState.petPose = state.poses[state.petPose].map { p in
       var q = p
       q.view = 0
@@ -145,12 +180,13 @@ extension PlushMetalRenderer {
       rigState.pose.elbowR += (34 + 20 * sin(elapsed * 9) - rigState.pose.elbowR) * wave
     }
     rigState.pose.head.x += talk * 5.0 * sin(elapsed * 18.0) - poke * 7.0
-    rigState.position = SIMD3<Float>(0, 0.015 + hop, 0)
+    let origin = stance?.place.world.origin.simd ?? .zero
+    rigState.position = origin + SIMD3(0, hop, 0)
     rigState.yaw = facingYaw
     rigState.squash = squash
     rigState.blink = blink
-    rigState.earL = earL
-    rigState.earR = earR
+    rigState.earL = earL + (stance?.ears ?? 0)
+    rigState.earR = earR + (stance?.ears ?? 0)
     rigState.crest = tuft
     rigState.gaze = gaze
     rigState.headYaw = max(-0.35, min(0.35, gaze.x * 0.35))

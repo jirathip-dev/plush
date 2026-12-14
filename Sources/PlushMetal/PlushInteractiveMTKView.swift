@@ -3,7 +3,7 @@ import MetalKit
 import simd
 
 #if os(macOS)
-  /// The stage's macOS view: a drag pets, a tap on the body pokes, a right drag or scroll turns the camera.
+  /// The stage's macOS view: a drag pets, a tap on the body pokes and on the floor walks there, a right drag or scroll turns the camera.
   public final class PlushInteractiveMTKView: MTKView {
     private var state: PlushStageState?
     private var dragDistance: CGFloat = 0
@@ -85,8 +85,13 @@ import simd
       isOrbitDragging = false
       guard let state else { return }
       state.updatePet(active: false, normalizedPoint: .zero)
-      guard wasTap, abs(n.x) < 0.34, n.y > -0.25, n.y < 0.72 else { return }
-      state.triggerPoke()
+      guard wasTap else { return }
+      let screenX = state.plushPosXZ.x * 0.72
+      if abs(n.x - screenX) < 0.34 && n.y > -0.25 && n.y < 0.72 {
+        state.triggerPoke()
+      } else {
+        state.walkToFloor(normalizedX: n.x, normalizedY: n.y)
+      }
     }
 
     private func normalizedPoint(for event: NSEvent) -> SIMD2<Float> {

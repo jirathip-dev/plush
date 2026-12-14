@@ -4,7 +4,7 @@ import PlushCore
 import PlushRig
 import simd
 
-/// The stage's shell-fur Metal renderer: one plush, standing, on the sky.
+/// The stage's shell-fur Metal renderer: one plush walking its scene among the scene's props.
 @MainActor
 public final class PlushMetalRenderer: NSObject, MTKViewDelegate {
   internal let state: PlushStageState
@@ -40,6 +40,12 @@ public final class PlushMetalRenderer: NSObject, MTKViewDelegate {
   internal var earR: Float = 0
   internal var tuft: Float = 0
   internal var facingYaw: Float = 0
+  internal var facingTurn: Float = 0
+  internal var walker: (plush: Plush, walker: Walker)?
+  internal var stance: Stance?
+  internal var walkSpeed: Float = 0
+  internal var waypointIndex: Int = 0
+  internal var nextWanderIn: Float = 4.5
 
   public init(state: PlushStageState) {
     self.state = state
@@ -91,7 +97,7 @@ public final class PlushMetalRenderer: NSObject, MTKViewDelegate {
     guard let dev = device, let q = queue else { return }
     do {
       hybrid = try PlushHybridPipeline(
-        plush: state.plush, device: dev, queue: q,
+        plush: state.plush, scene: state.scene, props: state.props, device: dev, queue: q,
         colorFormat: .bgra8Unorm, depthFormat: .depth32Float)
     } catch {
       assertionFailure("PlushMetal pipeline failed: \(error)")
@@ -99,7 +105,9 @@ public final class PlushMetalRenderer: NSObject, MTKViewDelegate {
   }
 
   public func draw(in view: MTKView) {
-    if hybrid?.plush !== state.plush { rebuildPipeline() }
+    if hybrid?.draws(state.plush, in: state.scene, with: state.props) != true {
+      rebuildPipeline()
+    }
     clampDrawable(of: view)
     guard let hybrid, let queue,
       let rpd = view.currentRenderPassDescriptor,
@@ -131,9 +139,9 @@ public final class PlushMetalRenderer: NSObject, MTKViewDelegate {
     let squash = breath * 0.018 - pokeSpring * 0.11 + pet * 0.04
 
     let u = PlushUniforms(
-      palette: hybrid.info.palette, camera: state.scene.camera, lights: state.lights,
-      resolution: SIMD2<Float>(w, h), time: elapsed, timeOfDay: smoothTod, gaze: gaze,
-      orbit: camOrbit)
+      palette: hybrid.info.palette, scene: state.scene, resolution: SIMD2<Float>(w, h),
+      time: elapsed, timeOfDay: smoothTod, gaze: gaze, orbit: camOrbit,
+      figure: SIMD3(state.plushPosXZ, hop))
     let swayVec = SIMD3<Float>(
       sin(elapsed * 1.6) * 0.14, -0.35 - hop * 1.8, cos(elapsed * 1.3) * 0.10)
     return PlushFrame(

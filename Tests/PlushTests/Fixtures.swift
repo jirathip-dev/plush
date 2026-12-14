@@ -23,6 +23,10 @@ internal enum Fixtures {
     try plush().wearing(outfitJson: text("neutral-outfit.outfit.json"))
   }
 
+  internal static func prop(_ name: String) throws -> Prop {
+    try Prop(json: text(name))
+  }
+
   internal static func poses() throws -> [String: Pose] {
     try poseLibrary(json: text("neutral-poses.poses.json"))
   }

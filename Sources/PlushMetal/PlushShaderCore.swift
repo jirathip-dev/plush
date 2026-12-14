@@ -22,18 +22,28 @@ internal enum PlushShaderCore {
         float4 nightAmbient;
     };
 
+    struct PlushSky {
+        float4 dayHorizon;
+        float4 dayZenith;
+        float4 duskHorizon;
+        float4 duskZenith;
+        float4 nightHorizon;
+        float4 nightZenith;
+    };
+
     struct PlushUniforms {
         float2 resolution;
         float time;
         float timeOfDay;
         float2 gaze;
-        float2 posXZ;
+        float4 figure;
         float4 camera;
         float4 camTarget;
         float4 furColor;
         float4 blushColor;
         float4 stitchColor;
         PlushLights lights;
+        PlushSky sky;
     };
 
     vertex VertexOut plushVertex(uint vid [[vertex_id]]) {
@@ -53,16 +63,19 @@ internal enum PlushShaderCore {
         return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     }
 
-    static inline float3 skyPortal(float2 pxy, float tod, float time) {
+    static inline float3 skyPortal(float2 pxy, constant PlushUniforms &u) {
+        constant PlushSky &S = u.sky;
+        float tod = u.timeOfDay;
+        float time = u.time;
         float y = clamp((pxy.y - 0.95) / 1.75, 0.0, 1.0);
-        float3 dayCol = mix(float3(0.76, 0.90, 0.98), float3(0.36, 0.66, 0.94), y);
+        float3 dayCol = mix(S.dayHorizon.xyz, S.dayZenith.xyz, y);
         float cl = smoothstep(0.55, 0.78, plush_vnoise(float3(pxy.x * 2.0 + time * 0.04, pxy.y * 2.5, 1.2)));
         dayCol = mix(dayCol, float3(1.0, 0.99, 0.96), cl * 0.65);
 
-        float3 duskCol = mix(float3(0.98, 0.56, 0.36), float3(0.24, 0.22, 0.48), pow(y, 0.75));
+        float3 duskCol = mix(S.duskHorizon.xyz, S.duskZenith.xyz, pow(y, 0.75));
         duskCol += float3(1.0, 0.76, 0.42) * exp(-length(pxy - float2(0.42, 1.40)) * 2.4) * 0.85;
 
-        float3 nightCol = mix(float3(0.08, 0.13, 0.26), float3(0.03, 0.05, 0.13), y);
+        float3 nightCol = mix(S.nightHorizon.xyz, S.nightZenith.xyz, y);
         float2 moonP = float2(0.52, 2.15);
         float crescent = max(smoothstep(0.16, 0.135, length(pxy - moonP)) - smoothstep(0.15, 0.125, length(pxy - (moonP + float2(0.055, 0.04)))) * 0.85, 0.0);
         nightCol += float3(0.98, 0.93, 0.78) * crescent * 1.35;
@@ -102,7 +115,7 @@ internal enum PlushShaderCore {
         thread float3 &ro, thread float3 &ta,
         thread float3 &uu, thread float3 &vv, thread float3 &ww
     ) {
-        ta = float3(u.posXZ.x * 0.25 + u.camTarget.x, u.camTarget.y, u.posXZ.y * 0.20 + u.camTarget.z);
+        ta = float3(u.figure.x * 0.25 + u.camTarget.x, u.camTarget.y, u.figure.y * 0.20 + u.camTarget.z);
         float2 camXZ = rot2(float2(0.0, u.camera.x), clamp(u.camera.y, -0.95, 0.95));
         ro = float3(camXZ.x + ta.x * 0.4, u.camTarget.w, camXZ.y);
         ww = normalize(ta - ro);
@@ -121,24 +134,18 @@ internal enum PlushShaderCore {
         const float nearZ = 0.1;
         const float farZ = 20.0;
         return float4(
-            (2.45 / aspect) * cx,
-            2.45 * cy,
+            (u.camera.z / aspect) * cx,
+            u.camera.z * cy,
             (farZ / (farZ - nearZ)) * (cz - nearZ),
             cz
         );
     }
 
-    fragment half4 plushSkyFragment(
-        VertexOut in [[stage_in]],
-        constant PlushUniforms &u [[buffer(0)]]
-    ) {
-        float2 res = max(u.resolution, float2(1.0));
-        float2 p = (2.0 * float2(in.position.x, res.y - in.position.y) - res) / res.y;
-        float3 ro, ta, uu, vv, ww;
-        plushCamera(u, ro, ta, uu, vv, ww);
-        float3 rd = normalize(p.x * uu + p.y * vv + 2.45 * ww);
-        float3 sky = skyPortal(float2(rd.x * 2.0, rd.y * 2.5 + 1.5), u.timeOfDay, u.time);
-        return half4(half3(pow(acesFilm(sky), float3(1.0 / 2.2))), 1.0h);
+    static inline float depthFromWorld(float3 worldP, float3 ro, float3 ww) {
+        float cz = dot(worldP - ro, ww);
+        const float nearZ = 0.1;
+        const float farZ = 20.0;
+        return clamp((farZ / (farZ - nearZ)) * (cz - nearZ) / max(cz, 1e-4), 0.0, 0.9999);
     }
 
     """#

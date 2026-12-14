@@ -1,5 +1,5 @@
 use crate::error::PlushError;
-use crate::plush::Shader;
+use crate::plush::{Plush, Shader};
 use crate::records::{Bounds, Sample, Vec2, Vec3};
 use plushspec::{
     SceneBackdrop, SceneCameraSpec, SceneLightingSpec, ScenePlacement, SceneSky, SceneSpec,
@@ -210,12 +210,17 @@ pub fn convert_scene(json: &str) -> Result<String, PlushError> {
     clippy::needless_pass_by_value,
     reason = "uniffi hands lists and foreign objects over by value"
 )]
-/// A scene's props as WGSL and Metal source; a placed prop not handed over is refused by id.
+/// A scene's props as WGSL joined after `plush`'s, the Metal source of both joined, and the props' materials.
 #[uniffi::export]
-pub fn props_shader(scene: Scene, props: Vec<Arc<Prop>>) -> Result<Shader, PlushError> {
+pub fn props_shader(
+    plush: Arc<Plush>,
+    scene: Scene,
+    props: Vec<Arc<Prop>>,
+) -> Result<Shader, PlushError> {
     let shader = plush_wgsl::props_shader(&scene.into(), &given(&props))?;
+    let joined = plush_wgsl::shader(&plush.0).wgsl + &shader.wgsl;
     Ok(Shader {
-        msl: plush_msl::metal(&shader.wgsl)?,
+        msl: plush_msl::metal(&joined)?,
         wgsl: shader.wgsl,
         materials: shader.materials,
     })
