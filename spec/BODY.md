@@ -1,4 +1,4 @@
-# PlushSpec v2: the rig, poses and the body language
+# PlushSpec v3: the rig, poses and the body language
 
 Schema v2 moves a character's whole body into its recipe. An engine holds no character: it reads the
 rig, poses the skeleton, and compiles the recipe's body to its own shading language (WGSL, Metal) or
@@ -47,8 +47,7 @@ blend field by field (`a + (b - a)·t`); booleans and `eyes` take the nearer pos
 A recipe's `body` is evaluated at one point `p`, in the figure's own space (after the host's placement
 and squash). It has `spaces`, an ordered `let` list and an ordered `parts` list.
 
-**Spaces.** `"name": { "bone": B, "scale": k }` binds `name` to `inverse(B) · p / k` (`k` defaults to
-1). `B` is one of `root` (the figure's own space, no transform), `hips`, `head`, `leg.S`, `shin.S`,
+**Spaces.** `"name": { "bone": B, "scale": k }` binds `name` to `inverse(B) · p / k` (`k` is required). `B` is one of `root` (the figure's own space, no transform), `hips`, `head`, `leg.S`, `shin.S`,
 `shoe.S`. A space whose name holds `{side}` and whose bone holds `.{side}` is declared twice, `_L` and
 `_R`.
 
@@ -56,7 +55,8 @@ and squash). It has `spaces`, an ordered `let` list and an ordered `parts` list.
 the `L` entry followed by the `R` entry, with `{side}` replaced in the name and the expression. A later
 entry may use any earlier name. An outfit's entry with an existing name replaces that entry in place.
 
-**Parts.** Each part is `{ "material": m, "d": expression, "when": expression?, "layer": n? }`. The
+**Parts.** Each part is `{ "material": m, "d": expression, "when": expression?, "layer": n }`; a recipe's part
+always writes its `layer`, an outfit's may leave it out. The
 figure's distance starts at 1e9 with no part; each part in order whose `when` holds (default true)
 replaces it when its distance is strictly smaller, so the first of equal parts wins. The part that wins names the material. `materials` lists the recipe's material
 names; a part's index in that list is the id an engine returns. `bound` is an optional list of extra
@@ -106,7 +106,8 @@ palette as `palette.fur`, `palette.belly`, `palette.inner_ear`, `palette.muzzle`
 
 `paint` maps a material name to `{ "base": { … }, "let": [ … ], "rules": [ … ] }`. A surface has `alb`
 (linear albedo, `vec3`), `spec`, `gloss`, `wrap`, `sheen` and `emit` (`vec3`), starting at `alb` 0.5,
-`spec` 0, `gloss` 8, `wrap` 0, `sheen` 0, `emit` 0; a material with no paint keeps these. The paint's
+`spec` 0, `gloss` 8, `wrap` 0, `sheen` 0, `emit` 0. Every material a file lists has a `base` that sets all
+six, so a part's surface never shows these; a `base` field may read another only after setting it. The paint's
 `let` entries are evaluated first (with `{side}` expansion, as in §3); then `base` sets its fields;
 then each rule, in order, sets the fields it names when its `when` holds. Within one `base` or rule the
 fields are set one at a time in the order `alb, spec, gloss, wrap, sheen, emit`, each seeing the ones
@@ -114,17 +115,17 @@ before it. A rule with `"sides": true` expands to an `L` rule then an `R` rule, 
 current `alb` and every body name. An outfit's rule with an existing `name` replaces it in place; a new
 one is appended.
 
-## 5. Outfits in v2
+## 5. Outfits
 
 An outfit may add `spaces`, `let` entries (replacing same-named ones), `parts` (inserted by `layer`, a
-number; a recipe's part without one has layer 10·index, an outfit's part without one goes last; equal
-layers keep their order), `materials` (appended when new), `bound` points (appended) and `paint` (rules
+number; an outfit's part without one goes last; equal layers keep their order), `materials` (its own:
+an outfit listing a material the recipe has is refused), `bound` points (appended) and `paint` (rules
 replace by `name` or append; `base` fields replace; `let` entries append), set the shoe colours in
 `palette`, and set `chalk` (0…1, the plush's chalk amount for the host). It still never sets a body colour, a rig offset or a voice.
 
 ## 6. Conformance
 
 `fixtures/body-conformance-v2.json` lists points and the expected figure distance, winning part and
-surface for the neutral v2 plush in fixed poses, and the skeleton's joints and marks; the core
+surface for the neutral plush (version 3, and version 2 converted as it is read) in fixed poses, and the skeleton's joints and marks; the core
 evaluates the language on the CPU and matches to 1e-5 (relative above 1). `vnoise`, `worley` and `sherpa`
 go through the platform's `sin` (MATH §7), so their own vectors match to `noise_tolerance` (5e-3). An engine that compiles the language is checked by its own renders.

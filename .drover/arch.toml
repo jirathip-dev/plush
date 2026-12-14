@@ -84,6 +84,12 @@ paths = ["Sources/**", "Tests/**"]
 reason = "speech to text belongs to the app that talks"
 
 [[ban]]
+pattern = "default_tts_voice"
+paths = ["crates/**", "Sources/**"]
+except = ["crates/plushspec/src/convert/**"]
+reason = "an old key lives only in the step that converts it; the types know the current version alone"
+
+[[ban]]
 pattern = "terrain"
 paths = ["crates/*/src/**", "Sources/**"]
 reason = "plush asks the ground one point at a time through Ground; the terrain is the host's"

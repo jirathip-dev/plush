@@ -77,13 +77,7 @@ impl ResolvedBody {
             } else {
                 skeleton.frames(&s.bone).first().map_or(p, |f| f.local(p))
             };
-            let k = s.scale.unwrap_or(1.0);
-            let point = if s.scale.is_some() {
-                local.map(|c| c / k)
-            } else {
-                local
-            };
-            env.insert(s.name.clone(), Value::V3(point));
+            env.insert(s.name.clone(), Value::V3(local.map(|c| c / s.scale)));
         }
         for entry in &self.lets {
             let v = eval(&entry.expr, &env)?;
@@ -186,7 +180,6 @@ fn base_values(
         env.insert(format!("tail{i}"), Value::V3([t[0], t[1], t[2]]));
         env.insert(format!("tail{i}_r"), Value::F(t[3]));
     }
-    let accent = palette.shoe_accent.unwrap_or(palette.shoe_upper);
     let colours = [
         ("fur", palette.fur),
         ("belly", palette.belly),
@@ -197,7 +190,7 @@ fn base_values(
         ("stitch", palette.stitch),
         ("shoe_upper", palette.shoe_upper),
         ("shoe_sole", palette.shoe_sole),
-        ("shoe_accent", accent),
+        ("shoe_accent", palette.shoe_accent),
     ];
     for (key, c) in colours {
         env.insert(format!("palette.{key}"), Value::V3(c));

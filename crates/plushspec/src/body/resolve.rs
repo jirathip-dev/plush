@@ -25,7 +25,7 @@ pub struct ResolvedLet {
 pub struct ResolvedSpace {
     pub name: String,
     pub bone: String,
-    pub scale: Option<f32>,
+    pub scale: f32,
 }
 
 #[derive(Debug, Clone, PartialEq)]

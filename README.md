@@ -41,7 +41,7 @@ cargo test --workspace
 
 Versions are semver git tags; consumers pin a tag.
 
-- A new primitive or field bumps `schema_version` and the minor version; readers refuse a
-  `schema_version` they do not know.
+- A breaking schema change bumps `schema_version` and the minor version, and ships the step from the
+  version before; readers convert older files and refuse a newer `schema_version`.
 - A fix that changes no schema or fixture value bumps the patch version.
 - `Cargo.toml`'s `version` matches the tag.

@@ -1,7 +1,7 @@
-# PlushSpec Maths & Lighting Reference (Schema v2)
+# PlushSpec Maths & Lighting Reference (Schema v3)
 
 Canonical mathematical contract for the Rust core (`plushspec`) and every host that draws or samples a plush.
-Recipes and outfits are schema v2: the body itself is written in the body language of `BODY.md`, which
+Recipes and outfits are schema v3: the body itself is written in the body language of `BODY.md`, which
 uses the formulas below. Any formula change requires bumping `schema_version` and updating the fixtures
 (`sdf-conformance-v1.json` for §2–4 and the gait, `body-conformance-v2.json` for the body language and
 §7). The core's conformance tests must match every fixture to `<= 1e-5` (§7's noise
@@ -36,7 +36,7 @@ or a body-language `smin` call) carries its own `k`.
 
 ## 2b. Reading Files: Versions and Unknown Keys
 
-- **Version first.** A reader decodes only `schema_version` before anything else. Plush and outfit files must be version `2` and scene files version `1`; any other value is refused as an unsupported version, whatever the rest of the file holds. A negative or non-integer version is malformed JSON.
+- **Version first.** A reader decodes only `schema_version` before anything else. Plush and outfit files are version `3`: a version `2` file is converted as it is read, one step a version on the JSON tree, before it is decoded (the steps hold version 2's defaults; the types hold none). A version above `3` or below `2` is refused as an unsupported version, whatever the rest of the file holds. Scene files must be version `1`. A negative or non-integer version is malformed JSON.
 - **Plush and scene files are read leniently.** A reader ignores keys it does not know, so a newer writer can add optional fields without breaking older readers. The schemas say the same (`additionalProperties: true`). Required fields, vector lengths (3, or 2 for `pos_xz`) and each shape kind's required fields (§3) are still enforced.
 - **Outfit files are read strictly.** Any key outside §6's list is refused, so a body field put in an outfit fails loudly (`outfit.schema.json` has `additionalProperties: false`).
 
@@ -167,8 +167,14 @@ An outfit adds wearable extras to any plush; the full merge is `BODY.md` §5.
 - **Merge rule (`wearing`):** start from the base plush and layer the outfit's body on top (`BODY.md` §5);
   each palette field the outfit sets replaces the base value. Applying an outfit is pure: the base plush
   is unchanged.
-- **Defaults on the plush:** `chalk` is `0` and `palette.shoe_accent` is optional (readers fall back to
-  `shoe_upper`).
+- **Looks in full (version 3):** an absent key never stands for a number or a colour the reader picks. A plush
+  writes `palette.shoe_accent`, `gait.pace` (the walking speed, m/s), every space's and mark's `scale`, every
+  part's `layer`, and a `base` setting all six surface fields for every material it lists; an outfit writes
+  every space's `scale` and a full `base` for every material it lists. A file with one left out is refused,
+  naming it. `chalk` on the plush is `0`; `voice.tts_voice` is an optional hint, the name of a voice in the
+  host's speech engine, which plush never reads.
+- **Materials:** an outfit's listed materials are its own. Wearing an outfit that lists a material the plush
+  has is refused; an outfit may still set single `base` fields of a plush's material.
 - **Fixture:** `fixtures/neutral-outfit.outfit.json` worn by `fixtures/neutral-plush.plush.json`; the
   dressed figure's samples are cases in `fixtures/body-conformance-v2.json`.
 

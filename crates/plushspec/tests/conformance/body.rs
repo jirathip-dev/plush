@@ -1,8 +1,6 @@
 use super::{assert_close, load_neutral_plush, spec_root};
 use plushspec::body::{sherpa, vnoise, worley};
-use plushspec::{
-    BodyChannels, PlushOutfit, PlushRigSkeleton, SUPPORTED_SCHEMA_VERSION, pose_library,
-};
+use plushspec::{BodyChannels, PlushOutfit, PlushRigSkeleton, PlushSpec, pose_library};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -129,11 +127,20 @@ fn skeleton_matches_fixture() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn body_samples_match_fixture() -> Result<(), Box<dyn Error>> {
+    for folder in ["fixtures", "fixtures/v2"] {
+        samples_match(folder)?;
+    }
+    Ok(())
+}
+
+fn samples_match(folder: &str) -> Result<(), Box<dyn Error>> {
     let fixture = load()?;
-    assert_eq!(fixture.schema_version, SUPPORTED_SCHEMA_VERSION);
-    let plush = load_neutral_plush()?;
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-outfit.outfit.json"))?;
-    let dressed = plush.wearing(&PlushOutfit::from_json_str(&raw)?);
+    assert_eq!(fixture.schema_version, 2);
+    let read = |name: &str| fs::read_to_string(spec_root().join(folder).join(name));
+    let plush = PlushSpec::from_json_str(&read("neutral-plush.plush.json")?)?;
+    let dressed = plush.wearing(&PlushOutfit::from_json_str(&read(
+        "neutral-outfit.outfit.json",
+    )?)?)?;
     let library = poses()?;
     let tol = fixture.tolerance;
     for c in &fixture.cases {

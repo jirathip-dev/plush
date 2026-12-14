@@ -11,7 +11,7 @@ fn raw(name: &str) -> Result<String, Box<dyn Error>> {
 fn outfit_layers_onto_the_body() -> Result<(), Box<dyn Error>> {
     let base = load_neutral_plush()?;
     let outfit = PlushOutfit::from_json_str(&raw("neutral-outfit.outfit.json")?)?;
-    let dressed = base.wearing(&outfit);
+    let dressed = base.wearing(&outfit)?;
     assert!((dressed.chalk - 0.5).abs() < f32::EPSILON);
     assert_eq!(dressed.palette.shoe_upper, [0.6, 0.35, 0.2]);
     assert_eq!(dressed.palette.fur, base.palette.fur);
@@ -63,7 +63,7 @@ fn outfit_refuses_unknown_keys_and_versions() -> Result<(), Box<dyn Error>> {
     assert!(PlushOutfit::from_json_str(&with_gait).is_err());
     let with_fur = text.replace("\"palette\": {", "\"palette\": { \"fur\": [1, 0, 0],");
     assert!(PlushOutfit::from_json_str(&with_fur).is_err());
-    let old = text.replace("\"schema_version\": 2", "\"schema_version\": 1");
+    let old = text.replace("\"schema_version\": 3", "\"schema_version\": 1");
     assert!(matches!(
         PlushOutfit::from_json_str(&old),
         Err(PlushSpecError::UnsupportedSchemaVersion(1))
@@ -87,12 +87,12 @@ fn bad_recipes_are_refused() -> Result<(), Box<dyn Error>> {
     ));
     let bad_bone = text.replace("\"bone\": \"hips\"", "\"bone\": \"wing\"");
     assert!(PlushSpec::from_json_str(&bad_bone).is_err());
-    let negative = text.replace("\"schema_version\": 2", "\"schema_version\": -1");
+    let negative = text.replace("\"schema_version\": 3", "\"schema_version\": -1");
     assert!(matches!(
         PlushSpec::from_json_str(&negative),
         Err(PlushSpecError::Json(_))
     ));
-    let old = text.replace("\"schema_version\": 2", "\"schema_version\": 1");
+    let old = text.replace("\"schema_version\": 3", "\"schema_version\": 1");
     assert!(matches!(
         PlushSpec::from_json_str(&old),
         Err(PlushSpecError::UnsupportedSchemaVersion(1))

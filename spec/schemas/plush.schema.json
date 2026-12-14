@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/plush.schema.json",
   "title": "PlushSpec",
-  "description": "A plush recipe, schema v2: rig and body language per BODY.md.",
+  "description": "A plush recipe, schema v3: rig and body language per BODY.md.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -21,7 +21,7 @@
   "properties": {
     "schema_version": {
       "type": "integer",
-      "const": 2
+      "const": 3
     },
     "id": {
       "type": "string",
@@ -49,7 +49,8 @@
         "blush",
         "stitch",
         "shoe_upper",
-        "shoe_sole"
+        "shoe_sole",
+        "shoe_accent"
       ],
       "properties": {
         "fur": {
@@ -80,15 +81,8 @@
           "$ref": "#/$defs/rgb"
         },
         "shoe_accent": {
-          "type": "array",
-          "items": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "minItems": 3,
-          "maxItems": 3,
-          "description": "Shoe strap and heel loop. Optional; renderers fall back to shoe_upper."
+          "$ref": "#/$defs/rgb",
+          "description": "Shoe strap and heel loop."
         }
       },
       "additionalProperties": true
@@ -127,17 +121,17 @@
     "voice": {
       "type": "object",
       "required": [
-        "animalese_pitch_hz",
-        "default_tts_voice"
+        "animalese_pitch_hz"
       ],
       "properties": {
         "animalese_pitch_hz": {
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "default_tts_voice": {
+        "tts_voice": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "A hint: the name of a voice in the host's speech engine. plush never reads it; a host that does not know it uses its own default."
         }
       },
       "additionalProperties": true
@@ -151,7 +145,8 @@
         "body_bob",
         "arm_swing",
         "ear_bounce",
-        "tail_sway"
+        "tail_sway",
+        "pace"
       ],
       "properties": {
         "stride_length": {
@@ -182,6 +177,11 @@
         "tail_sway": {
           "type": "number",
           "minimum": 0
+        },
+        "pace": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The walking speed, metres a second."
         }
       },
       "additionalProperties": true
@@ -269,7 +269,8 @@
             "type": "object",
             "required": [
               "bone",
-              "points"
+              "points",
+              "scale"
             ],
             "properties": {
               "bone": {
@@ -282,7 +283,8 @@
                 }
               },
               "scale": {
-                "type": "number"
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "directions": {
                 "type": "array",
@@ -331,7 +333,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "bone"
+        "bone",
+        "scale"
       ],
       "properties": {
         "bone": {
@@ -368,7 +371,8 @@
       "additionalProperties": false,
       "required": [
         "material",
-        "d"
+        "d",
+        "layer"
       ],
       "properties": {
         "material": {
@@ -484,7 +488,15 @@
               "minLength": 1,
               "description": "A body-language expression (BODY.md \u00a73)."
             }
-          }
+          },
+          "required": [
+            "alb",
+            "spec",
+            "gloss",
+            "wrap",
+            "sheen",
+            "emit"
+          ]
         },
         "let": {
           "$ref": "#/$defs/let"
@@ -495,7 +507,10 @@
             "$ref": "#/$defs/rule"
           }
         }
-      }
+      },
+      "required": [
+        "base"
+      ]
     },
     "body": {
       "type": "object",

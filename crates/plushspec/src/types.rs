@@ -1,7 +1,8 @@
 use crate::body::BodyError;
 use crate::body::model::PlushBody;
 use crate::body::resolve::ResolvedBody;
-use crate::error::check_schema_version;
+use crate::convert;
+use crate::looks;
 use crate::rig::PlushRigSpec;
 use serde::{Deserialize, Serialize};
 
@@ -26,9 +27,7 @@ pub struct PlushPalette {
     pub stitch: [f32; 3],
     pub shoe_upper: [f32; 3],
     pub shoe_sole: [f32; 3],
-    /// Shoe strap and heel loop. Optional; renderers fall back to `shoe_upper`.
-    #[serde(default)]
-    pub shoe_accent: Option<[f32; 3]>,
+    pub shoe_accent: [f32; 3],
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -43,7 +42,8 @@ pub struct PlushProportions {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushVoiceProfile {
     pub animalese_pitch_hz: f64,
-    pub default_tts_voice: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tts_voice: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -55,6 +55,7 @@ pub struct PlushGait {
     pub arm_swing: f32,
     pub ear_bounce: f32,
     pub tail_sway: f32,
+    pub pace: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,7 +133,7 @@ impl PlushPrimitive {
     }
 }
 
-/// A plush character's recipe, schema v2: colours, lighting, voice, gait, rig and body (BODY.md).
+/// A plush character's recipe, schema v3: colours, lighting, voice, gait, rig and body (BODY.md).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushSpec {
     pub schema_version: u32,
@@ -151,10 +152,15 @@ pub struct PlushSpec {
 }
 
 impl PlushSpec {
-    /// Decodes a recipe, checking `schema_version` first and resolving its body.
+    /// Decodes a recipe, reading `schema_version` first and converting an older one, then resolving its body.
     pub fn from_json_str(input: &str) -> Result<Self, PlushSpecError> {
-        check_schema_version(input, SUPPORTED_SCHEMA_VERSION)?;
-        let spec: Self = serde_json::from_str(input)?;
+        let (tree, _) = convert::plush_tree(input)?;
+        Self::from_current(tree)
+    }
+
+    pub(crate) fn from_current(tree: serde_json::Value) -> Result<Self, PlushSpecError> {
+        looks::plush(&tree)?;
+        let spec: Self = serde_json::from_value(tree)?;
         spec.resolved_body()?;
         Ok(spec)
     }
@@ -165,8 +171,17 @@ impl PlushSpec {
     }
 
     /// The same plush wearing `outfit`: its body fragment layered on, its shoe colours and chalk.
-    #[must_use]
-    pub fn wearing(&self, outfit: &PlushOutfit) -> Self {
+    pub fn wearing(&self, outfit: &PlushOutfit) -> Result<Self, PlushSpecError> {
+        if let Some(taken) = outfit
+            .body
+            .materials
+            .iter()
+            .find(|m| self.body.materials.contains(m))
+        {
+            return Err(PlushSpecError::OutfitMaterialTaken {
+                material: taken.clone(),
+            });
+        }
         let mut dressed = self.clone();
         dressed.body = self.body.merged(&outfit.body);
         if let Some(chalk) = outfit.chalk {
@@ -179,9 +194,9 @@ impl PlushSpec {
             dressed.palette.shoe_sole = c;
         }
         if let Some(c) = outfit.palette.shoe_accent {
-            dressed.palette.shoe_accent = Some(c);
+            dressed.palette.shoe_accent = c;
         }
-        dressed
+        Ok(dressed)
     }
 }
 

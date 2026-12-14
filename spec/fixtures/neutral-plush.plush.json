@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "id": "neutral-plush",
   "display_name": "Neutral Test Doll",
   "species": "mannequin",
@@ -49,6 +49,11 @@
       0.18,
       0.18,
       0.2
+    ],
+    "shoe_accent": [
+      0.3,
+      0.45,
+      0.55
     ]
   },
   "proportions": {
@@ -68,7 +73,7 @@
   },
   "voice": {
     "animalese_pitch_hz": 320.0,
-    "default_tts_voice": "neutral_test"
+    "tts_voice": "neutral_test"
   },
   "gait": {
     "stride_length": 0.2,
@@ -77,7 +82,8 @@
     "body_bob": 0.05,
     "arm_swing": 0.35,
     "ear_bounce": 0.15,
-    "tail_sway": 0.2
+    "tail_sway": 0.2,
+    "pace": 0.62
   },
   "rig": {
     "hips": [
@@ -165,11 +171,13 @@
             0.34,
             0
           ]
-        ]
+        ],
+        "scale": 1.0
       },
       "eye": {
         "bone": "head",
         "points": [],
+        "scale": 1.0,
         "directions": [
           [
             0.5,
@@ -206,16 +214,20 @@
   "body": {
     "spaces": {
       "b": {
-        "bone": "hips"
+        "bone": "hips",
+        "scale": 1.0
       },
       "h": {
-        "bone": "head"
+        "bone": "head",
+        "scale": 1.0
       },
       "l_{side}": {
-        "bone": "leg.{side}"
+        "bone": "leg.{side}",
+        "scale": 1.0
       },
       "f_{side}": {
-        "bone": "shoe.{side}"
+        "bone": "shoe.{side}",
+        "scale": 1.0
       }
     },
     "let": [
@@ -307,23 +319,29 @@
     "parts": [
       {
         "material": "skin",
-        "d": "figure"
+        "d": "figure",
+        "layer": 0.0
       },
       {
         "material": "eye",
-        "d": "eye_L"
+        "d": "eye_L",
+        "layer": 10.0
       },
       {
         "material": "eye",
-        "d": "eye_R"
+        "d": "eye_R",
+        "layer": 20.0
       }
     ],
     "paint": {
       "skin": {
         "base": {
           "alb": "lin(palette.fur)",
+          "spec": "0.0",
+          "gloss": "8.0",
           "wrap": "0.4",
-          "sheen": "0.3"
+          "sheen": "0.3",
+          "emit": "vec3(0.0, 0.0, 0.0)"
         },
         "let": [
           [
@@ -383,7 +401,10 @@
         "base": {
           "alb": "lin(vec3(0.05, 0.04, 0.04))",
           "spec": "1.2",
-          "gloss": "80.0"
+          "gloss": "80.0",
+          "wrap": "0.0",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
         },
         "let": [
           [

@@ -159,7 +159,7 @@ fn placed(mark: &PlushRigMark, sk: &PlushRigSkeleton) -> Vec<V3> {
             })
             .collect();
     }
-    let k = mark.scale.unwrap_or(1.0);
+    let k = mark.scale;
     frames
         .iter()
         .flat_map(|f| mark.points.iter().map(move |pt| f.apply(scale(*pt, k))))

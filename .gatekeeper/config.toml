@@ -12,6 +12,7 @@ integration = "staging"
 "crates/plushspec/src/body/noise.rs" = "public noise and eye helpers for a host sampling the body on the CPU"
 "crates/plushspec/src/body/resolve.rs" = "public resolved body for a host's shader writer"
 "crates/plushspec/src/rig/pose.rs" = "public pose library reader and blend for Rust hosts"
+"crates/plushspec/src/convert/mod.rs" = "public converter of older plush and outfit files, for Rust hosts and the converter command"
 
 [cache]
 recheck = 1

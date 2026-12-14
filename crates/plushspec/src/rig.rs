@@ -21,8 +21,7 @@ pub struct PlushRigLie {
 pub struct PlushRigMark {
     pub bone: String,
     pub points: Vec<[f32; 3]>,
-    #[serde(default)]
-    pub scale: Option<f32>,
+    pub scale: f32,
     #[serde(default)]
     pub directions: Option<Vec<[f32; 3]>>,
     #[serde(default)]

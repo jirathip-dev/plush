@@ -10,6 +10,8 @@ use std::path::PathBuf;
 
 #[path = "conformance/body.rs"]
 mod body;
+#[path = "conformance/convert.rs"]
+mod convert;
 #[path = "conformance/language.rs"]
 mod language;
 #[path = "conformance/refusals.rs"]
@@ -123,7 +125,7 @@ fn neutral_fixtures_decode_and_reject_unknown_schema() -> Result<(), Box<dyn Err
     assert_eq!(scene.schema_version, SCENE_SCHEMA_VERSION);
 
     let raw_plush = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
-    let bumped = raw_plush.replace("\"schema_version\": 2", "\"schema_version\": 99");
+    let bumped = raw_plush.replace("\"schema_version\": 3", "\"schema_version\": 99");
     let err = PlushSpec::from_json_str(&bumped);
     assert!(matches!(
         err,

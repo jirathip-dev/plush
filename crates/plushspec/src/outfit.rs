@@ -1,5 +1,7 @@
 use crate::body::model::PlushBody;
-use crate::error::{PlushSpecError, SUPPORTED_SCHEMA_VERSION, check_schema_version};
+use crate::convert;
+use crate::error::PlushSpecError;
+use crate::looks;
 use serde::{Deserialize, Serialize};
 
 /// Colours an outfit may set: only the shoe colours.
@@ -25,9 +27,14 @@ pub struct PlushOutfit {
 }
 
 impl PlushOutfit {
-    /// Decodes an outfit, checking `schema_version` first and refusing any key an outfit may not set.
+    /// Decodes an outfit, reading `schema_version` first and converting an older one; refuses any key an outfit may not set.
     pub fn from_json_str(input: &str) -> Result<Self, PlushSpecError> {
-        check_schema_version(input, SUPPORTED_SCHEMA_VERSION)?;
-        Ok(serde_json::from_str(input)?)
+        let (tree, _) = convert::outfit_tree(input)?;
+        Self::from_current(tree)
+    }
+
+    pub(crate) fn from_current(tree: serde_json::Value) -> Result<Self, PlushSpecError> {
+        looks::body(&tree)?;
+        Ok(serde_json::from_value(tree)?)
     }
 }

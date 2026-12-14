@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushSpace {
     pub bone: String,
-    #[serde(default)]
-    pub scale: Option<f32>,
+    pub scale: f32,
 }
 
 /// One `[name, expression]` entry of a `let` list.
@@ -95,20 +94,9 @@ impl PlushBody {
                 out.lets.push(entry.clone());
             }
         }
-        let mut next: f32 = 0.0;
-        let mut layered: Vec<(f32, PlushPart)> = Vec::new();
-        for part in &out.parts {
-            layered.push((part.layer.unwrap_or(next * 10.0), part.clone()));
-            next += 1.0;
-        }
-        layered.extend(
-            extra
-                .parts
-                .iter()
-                .map(|p| (p.layer.unwrap_or(1e9), p.clone())),
-        );
-        layered.sort_by(|a, b| a.0.total_cmp(&b.0));
-        out.parts = layered.into_iter().map(|(_, p)| p).collect();
+        out.parts.extend(extra.parts.iter().cloned());
+        out.parts
+            .sort_by(|a, b| last(a.layer).total_cmp(&last(b.layer)));
         for m in &extra.materials {
             if !out.materials.contains(m) {
                 out.materials.push(m.clone());
@@ -124,6 +112,10 @@ impl PlushBody {
         }
         out
     }
+}
+
+fn last(layer: Option<f32>) -> f32 {
+    layer.unwrap_or(f32::INFINITY)
 }
 
 impl PlushPaint {

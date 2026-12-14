@@ -1,6 +1,8 @@
 pub mod body;
+pub mod convert;
 mod error;
 pub mod gait;
+mod looks;
 mod outfit;
 #[cfg(kani)]
 mod proofs;

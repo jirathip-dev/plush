@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "id": "neutral-boots",
   "display_name": "Boots",
   "palette": {
@@ -101,7 +101,10 @@
         "base": {
           "alb": "lin(palette.shoe_upper)",
           "spec": "0.1",
-          "gloss": "14.0"
+          "gloss": "14.0",
+          "wrap": "0.0",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
         },
         "rules": [
           {
@@ -123,7 +126,11 @@
       "crate": {
         "base": {
           "alb": "lin(vec3(0.7, 0.55, 0.35))",
-          "wrap": "0.1"
+          "spec": "0.0",
+          "gloss": "8.0",
+          "wrap": "0.1",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
         }
       }
     }
