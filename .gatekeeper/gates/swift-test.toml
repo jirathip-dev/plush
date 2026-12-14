@@ -1,0 +1,6 @@
+about = "the Swift package: ci/xcframework builds the bindings and the framework, then swift test runs under warnings as errors"
+fix = "run `ci/xcframework && GATEKEEPER_STRICT=1 swift test` and fix the binding or Swift test it names"
+budget_secs = 600
+platform = "macos"
+run = "ci/xcframework && GATEKEEPER_STRICT=1 swift test"
+paths = ["Package.swift", "Sources/**", "Tests/**", "spec/**", "crates/**", "Cargo.toml", "Cargo.lock", "ci/xcframework"]

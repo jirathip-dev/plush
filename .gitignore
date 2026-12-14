@@ -2,3 +2,5 @@
 .build/
 .swiftpm/
 target*/
+PlushCoreFFI.xcframework/
+Sources/PlushCore/Generated/

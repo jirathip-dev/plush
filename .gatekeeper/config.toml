@@ -31,6 +31,13 @@ integration = "staging"
 "crates/plush-loom/src/field.rs" = "public field a game hands loom's baker, and the neck it bridges"
 "crates/plush-loom/src/material.rs" = "public plush surface to loom material mapping a game draws with"
 "crates/plushspec/src/convert/mod.rs" = "public converter of older plush, outfit and scene files, for Rust hosts and the converter command"
+"crates/plush-ffi/src/lib.rs" = "public Swift bindings: uniffi exports every item to the PlushCore Swift module"
+"crates/plush-ffi/src/plush.rs" = "public Swift bindings: the plush handle and its records, exported by uniffi"
+"crates/plush-ffi/src/records.rs" = "public Swift bindings: the flat records Swift reads, exported by uniffi"
+"crates/plush-ffi/src/scene.rs" = "public Swift bindings: scenes, props and their shader, exported by uniffi"
+"crates/plush-ffi/src/voice.rs" = "public Swift bindings: Animalese notes and the synth, exported by uniffi"
+"crates/plush-ffi/src/walk.rs" = "public Swift bindings: the ground protocol Swift answers and the walker, exported by uniffi"
+"crates/plush-ffi/src/error.rs" = "public Swift bindings: the error Swift throws, exported by uniffi"
 
 [cache]
 recheck = 1

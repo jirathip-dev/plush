@@ -125,7 +125,7 @@ policy = "strict"
 
 [[size]]
 paths = ["**/*.swift"]
-exclude = [".build/**"]
+exclude = [".build/**", "Sources/PlushCore/Generated/**"]
 max_file_lines = 300
 max_fn_lines = 60
 

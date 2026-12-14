@@ -1,0 +1,6 @@
+about = "Apple swift-format strict lint over the tracked Swift sources and tests (the generated bindings are not tracked)"
+fix = "run `xcrun swift-format format --in-place` on the file it names and resolve any remaining lint warning"
+budget_secs = 30
+platform = "macos"
+run = "git ls-files -z -- Package.swift 'Sources/*.swift' 'Tests/*.swift' | xargs -0 xcrun swift-format lint --strict"
+paths = ["Package.swift", "Sources/**/*.swift", "Tests/**/*.swift"]

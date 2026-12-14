@@ -1,0 +1,4 @@
+[bindings.swift]
+module_name = "PlushCore"
+ffi_module_name = "PlushCoreFFI"
+ffi_module_filename = "PlushCoreFFI"
