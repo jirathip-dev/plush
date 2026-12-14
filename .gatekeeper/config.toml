@@ -22,6 +22,9 @@ integration = "staging"
 "crates/plush-wgsl/src/lib.rs" = "public WGSL writer: a plush's body, the shared helpers and the rig a host joins its shader to"
 "crates/plush-wgsl/src/shader.rs" = "public body writer: a host compiles a plush's shader() text"
 "crates/plush-wgsl/src/rig.rs" = "public rig uniform bytes a host writes into its buffer"
+"crates/plush-loom/src/lib.rs" = "public plush to loom adapter: a game bakes a plush into loom meshes, one list a pose"
+"crates/plush-loom/src/field.rs" = "public field a game hands loom's baker, and the neck it bridges"
+"crates/plush-loom/src/material.rs" = "public plush surface to loom material mapping a game draws with"
 "crates/plushspec/src/convert/mod.rs" = "public converter of older plush, outfit and scene files, for Rust hosts and the converter command"
 
 [cache]

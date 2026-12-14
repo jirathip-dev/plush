@@ -29,6 +29,12 @@ mods = ["plush_animalese"]
 may_use = ["core"]
 
 [[layer]]
+name = "plush-loom"
+paths = ["crates/plush-loom/src/**"]
+mods = ["plush_loom"]
+may_use = ["core", "wgsl"]
+
+[[layer]]
 name = "ffi"
 paths = ["crates/plush-ffi/src/**"]
 mods = ["plush_ffi"]
@@ -37,14 +43,16 @@ may_use = ["core", "wgsl", "msl", "animalese"]
 [[ban]]
 pattern = "loom"
 paths = ["Cargo.toml", "crates/*/Cargo.toml", "Package.swift", "spec/**"]
-reason = "siblings: plush never depends on the engine or names it in the format; a game holds the adapter"
+except = ["crates/plush-loom/Cargo.toml"]
+reason = "siblings: only the shared plush-loom adapter crate depends on the engine; the format and the other crates never name it"
 comments = true
 ignore_case = true
 
 [[ban]]
 pattern = "wgpu"
 paths = ["Cargo.toml", "crates/**", "spec/**"]
-reason = "plush gives shader text and bytes; it opens no GPU device from Rust"
+except = ["crates/plush-loom/Cargo.toml"]
+reason = "plush gives shader text and bytes; it opens no GPU device from Rust, but for the engine the plush-loom adapter brings"
 comments = true
 
 [[ban]]

@@ -15,7 +15,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, shader tex
 ## Non-goals
 
 - No cast or real rooms: private characters and their rooms live in each app's own repository.
-- No engine or mesher: a host's own engine meshes and draws what the core samples.
+- No engine or mesher: the engine meshes and draws what the core samples. The one shared adapter to it is the `plush-loom` crate (the owner's 2026-12-14 decision); the core, the other crates and the Swift kit never depend on the engine.
 - No terrain or pathfinding: the host answers the ground, one point at a time.
 - No speech recognition or text to speech: the format carries a neutral voice hint, the app speaks.
 
@@ -27,6 +27,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, shader tex
 - `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; the `studio` sweep and a block as props, and a yard scene placing them; the old versions under `v2/` and `v1/`; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) `body-conformance-v2.json` (the blended character's and the block's expected distances at fixed points) and `walk-conformance-v1.json` (the walker's stances over a level floor, a ramp and a kerb)
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
+- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
