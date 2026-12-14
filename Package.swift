@@ -26,6 +26,7 @@ let package = Package(
     .library(name: "PlushMetal", targets: ["PlushMetal"]),
     .executable(name: "plush-compile", targets: ["PlushCompileCLI"]),
     .executable(name: "plush-snapshot", targets: ["PlushSnapshotCLI"]),
+    .executable(name: "plush-viewer", targets: ["PlushViewerApp"]),
   ],
   targets: [
     .binaryTarget(name: "PlushCoreFFI", path: "PlushCoreFFI.xcframework"),
@@ -35,8 +36,10 @@ let package = Package(
     .executableTarget(name: "PlushCompileCLI", dependencies: ["PlushCore"], swiftSettings: strict),
     .executableTarget(
       name: "PlushSnapshotCLI", dependencies: ["PlushCore", "PlushMetal"], swiftSettings: strict),
+    .target(name: "PlushViewer", dependencies: ["PlushCore", "PlushMetal"], swiftSettings: strict),
+    .executableTarget(name: "PlushViewerApp", dependencies: ["PlushViewer"], swiftSettings: strict),
     .testTarget(
-      name: "PlushTests", dependencies: ["PlushCore", "PlushRig", "PlushMetal"],
+      name: "PlushTests", dependencies: ["PlushCore", "PlushRig", "PlushMetal", "PlushViewer"],
       swiftSettings: strict),
   ]
 )
