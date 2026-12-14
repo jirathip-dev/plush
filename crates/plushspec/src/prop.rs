@@ -42,6 +42,12 @@ impl Prop {
         &self.id
     }
 
+    /// The body with every name expanded, parsed and typed.
+    #[must_use]
+    pub fn body(&self) -> &ResolvedBody {
+        &self.body
+    }
+
     /// The materials in part-id order; `sky` among them is drawn as the backdrop.
     #[must_use]
     pub fn materials(&self) -> &[String] {

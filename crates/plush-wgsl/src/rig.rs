@@ -48,7 +48,7 @@ pub fn rig_bytes(
     out
 }
 
-fn affine(f: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<f32> {
+pub(crate) fn affine(f: impl Fn([f32; 3]) -> [f32; 3]) -> Vec<f32> {
     let o = f([0.0; 3]);
     let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
     let columns = axes.map(|e| {

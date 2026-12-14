@@ -1,6 +1,6 @@
 use plushspec::Expr;
 use plushspec::body::typing::{
-    BodyType, CHANNELS, JOINTS, PALETTE, base_env, function_result, infer,
+    BodyType, CHANNELS, JOINTS, PALETTE, base_env, function_result, infer, prop_env,
 };
 use std::collections::BTreeMap;
 
@@ -60,6 +60,15 @@ impl Names {
         Self {
             wgsl,
             types: base_env(),
+            coarse: false,
+        }
+    }
+
+    pub(crate) fn prop() -> Self {
+        let wgsl = ["p", "time_of_day"].map(|n| (n.to_string(), n.to_string()));
+        Self {
+            wgsl: wgsl.into_iter().collect(),
+            types: prop_env(),
             coarse: false,
         }
     }

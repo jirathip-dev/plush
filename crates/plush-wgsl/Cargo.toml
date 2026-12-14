@@ -10,7 +10,7 @@ publish.workspace = true
 plushspec = { workspace = true }
 
 [dev-dependencies]
-naga = { version = "31.0.1", features = ["wgsl-in"] }
+naga = { version = "30.0.2", features = ["wgsl-in"] }
 serde_json = { workspace = true }
 
 [lints]

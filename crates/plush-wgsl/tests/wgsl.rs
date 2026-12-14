@@ -10,6 +10,8 @@ use std::path::PathBuf;
 
 #[path = "wgsl/body.rs"]
 mod body;
+#[path = "wgsl/props.rs"]
+mod props;
 
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
