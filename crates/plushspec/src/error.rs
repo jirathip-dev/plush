@@ -5,7 +5,7 @@ use serde::Deserialize;
 /// The recipe and outfit schema version this crate reads.
 pub const SUPPORTED_SCHEMA_VERSION: u32 = 3;
 /// The scene schema version this crate reads.
-pub const SCENE_SCHEMA_VERSION: u32 = 1;
+pub const SCENE_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Deserialize)]
 struct VersionHeader {

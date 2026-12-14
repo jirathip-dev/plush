@@ -142,6 +142,9 @@ fn fixtures_match_their_schemas() -> Result<(), Box<dyn Error>> {
         ("outfit", "neutral-outfit.outfit.json"),
         ("pose", "neutral-poses.poses.json"),
         ("scene", "neutral-scene.scene.json"),
+        ("scene", "neutral-yard.scene.json"),
+        ("prop", "neutral-block.prop.json"),
+        ("prop", "studio.prop.json"),
     ] {
         let s = json(&format!("schemas/{schema}.schema.json"))?;
         validate(&s, &json(&format!("fixtures/{fixture}"))?)
@@ -197,6 +200,14 @@ fn schemas_refuse_wrong_shapes() -> Result<(), Box<dyn Error>> {
     let mut plush = json("fixtures/neutral-plush.plush.json")?;
     set(&mut plush, "/body/parts/0", "colour", "red".into())?;
     assert!(validate(&plush_schema, &plush).is_err());
+    let prop_schema = json("schemas/prop.schema.json")?;
+    let mut prop = json("fixtures/neutral-block.prop.json")?;
+    set(&mut prop, "", "rig", Value::Object(Map::new()))?;
+    assert!(validate(&prop_schema, &prop).is_err());
+    let scene_schema = json("schemas/scene.schema.json")?;
+    let mut scene = json("fixtures/neutral-yard.scene.json")?;
+    set(&mut scene, "", "backdrop", "studio".into())?;
+    assert!(validate(&scene_schema, &scene).is_err());
     let pose_schema = json("schemas/pose.schema.json")?;
     let mut poses = json("fixtures/neutral-poses.poses.json")?;
     set(&mut poses, "/wave", "eyes", "squint".into())?;

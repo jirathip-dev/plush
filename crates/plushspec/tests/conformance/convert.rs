@@ -1,6 +1,8 @@
 use super::spec_root;
-use plushspec::convert::{self, Converted, OLDEST_CONVERTED};
-use plushspec::{Plush, PlushOutfit, PlushSpecError, SUPPORTED_SCHEMA_VERSION};
+use plushspec::convert::{self, Converted, OLDEST_CONVERTED, OLDEST_SCENE_CONVERTED};
+use plushspec::{
+    Plush, PlushOutfit, PlushSpecError, SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION,
+};
 use serde_json::Value;
 use std::error::Error;
 use std::fs;
@@ -13,6 +15,7 @@ const KINDS: [(&str, Convert); 2] = [
     ("neutral-plush.plush.json", convert::plush),
     ("neutral-outfit.outfit.json", convert::outfit),
 ];
+const SCENE: &str = "neutral-scene.scene.json";
 
 fn raw(path: &str) -> Result<String, Box<dyn Error>> {
     Ok(fs::read_to_string(spec_root().join("fixtures").join(path))?)
@@ -59,14 +62,18 @@ fn version_2_fixtures_convert_to_the_version_3_ones() -> Result<(), Box<dyn Erro
     Ok(())
 }
 
+fn folder(v: u32, current: u32) -> String {
+    if v == current {
+        String::new()
+    } else {
+        format!("v{v}/")
+    }
+}
+
 #[test]
 fn every_converted_version_has_its_fixtures_and_step() -> Result<(), Box<dyn Error>> {
     for v in OLDEST_CONVERTED..=SUPPORTED_SCHEMA_VERSION {
-        let folder = if v == SUPPORTED_SCHEMA_VERSION {
-            String::new()
-        } else {
-            format!("v{v}/")
-        };
+        let folder = folder(v, SUPPORTED_SCHEMA_VERSION);
         for (name, step) in KINDS {
             assert_eq!(
                 step(&raw(&format!("{folder}{name}"))?)?.from,
@@ -74,6 +81,10 @@ fn every_converted_version_has_its_fixtures_and_step() -> Result<(), Box<dyn Err
                 "{folder}{name}"
             );
         }
+    }
+    for v in OLDEST_SCENE_CONVERTED..=SCENE_SCHEMA_VERSION {
+        let file = format!("{}{SCENE}", folder(v, SCENE_SCHEMA_VERSION));
+        assert_eq!(convert::scene(&raw(&file)?)?.from, v, "{file}");
     }
     Ok(())
 }
@@ -181,15 +192,19 @@ fn the_command_rewrites_version_2_files_as_the_fixtures_and_then_changes_nothing
 -> Result<(), Box<dyn Error>> {
     let dir = scratch("convert-rewrite")?;
     let mut files = Vec::new();
-    for (name, _) in KINDS {
+    let old = KINDS.map(|(name, _)| (name, "v2/")).into_iter();
+    let olds: Vec<(&str, &str)> = old
+        .chain([(SCENE, "v1/"), ("studio.prop.json", "")])
+        .collect();
+    for (name, from) in &olds {
         let file = dir.join(name);
-        fs::write(&file, raw(&format!("v2/{name}"))?)?;
+        fs::write(&file, raw(&format!("{from}{name}"))?)?;
         files.push(file);
     }
     let args: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
     for _ in 0..2 {
         assert_eq!(command(&args)?, (Some(0), String::new()));
-        for (file, (name, _)) in files.iter().zip(KINDS) {
+        for (file, (name, _)) in files.iter().zip(&olds) {
             assert_eq!(fs::read_to_string(file)?, raw(name)?, "{name}");
         }
     }
@@ -197,13 +212,17 @@ fn the_command_rewrites_version_2_files_as_the_fixtures_and_then_changes_nothing
 }
 
 #[test]
-fn check_names_each_file_not_at_version_3() -> Result<(), Box<dyn Error>> {
+fn check_names_each_file_not_at_its_current_version() -> Result<(), Box<dyn Error>> {
     let fixtures = spec_root().join("fixtures");
-    let current: Vec<PathBuf> = KINDS.iter().map(|(n, _)| fixtures.join(n)).collect();
-    let old: Vec<PathBuf> = KINDS
+    let kinds = KINDS.map(|(n, _)| n);
+    let others = [SCENE, "neutral-yard.scene.json", "neutral-block.prop.json"];
+    let current: Vec<PathBuf> = kinds
         .iter()
-        .map(|(n, _)| fixtures.join("v2").join(n))
+        .chain(&others)
+        .map(|n| fixtures.join(n))
         .collect();
+    let mut old: Vec<PathBuf> = kinds.iter().map(|n| fixtures.join("v2").join(n)).collect();
+    old.push(fixtures.join("v1").join(SCENE));
     let check = Path::new("--check");
     let mut args = vec![check];
     args.extend(current.iter().map(PathBuf::as_path));
@@ -214,7 +233,8 @@ fn check_names_each_file_not_at_version_3() -> Result<(), Box<dyn Error>> {
     let named: Vec<&str> = said.lines().collect();
     let want: Vec<String> = old
         .iter()
-        .map(|f| format!("{}: version 2, not 3", f.display()))
+        .zip(["2, not 3", "2, not 3", "1, not 2"])
+        .map(|(f, v)| format!("{}: version {v}", f.display()))
         .collect();
     assert_eq!(named, want);
     Ok(())

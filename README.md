@@ -23,12 +23,13 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, shader tex
 
 - `spec/MATH.md` — Canonical SDF primitives, polynomial `smin`, units, axes, handedness, plush fleece lighting, and shared procedural gait math
 - `spec/BODY.md` — The body language a recipe's body is written in
-- `spec/schemas/` (also `schema/`) — JSON Schemas (Draft 2020-12) for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json` and a single primitive
-- `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) `body-conformance-v2.json` (the blended character's expected distances at fixed points) and `walk-conformance-v1.json` (the walker's stances over a level floor, a ramp and a kerb)
+- `spec/schemas/` (also `schema/`) — JSON Schemas (Draft 2020-12) for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json` and a single primitive
+- `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; the `studio` sweep and a block as props, and a yard scene placing them; the old versions under `v2/` and `v1/`; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) `body-conformance-v2.json` (the blended character's and the block's expected distances at fixed points) and `walk-conformance-v1.json` (the walker's stances over a level floor, a ramp and a kerb)
 - `crates/plushspec/` — Zero-unsafe Rust crate
+- `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
-Private character recipes and app-specific scenes live in each private app repository and load through `Plush::read`.
+Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
 
 ## Verification
 

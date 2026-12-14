@@ -27,6 +27,25 @@ pub struct PlushPalette {
     pub shoe_accent: [f32; 3],
 }
 
+impl PlushPalette {
+    /// Each colour with its name, in the body language's `palette.` order.
+    #[must_use]
+    pub fn named(&self) -> [(&'static str, [f32; 3]); 10] {
+        [
+            ("fur", self.fur),
+            ("belly", self.belly),
+            ("inner_ear", self.inner_ear),
+            ("muzzle", self.muzzle),
+            ("paw_pad", self.paw_pad),
+            ("blush", self.blush),
+            ("stitch", self.stitch),
+            ("shoe_upper", self.shoe_upper),
+            ("shoe_sole", self.shoe_sole),
+            ("shoe_accent", self.shoe_accent),
+        ]
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushProportions {
     pub body_scale: [f32; 3],
@@ -186,5 +205,6 @@ impl PlushSpec {
 pub use crate::error::{PlushSpecError, SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION};
 pub use crate::outfit::{OutfitPalette, PlushOutfit};
 pub use crate::scene::{
-    SceneBackdrop, SceneCameraSpec, SceneLightingSpec, SceneSpec, SceneWaypoint,
+    SceneBackdrop, SceneCameraSpec, SceneLightingSpec, ScenePlacement, SceneSky, SceneSpec,
+    SceneWaypoint,
 };

@@ -101,6 +101,15 @@ pub fn base_env() -> BTreeMap<String, BodyType> {
     env
 }
 
+/// The names a prop's body may read before its own lets: its point and the time of day (shapes §13).
+#[must_use]
+pub fn prop_env() -> BTreeMap<String, BodyType> {
+    [("p", BodyType::Vec3), ("time_of_day", BodyType::Float)]
+        .into_iter()
+        .map(|(n, t)| (n.to_string(), t))
+        .collect()
+}
+
 pub(crate) fn require(t: BodyType, want: BodyType, what: &str) -> Result<BodyType, BodyError> {
     if t == want {
         Ok(t)
@@ -186,6 +195,15 @@ fn binary(op: &str, a: BodyType, b: BodyType) -> Result<BodyType, BodyError> {
     }
 }
 
+/// Every function the body language knows; a name outside it does not type-check.
+#[rustfmt::skip]
+pub const FUNCTIONS: [&str; 33] = [
+    "abs", "fract", "floor", "sqrt", "sin", "cos", "exp", "normalize", "lin", "atan2", "cross",
+    "smin", "ellipsoid", "round_cone", "torus", "heart", "segment", "vnoise", "worley", "sherpa",
+    "bead_eye", "eye_dir", "vec2", "vec3", "length", "dot", "min", "max", "pow", "step", "clamp",
+    "mix", "smoothstep",
+];
+
 const SAME_AS_FIRST: [&str; 9] = [
     "abs",
     "fract",
@@ -219,6 +237,9 @@ fn fixed(f: &str) -> Option<(&'static [BodyType], BodyType)> {
 
 /// A function's result type for the given argument types.
 pub fn function_result(f: &str, args: &[BodyType]) -> Result<BodyType, BodyError> {
+    if !FUNCTIONS.contains(&f) {
+        return Err(BodyError::UnknownFunction(f.to_string()));
+    }
     if let Some((want, out)) = fixed(f) {
         if args != want {
             return Err(BodyError::Type(format!(

@@ -1083,6 +1083,128 @@
   "outfit": "neutral-outfit.outfit.json",
   "plush": "neutral-plush.plush.json",
   "poses": "neutral-poses.poses.json",
+  "props": [
+    {
+      "expected": {
+        "distance": 0.06,
+        "part": "wood",
+        "surface": {
+          "alb": [
+            0.2176376,
+            0.105649,
+            0.0432977
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.0,
+          "spec": 0.0,
+          "wrap": 0.0
+        }
+      },
+      "name": "block_above",
+      "point": [
+        0.0,
+        0.3,
+        0.0
+      ],
+      "prop": "neutral-block.prop.json",
+      "time_of_day": 0.0
+    },
+    {
+      "expected": {
+        "distance": -0.02,
+        "part": "wood",
+        "surface": {
+          "alb": [
+            0.2176376,
+            0.105649,
+            0.0432977
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.0,
+          "spec": 0.0,
+          "wrap": 0.0
+        }
+      },
+      "name": "block_inside",
+      "point": [
+        0.05,
+        0.12,
+        -0.03
+      ],
+      "prop": "neutral-block.prop.json",
+      "time_of_day": 1.0
+    },
+    {
+      "expected": {
+        "distance": 0.1403122,
+        "part": "wood",
+        "surface": {
+          "alb": [
+            0.2176376,
+            0.105649,
+            0.0432977
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.0,
+          "spec": 0.0,
+          "wrap": 0.0
+        }
+      },
+      "name": "block_corner",
+      "point": [
+        0.3,
+        0.28,
+        0.31
+      ],
+      "prop": "neutral-block.prop.json",
+      "time_of_day": 2.0
+    },
+    {
+      "expected": {
+        "distance": 0.04,
+        "part": "wood",
+        "surface": {
+          "alb": [
+            0.2176376,
+            0.105649,
+            0.0432977
+          ],
+          "emit": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "gloss": 8.0,
+          "sheen": 0.0,
+          "spec": 0.0,
+          "wrap": 0.0
+        }
+      },
+      "name": "block_side",
+      "point": [
+        0.26,
+        0.1,
+        0.0
+      ],
+      "prop": "neutral-block.prop.json",
+      "time_of_day": 0.0
+    }
+  ],
   "schema_version": 2,
   "skeleton": [
     {
@@ -1394,5 +1516,5 @@
       "yaw": 0.0
     }
   ],
-  "tolerance": 0.00001
+  "tolerance": 1e-05
 }

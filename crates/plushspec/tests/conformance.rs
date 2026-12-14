@@ -1,7 +1,7 @@
 use plushspec::{
     LightingInput, Plush, PlushPrimitive, PlushSpecError, SCENE_SCHEMA_VERSION,
-    SUPPORTED_SCHEMA_VERSION, SceneBackdrop, SceneSpec, Vec3, evaluate_plush_lighting,
-    evaluate_primitive, sample_gait, smin,
+    SUPPORTED_SCHEMA_VERSION, SceneSpec, Vec3, evaluate_plush_lighting, evaluate_primitive,
+    sample_gait, smin,
 };
 use serde::Deserialize;
 use std::error::Error;
@@ -14,6 +14,8 @@ mod body;
 mod convert;
 #[path = "conformance/language.rs"]
 mod language;
+#[path = "conformance/props.rs"]
+mod props;
 #[path = "conformance/refusals.rs"]
 mod refusals;
 #[path = "conformance/schemas.rs"]
@@ -123,7 +125,7 @@ fn neutral_fixtures_decode_and_reject_unknown_schema() -> Result<(), Box<dyn Err
     let raw_scene = fs::read_to_string(spec_root().join("fixtures/neutral-scene.scene.json"))?;
     let scene = SceneSpec::from_json_str(&raw_scene)?;
     assert_eq!(scene.id, "neutral-studio");
-    assert_eq!(scene.backdrop, SceneBackdrop::Studio);
+    assert_eq!(scene.props.first().map(|p| p.prop.as_str()), Some("studio"));
     assert_eq!(scene.schema_version, SCENE_SCHEMA_VERSION);
 
     let raw_plush = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;

@@ -90,6 +90,13 @@ except = ["crates/plushspec/src/convert/**"]
 reason = "an old key lives only in the step that converts it; the types know the current version alone"
 
 [[ban]]
+pattern = "outdoor"
+paths = ["crates/**", "Sources/**"]
+except = ["crates/plushspec/src/convert/**"]
+reason = "a version 1 backdrop name lives only in the step that converts it; plush's source holds no room"
+ignore_case = true
+
+[[ban]]
 pattern = "terrain"
 paths = ["crates/*/src/**", "Sources/**"]
 reason = "plush asks the ground one point at a time through Ground; the terrain is the host's"

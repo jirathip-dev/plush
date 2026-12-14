@@ -15,10 +15,14 @@ integration = "staging"
 "crates/plushspec/src/plush.rs" = "public plush handle (read, wear, skeleton, bounds, sample) every host starts from"
 "crates/plushspec/src/outfit.rs" = "public outfit decoder consumed by Rust hosts dressing a plush"
 "crates/plushspec/src/scene.rs" = "public scene decoder consumed by Rust hosts"
+"crates/plushspec/src/prop.rs" = "public prop handle (read, bounds, sample) a host places by a scene"
 "crates/plushspec/src/walk/mod.rs" = "public walker: hosts step a Walker and read its Stance"
 "crates/plushspec/src/walk/ground.rs" = "public ground query: hosts answer Ground, or use Level"
 "crates/plushspec/src/rig.rs" = "public rig spec and the placement where a host or the walker stands the figure"
-"crates/plushspec/src/convert/mod.rs" = "public converter of older plush and outfit files, for Rust hosts and the converter command"
+"crates/plush-wgsl/src/lib.rs" = "public WGSL writer: a plush's body, the shared helpers and the rig a host joins its shader to"
+"crates/plush-wgsl/src/shader.rs" = "public body writer: a host compiles a plush's shader() text"
+"crates/plush-wgsl/src/rig.rs" = "public rig uniform bytes a host writes into its buffer"
+"crates/plushspec/src/convert/mod.rs" = "public converter of older plush, outfit and scene files, for Rust hosts and the converter command"
 
 [cache]
 recheck = 1

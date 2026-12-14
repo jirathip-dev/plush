@@ -70,14 +70,32 @@ impl ResolvedBody {
         palette: &PlushPalette,
         channels: &BodyChannels,
     ) -> Result<BodySample, BodyError> {
-        let mut env = base_values(p, skeleton, palette, channels);
+        let env = base_values(p, skeleton, palette, channels);
+        self.sample_in(p, env, |bone| {
+            skeleton.frames(bone).first().map_or(p, |f| f.local(p))
+        })
+    }
+
+    pub(crate) fn sample_prop(
+        &self,
+        p: [f32; 3],
+        time_of_day: f32,
+    ) -> Result<BodySample, BodyError> {
+        let mut env = Env::new();
+        env.insert("p".into(), Value::V3(p));
+        env.insert("time_of_day".into(), Value::F(time_of_day));
+        self.sample_in(p, env, |_| p)
+    }
+
+    fn sample_in(
+        &self,
+        p: [f32; 3],
+        mut env: Env,
+        local: impl Fn(&str) -> [f32; 3],
+    ) -> Result<BodySample, BodyError> {
         for s in &self.spaces {
-            let local = if s.bone == "root" {
-                p
-            } else {
-                skeleton.frames(&s.bone).first().map_or(p, |f| f.local(p))
-            };
-            env.insert(s.name.clone(), Value::V3(local.map(|c| c / s.scale)));
+            let here = if s.bone == "root" { p } else { local(&s.bone) };
+            env.insert(s.name.clone(), Value::V3(here.map(|c| c / s.scale)));
         }
         for entry in &self.lets {
             let v = eval(&entry.expr, &env)?;
@@ -180,19 +198,7 @@ fn base_values(
         env.insert(format!("tail{i}"), Value::V3([t[0], t[1], t[2]]));
         env.insert(format!("tail{i}_r"), Value::F(t[3]));
     }
-    let colours = [
-        ("fur", palette.fur),
-        ("belly", palette.belly),
-        ("inner_ear", palette.inner_ear),
-        ("muzzle", palette.muzzle),
-        ("paw_pad", palette.paw_pad),
-        ("blush", palette.blush),
-        ("stitch", palette.stitch),
-        ("shoe_upper", palette.shoe_upper),
-        ("shoe_sole", palette.shoe_sole),
-        ("shoe_accent", palette.shoe_accent),
-    ];
-    for (key, c) in colours {
+    for (key, c) in palette.named() {
         env.insert(format!("palette.{key}"), Value::V3(c));
     }
     env

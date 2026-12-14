@@ -1,4 +1,5 @@
 use crate::body::BodyError;
+use crate::body::math::bounding_box;
 use crate::body::resolve::ResolvedBody;
 use crate::body::sample::{BodyChannels, BodySample};
 use crate::convert;
@@ -63,15 +64,7 @@ impl Plush {
     pub fn bounds(&self, skeleton: &PlushRigSkeleton) -> [[f32; 3]; 2] {
         let mut points = skeleton.points();
         points.extend_from_slice(&self.body.bound);
-        let Some(first) = points.first().copied() else {
-            return [[0.0; 3]; 2];
-        };
-        points.iter().fold([first, first], |[low, high], p| {
-            [
-                [low[0].min(p[0]), low[1].min(p[1]), low[2].min(p[2])],
-                [high[0].max(p[0]), high[1].max(p[1]), high[2].max(p[2])],
-            ]
-        })
+        bounding_box(&points).unwrap_or([[0.0; 3]; 2])
     }
 
     /// The body at `p` (figure space) in a posed skeleton: distance, winning part and surface.

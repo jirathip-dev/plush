@@ -10,12 +10,13 @@
     "backdrop",
     "camera",
     "lighting",
-    "waypoints"
+    "waypoints",
+    "props"
   ],
   "properties": {
     "schema_version": {
       "type": "integer",
-      "const": 1
+      "const": 2
     },
     "id": {
       "type": "string",
@@ -26,11 +27,51 @@
       "minLength": 1
     },
     "backdrop": {
-      "enum": [
-        "room",
-        "outdoor",
-        "studio"
-      ]
+      "type": "object",
+      "required": [
+        "sky"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sky": {
+          "type": "object",
+          "required": [
+            "day",
+            "dusk",
+            "night"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rgb"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "The horizon colour, then the zenith colour."
+            },
+            "dusk": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rgb"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "The horizon colour, then the zenith colour."
+            },
+            "night": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rgb"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "The horizon colour, then the zenith colour."
+            }
+          }
+        }
+      }
     },
     "camera": {
       "type": "object",
@@ -64,6 +105,7 @@
         "key_dir",
         "accent_pos",
         "accent_color",
+        "accent_power",
         "day_key",
         "dusk_key",
         "night_key",
@@ -80,6 +122,10 @@
         },
         "accent_color": {
           "$ref": "#/$defs/vec3"
+        },
+        "accent_power": {
+          "$ref": "#/$defs/vec3",
+          "description": "The accent light's power at day, dusk and night."
         },
         "day_key": {
           "$ref": "#/$defs/vec3"
@@ -125,6 +171,40 @@
         },
         "additionalProperties": true
       }
+    },
+    "props": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "prop",
+          "at",
+          "yaw",
+          "scale",
+          "shadowed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "prop": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The id of a prop the caller hands over."
+          },
+          "at": {
+            "$ref": "#/$defs/vec3"
+          },
+          "yaw": {
+            "type": "number"
+          },
+          "scale": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "shadowed": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   },
   "additionalProperties": true,
@@ -136,6 +216,16 @@
       },
       "minItems": 3,
       "maxItems": 3
+    },
+    "rgb": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 3,
+      "maxItems": 3
     }
-  }
+  },
+  "description": "A scene, schema v2: the sky, the camera, the lights, the walk spots and the props it places by id (shapes §13). Version 1 files are converted as they are read."
 }

@@ -7,6 +7,7 @@ mod outfit;
 mod plush;
 #[cfg(kani)]
 mod proofs;
+mod prop;
 pub mod rig;
 mod scene;
 pub mod sdf;
@@ -21,6 +22,7 @@ pub use body::sample::{BodyChannels, BodySample, Surface};
 pub use body::typing::BodyType;
 pub use gait::{GaitPose, sample_gait};
 pub use plush::Plush;
+pub use prop::Prop;
 pub use rig::{
     Frame, Placement, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library,
 };
@@ -32,5 +34,5 @@ pub use types::{
     OutfitPalette, PlushGait, PlushMood, PlushOutfit, PlushPalette, PlushPrimitive,
     PlushProportions, PlushSpec, PlushSpecError, PlushVoiceProfile, PrimitiveKind,
     SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION, SceneBackdrop, SceneCameraSpec,
-    SceneLightingSpec, SceneSpec, SceneWaypoint,
+    SceneLightingSpec, ScenePlacement, SceneSky, SceneSpec, SceneWaypoint,
 };

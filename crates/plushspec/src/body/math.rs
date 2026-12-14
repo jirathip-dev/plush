@@ -17,6 +17,16 @@ pub(crate) fn mul(a: V3, b: V3) -> V3 {
     [a[0] * b[0], a[1] * b[1], a[2] * b[2]]
 }
 
+pub(crate) fn bounding_box(points: &[V3]) -> Option<[V3; 2]> {
+    let (first, rest) = points.split_first()?;
+    Some(rest.iter().fold([*first, *first], |[low, high], p| {
+        [
+            [low[0].min(p[0]), low[1].min(p[1]), low[2].min(p[2])],
+            [high[0].max(p[0]), high[1].max(p[1]), high[2].max(p[2])],
+        ]
+    }))
+}
+
 pub(crate) fn dot(a: V3, b: V3) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

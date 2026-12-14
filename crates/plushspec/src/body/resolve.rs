@@ -1,7 +1,7 @@
 use super::BodyError;
 use super::expr::Expr;
 use super::model::{PlushBody, PlushLet, PlushPaint, PlushPaintRule, PlushSpace};
-use super::typing::{BONES, BodyType, base_env, infer, require};
+use super::typing::{BONES, BodyType, base_env, infer, prop_env, require};
 use std::collections::BTreeMap;
 
 /// The surface fields a paint rule may set, in their fixed order.
@@ -61,8 +61,19 @@ pub struct ResolvedBody {
 
 impl ResolvedBody {
     pub fn new(body: &PlushBody) -> Result<Self, BodyError> {
-        let spaces = expand_spaces(&body.spaces)?;
-        let mut env = base_env();
+        Self::within(body, base_env(), &BONES)
+    }
+
+    pub(crate) fn prop(body: &PlushBody) -> Result<Self, BodyError> {
+        Self::within(body, prop_env(), &["root"])
+    }
+
+    fn within(
+        body: &PlushBody,
+        mut env: BTreeMap<String, BodyType>,
+        bones: &[&str],
+    ) -> Result<Self, BodyError> {
+        let spaces = expand_spaces(&body.spaces, bones)?;
         for s in &spaces {
             env.insert(s.name.clone(), BodyType::Vec3);
         }
@@ -101,7 +112,10 @@ impl ResolvedBody {
     }
 }
 
-fn expand_spaces(spaces: &BTreeMap<String, PlushSpace>) -> Result<Vec<ResolvedSpace>, BodyError> {
+fn expand_spaces(
+    spaces: &BTreeMap<String, PlushSpace>,
+    bones: &[&str],
+) -> Result<Vec<ResolvedSpace>, BodyError> {
     let mut out = Vec::new();
     for (name, space) in spaces {
         let sides: &[&str] = if name.contains("{side}") {
@@ -115,7 +129,7 @@ fn expand_spaces(spaces: &BTreeMap<String, PlushSpace>) -> Result<Vec<ResolvedSp
             } else {
                 space.bone.replace("{side}", side)
             };
-            if !BONES.contains(&bone.as_str()) {
+            if !bones.contains(&bone.as_str()) {
                 return Err(BodyError::UnknownName(format!("bone {bone}")));
             }
             out.push(ResolvedSpace {

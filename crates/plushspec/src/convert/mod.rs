@@ -1,14 +1,19 @@
 mod outfit_v2;
 mod plush_v2;
+mod scene_v1;
 
-use crate::error::{PlushSpecError, SUPPORTED_SCHEMA_VERSION, schema_version};
+use crate::error::{
+    PlushSpecError, SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION, schema_version,
+};
 use crate::plush::Plush;
-use crate::types::PlushOutfit;
+use crate::types::{PlushOutfit, SceneSpec};
 use serde::Serialize;
 use serde_json::Value;
 
 /// The oldest plush and outfit version a reader converts; anything older is refused.
 pub const OLDEST_CONVERTED: u32 = 2;
+/// The oldest scene version a reader converts; anything older is refused.
+pub const OLDEST_SCENE_CONVERTED: u32 = 1;
 
 type Step = fn(&mut Value);
 
@@ -19,6 +24,12 @@ type Step = fn(&mut Value);
 const STEPS: usize = (SUPPORTED_SCHEMA_VERSION - OLDEST_CONVERTED) as usize;
 const PLUSH_STEPS: [Step; STEPS] = [plush_v2::step];
 const OUTFIT_STEPS: [Step; STEPS] = [outfit_v2::step];
+#[expect(
+    clippy::as_conversions,
+    reason = "the difference of two small version numbers fits any usize, and a const needs `as`"
+)]
+const SCENE_STEPS: [Step; (SCENE_SCHEMA_VERSION - OLDEST_SCENE_CONVERTED) as usize] =
+    [scene_v1::step];
 
 /// A file as the current version: its JSON, and the version it was written at (the current one: unchanged).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,18 +52,29 @@ pub fn outfit(json: &str) -> Result<Converted, PlushSpecError> {
     written(&tree, &typed, from)
 }
 
+/// A scene file of any version from `OLDEST_SCENE_CONVERTED` up, as the current version.
+pub fn scene(json: &str) -> Result<Converted, PlushSpecError> {
+    let (tree, from) = scene_tree(json)?;
+    let typed: SceneSpec = serde_json::from_value(tree.clone())?;
+    written(&tree, &typed, from)
+}
+
 pub(crate) fn plush_tree(json: &str) -> Result<(Value, u32), PlushSpecError> {
-    current(json, &PLUSH_STEPS)
+    current(json, OLDEST_CONVERTED, &PLUSH_STEPS)
 }
 
 pub(crate) fn outfit_tree(json: &str) -> Result<(Value, u32), PlushSpecError> {
-    current(json, &OUTFIT_STEPS)
+    current(json, OLDEST_CONVERTED, &OUTFIT_STEPS)
 }
 
-fn current(json: &str, steps: &[Step]) -> Result<(Value, u32), PlushSpecError> {
+pub(crate) fn scene_tree(json: &str) -> Result<(Value, u32), PlushSpecError> {
+    current(json, OLDEST_SCENE_CONVERTED, &SCENE_STEPS)
+}
+
+fn current(json: &str, oldest: u32, steps: &[Step]) -> Result<(Value, u32), PlushSpecError> {
     let from = schema_version(json)?;
     let pending = from
-        .checked_sub(OLDEST_CONVERTED)
+        .checked_sub(oldest)
         .and_then(|i| steps.get(usize::try_from(i).ok()?..))
         .ok_or(PlushSpecError::UnsupportedSchemaVersion(from))?;
     let mut tree: Value = serde_json::from_str(json)?;
