@@ -2,6 +2,7 @@ packs = ["core", "rust"]
 integration = "staging"
 
 [rust.exported]
+"crates/plush-loom/src/idle.rs" = "public animation channels sampled by a host for idle figure motion"
 "crates/plushspec/src/lib.rs" = "public shared PlushSpec crate re-exports consumed by Rust hosts"
 "crates/plushspec/src/types.rs" = "public PlushSpec and SceneSpec decoders consumed by Rust hosts"
 "crates/plushspec/src/sdf.rs" = "public reference SDF and lighting evaluators consumed by Rust hosts"
@@ -30,6 +31,10 @@ integration = "staging"
 "crates/plush-loom/src/lib.rs" = "public plush to loom adapter: a game bakes a plush into loom meshes, one list a pose"
 "crates/plush-loom/src/field.rs" = "public field a game hands loom's baker, and the neck it bridges"
 "crates/plush-loom/src/material.rs" = "public plush surface to loom material mapping a game draws with"
+"crates/plush-loom/src/articulated.rs" = "public articulated rig evaluator and socket geometry consumed by Rust hosts"
+"crates/plush-loom/src/blend.rs" = "public pose blender and idle or gait overlay consumed by Rust hosts"
+"crates/plush-loom/src/expression.rs" = "public facial expressions and activity pose builders consumed by Rust hosts"
+"crates/plush-loom/src/footing.rs" = "public grounded walker and surface query adapter consumed by Rust hosts"
 "crates/plushspec/src/convert/mod.rs" = "public converter of older plush, outfit and scene files, for Rust hosts and the converter command"
 "crates/plush-ffi/src/lib.rs" = "public Swift bindings: uniffi exports every item to the PlushCore Swift module"
 "crates/plush-ffi/src/plush.rs" = "public Swift bindings: the plush handle and its records, exported by uniffi"

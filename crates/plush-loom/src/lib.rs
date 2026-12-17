@@ -1,9 +1,21 @@
+mod articulated;
+mod blend;
+mod expression;
 mod field;
+mod footing;
+mod idle;
 mod material;
 
 use std::collections::BTreeMap;
 
+pub use articulated::{
+    ArticulatedFrame, ArticulatedPart, PartShape, PartSlot, articulate, frame_mat4, standard_rig,
+};
+pub use blend::{PoseBlender, compose_pose};
+pub use expression::{Activity, Expression, activity_pose};
 pub use field::{Figure, Neck};
+pub use footing::{FootedWalker, SurfaceQuery};
+pub use idle::{Idle, walking_pose};
 pub use loom_procgen::MeshData;
 pub use material::material;
 
@@ -169,5 +181,55 @@ fn eye_kind(eyes: &str) -> f32 {
         "strain" => 5.0,
         "sleepy" => 6.0,
         _ => 0.0,
+    }
+}
+
+/// Centre and floor a baked pose at a given height with one transform for all its materials.
+#[must_use]
+pub fn display_transform(parts: &[PlushMesh], height: f32) -> Option<loom_render::Mat4> {
+    let mut low = Vec3::splat(f32::INFINITY);
+    let mut high = -low;
+    for &p in parts.iter().flat_map(|part| &part.mesh.at) {
+        if !p.is_finite() {
+            return None;
+        }
+        low = low.min(p);
+        high = high.max(p);
+    }
+    let scale = height / (high.y - low.y);
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let pivot = (low * 0.5 + high * 0.5).with_y(low.y);
+    let m = loom_render::Mat4::from_scale(Vec3::splat(scale))
+        * loom_render::Mat4::from_translation(-pivot);
+    m.is_finite().then_some(m)
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+    #[test]
+    fn one_scale_across_materials() {
+        let part = |at| PlushMesh {
+            material: String::new(),
+            mesh: MeshData {
+                at: vec![at],
+                ..Default::default()
+            },
+            surface: Surface::default(),
+        };
+        let parts = [part(Vec3::new(1., -1., 2.)), part(Vec3::new(3., 3., 2.))];
+        let m = display_transform(&parts, 2.);
+        assert_eq!(
+            m.map(|x| x.transform_point3(Vec3::new(2., -1., 2.))),
+            Some(Vec3::ZERO)
+        );
+        assert_eq!(
+            m.map(|x| x.transform_point3(Vec3::new(2., 3., 2.))),
+            Some(Vec3::Y * 2.)
+        );
+        assert!(display_transform(&[], 2.).is_none());
+        assert!(display_transform(&parts, -1.).is_none());
     }
 }
