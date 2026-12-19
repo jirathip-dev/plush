@@ -1,3 +1,5 @@
+> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-wgsl`, `plush-animalese`, `plush-loom`).
+
 # Rendering techniques
 
 How the plush stage (`PlushMetal`) turns a recipe into a live, furry, talking character, and which
