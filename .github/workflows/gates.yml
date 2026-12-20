@@ -1,0 +1,75 @@
+name: gates
+on:
+  workflow_call:
+    inputs:
+      scope:
+        description: "Gate scope: light or full"
+        type: string
+        default: light
+      runners:
+        description: "JSON map of runner labels keyed by OS"
+        type: string
+        default: '{"linux": "ubuntu-latest", "macos": "macos-latest"}'
+    secrets:
+      private-names:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: gates (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, macos]
+    runs-on: ${{ fromJSON(inputs.runners)[matrix.os] || (matrix.os == 'macos' && 'macos-latest' || 'ubuntu-latest') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Rust
+        run: |
+          # rust-toolchain.toml pins the toolchain version (with rustfmt and clippy) for CI and local runs.
+          rustc --version && cargo --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-bin: false
+          cache-on-failure: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gatekeeper
+          key: gatekeeper-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.gatekeeper/config.toml') }}
+          restore-keys: |
+            gatekeeper-tools-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run gatekeeper
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GATEKEEPER_HEAD: ${{ github.event.pull_request.head.sha }}
+          DROVER_PRIVATE_NAMES: ${{ secrets.private-names }}
+          SCOPE: ${{ inputs.scope }}
+        run: |
+          set -- check --ci
+          if [ -n "$BASE" ]; then
+            printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+            set -- "$@" --base "$BASE" --pr-body "$RUNNER_TEMP/pr-body.md"
+            if [ -n "$PR_NUMBER" ]; then
+              set -- "$@" --pr "$PR_NUMBER"
+            fi
+            if [ "$SCOPE" = "full" ]; then
+              set -- "$@" --all
+            fi
+          elif [ -n "${GITHUB_REF_NAME:-}" ]; then
+            set -- "$@" --push "$GITHUB_REF_NAME"
+          fi
+          ./.gatekeeper/run "$@"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gatekeeper-logs-${{ matrix.os }}
+          path: target/gatekeeper/
+          if-no-files-found: ignore
