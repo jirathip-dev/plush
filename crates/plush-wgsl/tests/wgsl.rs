@@ -184,3 +184,37 @@ fn check(s: &Scene, name: &str, got: &[f32], want: &[f32]) {
         _ => close(got, want, name),
     }
 }
+
+#[test]
+fn fleece_composes_with_body_and_fragment_derivatives() -> Result {
+    let mut source = shader(&scene()?.plush).wgsl;
+    source.push_str(plush_wgsl::FLEECE_WGSL);
+    source.push_str(
+        r"
+@fragment fn coat(@location(0) rest: vec3<f32>) -> @location(0) vec4<f32> {
+    let cell = rest * 36.0;
+    let t = 0.35;
+    let offset = plush_pile_offset(t, 1.0, 0.025);
+    let footprint = length(fwidth(cell));
+    let tint = plush_fabric_tint(cell, footprint, 1.0);
+    let fold = plush_fold(rest, 0.1, 0.6, 0.025, 0.055);
+    let delta = plush_face_offset(rest, vec3<f32>(0.2), vec3<f32>(0.12), rest, vec4<f32>(0.5));
+    return plush_fleece(cell, footprint, t, 1.0, 10u, 3.0, (fold + delta + vec3<f32>(offset)) * tint);
+}",
+    );
+    validated(&source)?;
+    Ok(())
+}
+
+#[test]
+fn drawable_budget_preserves_orientation_and_skips_hidden_views() {
+    use plush_wgsl::drawable_size;
+    assert_eq!(drawable_size([1206, 2622], 2400), Some([1104, 2400]));
+    assert_eq!(drawable_size([2622, 1206], 2400), Some([2400, 1104]));
+    assert_eq!(drawable_size([30, 40], 2400), Some([30, 40]));
+    assert_eq!(drawable_size([0, 40], 2400), None);
+    assert_eq!(drawable_size([40, 0], 2400), None);
+    assert_eq!(drawable_size([40, 30], 0), None);
+    assert_eq!(drawable_size([1, u32::MAX], 1), Some([1, 1]));
+    assert_eq!(drawable_size([u32::MAX; 2], u32::MAX), Some([u32::MAX; 2]));
+}
