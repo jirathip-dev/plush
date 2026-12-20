@@ -6,6 +6,7 @@ uses the formulas below. Any formula change requires bumping `schema_version` an
 (`sdf-conformance-v1.json` for §2–4 and the gait, `walk-conformance-v1.json` for the walk, `body-conformance-v2.json` for the body language and
 §7). The core's conformance tests must match every fixture to `<= 1e-5` (§7's noise
 vectors: `noise_tolerance`).
+For §5.1's leg IK degree fields, `walk-conformance-v1.json` uses a fixed `ik_angle_tolerance` (degrees).
 
 ---
 
@@ -212,7 +213,10 @@ Each `step(dt, walk, ground)`:
 
 The ground is asked at most three times a step (twice with the feet placed, once as posed) and no answer is
 kept for the next step. No random number is drawn. `walk-conformance-v1.json` holds the neutral plush walked
-over a level floor, a ramp and a kerb, every tenth step's stance, to `1e-5`.
+over a level floor, a ramp and a kerb, every tenth step's stance, to `1e-5` (except the leg IK degree
+fields `legL`, `legR`, `kneeL`, `kneeR`, where `acos` at full reach and small `hypot(P.x, P.y)` magnifies
+1-ulp platform `libm` differences when converted to degrees; those use a fixed `ik_angle_tolerance` of `5e-3`
+degrees, unscaled by angle magnitude).
 
 ## 6. Outfits (`*.outfit.json`, schema `outfit.schema.json`)
 

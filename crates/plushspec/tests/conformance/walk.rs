@@ -1,5 +1,5 @@
-use super::{assert_close, load_neutral_plush, spec_root};
-use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk, Walker};
+use super::{assert_abs_close, assert_close, load_neutral_plush, spec_root};
+use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose, sample_gait};
 use serde::Deserialize;
 use std::cell::Cell;
@@ -7,62 +7,16 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
 
-const DT: f32 = 1.0 / 60.0;
-const SPOT: [f32; 2] = [0.4, 1.5];
+#[path = "walk_grounds.rs"]
+mod walk_grounds;
 
-struct Ramp;
-
-impl Ground for Ramp {
-    fn at(&self, x: f32, z: f32) -> GroundPoint {
-        GroundPoint {
-            height: 0.05 * x + 0.12 * z,
-            slope: [0.05, 0.12],
-        }
-    }
-}
-
-struct Kerb;
-
-impl Ground for Kerb {
-    fn at(&self, _x: f32, z: f32) -> GroundPoint {
-        GroundPoint {
-            height: if z >= 0.7 { 0.05 } else { 0.0 },
-            slope: [0.0, 0.0],
-        }
-    }
-}
-
-struct Counting<'a> {
-    ground: &'a dyn Ground,
-    asked: Cell<u32>,
-}
-
-impl Ground for Counting<'_> {
-    fn at(&self, x: f32, z: f32) -> GroundPoint {
-        self.asked.set(self.asked.get() + 1);
-        self.ground.at(x, z)
-    }
-}
-
-fn grounds() -> [(&'static str, &'static dyn Ground); 3] {
-    [("level", &Level(0.0)), ("ramp", &Ramp), ("kerb", &Kerb)]
-}
-
-fn walked(plush: &Plush, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
-    let pose = PlushRigPose::default();
-    let walk = Walk {
-        towards: Some(SPOT),
-        pose: &pose,
-        feet: Feet::Placed,
-    };
-    let mut walker = Walker::new(plush, [0.0, 0.0], 0.0);
-    (0..steps).map(|_| walker.step(DT, &walk, ground)).collect()
-}
+use walk_grounds::{Counting, DT, SPOT, grounds, walked};
 
 #[derive(Deserialize)]
 struct WalkFixture {
     schema_version: u32,
     tolerance: f32,
+    ik_angle_tolerance: f32,
     plush: String,
     dt: f32,
     towards: [f32; 2],
@@ -83,24 +37,36 @@ struct Recorded {
     arrived: bool,
 }
 
-fn close(got: &serde_json::Value, want: &serde_json::Value, tol: f32, at: &str) {
+#[derive(Clone, Copy)]
+enum Tol {
+    Scaled(f32),
+    Fixed(f32),
+}
+
+fn close(got: &serde_json::Value, want: &serde_json::Value, tol: Tol, ik: f32, at: &str) {
     match (got, want) {
         (serde_json::Value::Object(g), serde_json::Value::Object(w)) => {
             assert_eq!(g.len(), w.len(), "{at}");
             for (key, w) in w {
-                close(&g[key], w, tol, &format!("{at}.{key}"));
+                let field_tol = if matches!(key.as_str(), "legL" | "legR" | "kneeL" | "kneeR") {
+                    Tol::Fixed(ik)
+                } else {
+                    tol
+                };
+                close(&g[key], w, field_tol, ik, &format!("{at}.{key}"));
             }
         }
         (serde_json::Value::Array(g), serde_json::Value::Array(w)) => {
             assert_eq!(g.len(), w.len(), "{at}");
             for (g, w) in g.iter().zip(w) {
-                close(g, w, tol, at);
+                close(g, w, tol, ik, at);
             }
         }
         (serde_json::Value::Number(_), serde_json::Value::Number(_)) => {
             let number = |v: &serde_json::Value| serde_json::from_value::<f32>(v.clone()).ok();
-            match (number(got), number(want)) {
-                (Some(g), Some(w)) => assert_close(g, w, tol, at),
+            match (number(got), number(want), tol) {
+                (Some(g), Some(w), Tol::Scaled(t)) => assert_close(g, w, t, at),
+                (Some(g), Some(w), Tol::Fixed(t)) => assert_abs_close(g, w, t, at),
                 _ => assert_eq!(got, want, "{at}"),
             }
         }
@@ -122,6 +88,7 @@ fn walks_match_the_fixture() -> Result<(), Box<dyn Error>> {
         ["kerb", "level", "ramp"]
     );
     let tol = fixture.tolerance;
+    let ik = fixture.ik_angle_tolerance;
     for (name, ground) in grounds() {
         let want = fixture.walks.get(name).ok_or(name)?;
         let got: Vec<(usize, Stance)> = walked(&plush, ground, fixture.steps)
@@ -146,7 +113,13 @@ fn walks_match_the_fixture() -> Result<(), Box<dyn Error>> {
             {
                 assert_close(*g, *w, tol, &at);
             }
-            close(&serde_json::to_value(&stance.pose)?, &w.pose, tol, &at);
+            close(
+                &serde_json::to_value(&stance.pose)?,
+                &w.pose,
+                Tol::Scaled(tol),
+                ik,
+                &at,
+            );
             assert_close(stance.ears, w.ears, tol, &at);
             assert_close(stance.speed, w.speed, tol, &at);
             assert_eq!(stance.arrived, w.arrived, "{at}");
@@ -296,4 +269,22 @@ fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Result<(), Box
         }
     }
     Ok(())
+}
+
+#[test]
+#[should_panic(expected = "pose.kneeR")]
+fn ik_angle_tolerance_does_not_scale_with_large_angles() {
+    let want = serde_json::json!({ "kneeR": 123.7_f32, "legL": [-100.7_f32, 0.0_f32] });
+    let within = serde_json::json!({ "kneeR": 123.704_f32, "legL": [-100.704_f32, 0.004_f32] });
+    close(&within, &want, Tol::Scaled(1e-5), 0.005, "within");
+    let over = serde_json::json!({ "kneeR": 123.71_f32, "legL": [-100.7_f32, 0.0_f32] });
+    close(&over, &want, Tol::Scaled(1e-5), 0.005, "pose");
+}
+
+#[test]
+#[should_panic(expected = "pose.legL")]
+fn ik_array_tolerance_does_not_scale_with_large_angles() {
+    let want = serde_json::json!({ "legL": [-100.7_f32, 0.0_f32] });
+    let got = serde_json::json!({ "legL": [-100.71_f32, 0.0_f32] });
+    close(&got, &want, Tol::Scaled(1e-5), 0.005, "pose");
 }

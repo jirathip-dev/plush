@@ -115,6 +115,14 @@ pub(crate) fn assert_close(actual: f32, expected: f32, tol: f32, label: &str) {
     );
 }
 
+pub(crate) fn assert_abs_close(actual: f32, expected: f32, tol: f32, label: &str) {
+    let delta = (actual - expected).abs();
+    assert!(
+        delta <= tol,
+        "{label}: actual={actual} expected={expected} delta={delta} tol={tol}"
+    );
+}
+
 #[test]
 fn neutral_fixtures_decode_and_reject_unknown_schema() -> Result<(), Box<dyn Error>> {
     let plush = load_neutral_plush()?;

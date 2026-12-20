@@ -7,6 +7,7 @@
     "level": "height 0, slope (0, 0)",
     "ramp": "height 0.05 x + 0.12 z, slope (0.05, 0.12)"
   },
+  "ik_angle_tolerance": 0.005,
   "plush": "neutral-plush.plush.json",
   "schema_version": 1,
   "steps": 300,
