@@ -27,7 +27,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
-- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials
+- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), samples idle life (`idle.rs`) and the gait by distance walked (`gait.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). The host picks the character, activity, expression, outfit and tools
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.

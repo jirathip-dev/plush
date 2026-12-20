@@ -3,6 +3,7 @@ mod blend;
 mod expression;
 mod field;
 mod footing;
+mod gait;
 mod idle;
 mod material;
 
@@ -15,7 +16,8 @@ pub use blend::{PoseBlender, compose_pose};
 pub use expression::{Activity, Expression, activity_pose};
 pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
-pub use idle::{Idle, walking_pose};
+pub use gait::walking_pose;
+pub use idle::Idle;
 pub use loom_procgen::MeshData;
 pub use material::material;
 

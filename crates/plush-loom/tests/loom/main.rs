@@ -1,5 +1,8 @@
+mod articulation;
 mod bake;
+mod motion;
 mod parity;
+mod reference;
 
 use std::collections::BTreeMap;
 use std::error::Error;
