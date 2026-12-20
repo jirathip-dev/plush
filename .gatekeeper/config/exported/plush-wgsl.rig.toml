@@ -1,0 +1,1 @@
+"crates/plush-wgsl/src/rig.rs" = "public rig uniform bytes a host writes into its buffer"

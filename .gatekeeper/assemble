@@ -1,0 +1,53 @@
+#!/bin/sh
+# Builds .gatekeeper/config.toml from its parts (#46):
+#   .gatekeeper/config/base.toml        everything but the exported list
+#   .gatekeeper/config/exported/*.toml  one public file each: "<path>" = "<why it is public>"
+# A part's name is its path without `crates/` and `src/`, `/` as `.`, no `.rs`:
+# crates/plushspec/src/walk/ground.rs is exported/plushspec.walk.ground.toml.
+# `--check` writes nothing and fails when config.toml is not what the parts build.
+set -eu
+LC_ALL=C
+export LC_ALL
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+parts=.gatekeeper/config
+out=.gatekeeper/config.toml
+fail() {
+    echo "gatekeeper assemble: $*" >&2
+    exit 1
+}
+build() {
+    echo "# @generated from $parts/ by .gatekeeper/assemble (#46): edit a part, never this file."
+    echo
+    cat "$parts/base.toml"
+    echo
+    echo "[rust.exported]"
+    for file in "$parts"/exported/*; do
+        [ -e "$file" ] || continue
+        part=${file##*/}
+        case $part in *.toml) ;; *) fail "$file: a part ends in .toml" ;; esac
+        [ "$(wc -l <"$file" | tr -d ' ')" = 1 ] || fail "$file: a part is one line"
+        line=$(cat "$file")
+        src=$(printf '%s\n' "$line" | sed -n 's/^"\([^"]*\)" = "[^"]*"$/\1/p')
+        [ -n "$src" ] || fail "$file: a part reads \"<path>\" = \"<why it is public>\""
+        [ -f "$src" ] || fail "$file: $src does not exist; delete the part with the file"
+        want=$(printf '%s\n' "$src" | sed -e 's|^crates/||' -e 's|/src/|.|' -e 's|/|.|g' -e 's|\.rs$||').toml
+        [ "$part" = "$want" ] || fail "$file: name it exported/$want"
+        printf '%s\n' "$line"
+    done
+}
+case "${1:-}" in
+    "")
+        [ "$#" -eq 0 ] || fail "usage: .gatekeeper/assemble [--check]"
+        text=$(build)
+        printf '%s\n' "$text" >"$out"
+        ;;
+    --check)
+        [ "$#" -eq 1 ] || fail "usage: .gatekeeper/assemble [--check]"
+        text=$(build)
+        printf '%s\n' "$text" | cmp -s - "$out" || fail "$out differs from its parts; run .gatekeeper/assemble"
+        ;;
+    *)
+        fail "usage: .gatekeeper/assemble [--check]"
+        ;;
+esac

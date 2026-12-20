@@ -1,7 +1,13 @@
 frozen = [".github/workflows/ci.yml"]
+generated = [".gatekeeper/config.toml"]
+generate = ".gatekeeper/assemble"
 
 [[collect]]
 dir = ".gatekeeper/gates"
+glob = "*.toml"
+
+[[collect]]
+dir = ".gatekeeper/config/exported"
 glob = "*.toml"
 
 [[layer]]
