@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   gates:
-    uses: jirathip-dev/gatekeeper/.github/workflows/gates.yml@43786053257cbbe6926b94073b0cb8a679f425ea # v1.12.0
+    uses: jirathip-dev/gatekeeper/.github/workflows/gates.yml@c3836fbb908d6599128f0811c1d85a8d1f885400 # v1.15.0
     with:
       scope: ${{ contains(github.event.pull_request.labels.*.name, 'merge-ready') && 'full' || 'light' }}
       runners: >-
