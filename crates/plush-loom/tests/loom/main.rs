@@ -1,5 +1,6 @@
 mod articulation;
 mod bake;
+mod cache;
 mod motion;
 mod parity;
 mod reference;

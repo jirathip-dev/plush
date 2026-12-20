@@ -1,5 +1,6 @@
 mod articulated;
 mod blend;
+mod cache;
 mod expression;
 mod field;
 mod footing;
@@ -13,6 +14,7 @@ pub use articulated::{
     ArticulatedFrame, ArticulatedPart, PartShape, PartSlot, articulate, frame_mat4, standard_rig,
 };
 pub use blend::{PoseBlender, compose_pose};
+pub use cache::BakeCache;
 pub use expression::{Activity, Expression, activity_pose};
 pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
@@ -86,15 +88,25 @@ pub fn bake(
     poses: &[PlushRigPose],
     bake: &Bake,
 ) -> Result<Vec<Vec<PlushMesh>>, BakeError> {
-    poses.iter().map(|pose| posed(plush, pose, bake)).collect()
+    poses
+        .iter()
+        .map(|pose| posed(plush, &bake_pose(pose), bake))
+        .collect()
+}
+
+fn bake_pose(pose: &PlushRigPose) -> PlushRigPose {
+    PlushRigPose {
+        label: String::new(),
+        view: 0.0,
+        squash: 0.0,
+        ..pose.clone()
+    }
 }
 
 fn posed(plush: &Plush, pose: &PlushRigPose, bake: &Bake) -> Result<Vec<PlushMesh>, BakeError> {
-    let mut pose = pose.clone();
-    (pose.view, pose.squash) = (0.0, 0.0);
-    let skeleton = plush.skeleton(&pose, [0.0; 2]);
-    let open = channels(plush, &pose, bake, 0.0);
-    let shut = channels(plush, &pose, bake, 1.0);
+    let skeleton = plush.skeleton(pose, [0.0; 2]);
+    let open = channels(plush, pose, bake, 0.0);
+    let shut = channels(plush, pose, bake, 1.0);
     plush
         .sample(skeleton.hips.origin, &skeleton, &open)
         .map_err(BakeError::Body)?;

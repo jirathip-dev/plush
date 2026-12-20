@@ -25,6 +25,7 @@ x86_64-unknown-linux-gnu = "0c3e4b319c380b1040a3919752c93dbe2826221c82b6d2270199
 "crates/plush-loom/src/articulated/mod.rs" = "public articulated rig evaluator: part, slot and socket types a host draws from a posed rig"
 "crates/plush-loom/src/articulated/standard.rs" = "public standard figure: neutral rig proportions, part layout and sockets a host may pick"
 "crates/plush-loom/src/blend.rs" = "public pose blender and idle or gait overlay consumed by Rust hosts"
+"crates/plush-loom/src/cache.rs" = "public per-figure CPU pose mesh cache for Rust hosts"
 "crates/plush-loom/src/expression.rs" = "public facial expressions and activity pose builders consumed by Rust hosts"
 "crates/plush-loom/src/field.rs" = "public field a game hands loom's baker, and the neck it bridges"
 "crates/plush-loom/src/footing.rs" = "public grounded walker and surface query adapter consumed by Rust hosts"

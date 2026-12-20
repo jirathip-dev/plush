@@ -32,6 +32,16 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
 
+## Sharing baked poses
+
+Use `plush_loom::BakeCache::new(plush, settings, capacity)` for a small set of recurring poses.
+Pass a resolved `Plush` or an `Arc<Plush>`. Keep a separate cache for each outfit and set of bake
+settings. `get_or_bake(&pose)` shares the CPU meshes, material names and surfaces in an `Arc`.
+The key ignores the pose label, view and squash, which do not affect baking. A miss bakes the
+whole pose before evicting the least recently used entry. Capacity is measured in poses.
+With zero capacity every call bakes afresh. The host owns GPU uploads and handles, and can keep
+using a result after eviction or `clear()`. For continuously changing motion use the articulated rig.
+
 ## Verification
 
 ```bash
