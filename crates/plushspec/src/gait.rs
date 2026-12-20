@@ -1,0 +1,49 @@
+use crate::types::PlushGait;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GaitPose {
+    pub foot_l_z: f32,
+    pub foot_r_z: f32,
+    pub foot_l_y: f32,
+    pub foot_r_y: f32,
+    pub pelvis_y_offset: f32,
+    pub torso_roll: f32,
+    pub arm_l_swing: f32,
+    pub arm_r_swing: f32,
+    pub ear_bounce: f32,
+    pub tail_yaw: f32,
+}
+
+#[must_use]
+pub fn sample_gait(gait: &PlushGait, phase: f32, speed: f32) -> GaitPose {
+    let clamped_speed = speed.clamp(0.0, 1.0);
+    let sin_phase = phase.sin();
+    let cos_phase = phase.cos();
+    let hop_wave = sin_phase.abs();
+
+    let left_foot_z = gait.stride_length * sin_phase * clamped_speed;
+    let right_foot_z = -left_foot_z;
+    let left_foot_y = gait.step_height * cos_phase.max(0.0) * clamped_speed;
+    let right_foot_y = gait.step_height * (-cos_phase).max(0.0) * clamped_speed;
+    let pelvis_y_offset = (gait.body_bob * (1.0 - gait.hop_bias) * sin_phase.abs()
+        + gait.body_bob * gait.hop_bias * hop_wave * hop_wave)
+        * clamped_speed;
+    let torso_roll = 0.085 * sin_phase * clamped_speed;
+    let left_arm_swing = -gait.arm_swing * sin_phase * clamped_speed;
+    let right_arm_swing = gait.arm_swing * sin_phase * clamped_speed;
+    let ear_bounce = gait.ear_bounce * (phase * 2.0 - 0.45).sin() * clamped_speed;
+    let tail_yaw = gait.tail_sway * cos_phase * clamped_speed;
+
+    GaitPose {
+        foot_l_z: left_foot_z,
+        foot_r_z: right_foot_z,
+        foot_l_y: left_foot_y,
+        foot_r_y: right_foot_y,
+        pelvis_y_offset,
+        torso_roll,
+        arm_l_swing: left_arm_swing,
+        arm_r_swing: right_arm_swing,
+        ear_bounce,
+        tail_yaw,
+    }
+}

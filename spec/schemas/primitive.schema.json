@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/primitive.schema.json",
+  "title": "PlushPrimitive",
+  "description": "One SDF primitive per MATH.md \u00a73: its kind, the fields that kind requires, its smin k and material id.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "id",
+    "kind",
+    "smin_k",
+    "material"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "sphere",
+        "ellipsoid",
+        "roundBox",
+        "capsule",
+        "roundCone",
+        "cylinder"
+      ]
+    },
+    "center": {
+      "$ref": "#/$defs/vec3"
+    },
+    "radii": {
+      "$ref": "#/$defs/vec3"
+    },
+    "half_extents": {
+      "$ref": "#/$defs/vec3"
+    },
+    "a": {
+      "$ref": "#/$defs/vec3"
+    },
+    "b": {
+      "$ref": "#/$defs/vec3"
+    },
+    "r": {
+      "type": "number",
+      "minimum": 0
+    },
+    "r1": {
+      "type": "number",
+      "minimum": 0
+    },
+    "r2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "h": {
+      "type": "number",
+      "minimum": 0
+    },
+    "smin_k": {
+      "type": "number",
+      "minimum": 0
+    },
+    "material": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "sphere"
+        }
+      },
+      "required": [
+        "center",
+        "r"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "ellipsoid"
+        }
+      },
+      "required": [
+        "center",
+        "radii"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "roundBox"
+        }
+      },
+      "required": [
+        "center",
+        "half_extents",
+        "r"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "capsule"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "r"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "roundCone"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "cylinder"
+        }
+      },
+      "required": [
+        "center",
+        "r",
+        "h"
+      ]
+    }
+  ],
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

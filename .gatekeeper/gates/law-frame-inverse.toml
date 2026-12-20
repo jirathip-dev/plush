@@ -1,0 +1,18 @@
+about = "L8: Frame::local is the exact left-inverse of Frame::apply for bone-local translation frames"
+fix = "fix Frame::apply or Frame::local in crates/plushspec/src/rig/frame.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/rig.rs",
+  "crates/plushspec/src/rig/frame.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/frame.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-frame-inverse.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::frame::frame_translation_inverse"
+
+[law]
+holds = ["crates/plushspec/src/proofs/frame.rs"]

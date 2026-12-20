@@ -1,0 +1,66 @@
+# AGENTS.md — plush
+
+Guidance for coding agents working in this repository. `CLAUDE.md` imports this file; edit this one.
+
+`plush` is a pure-Rust Cargo workspace for procedural SDF plush characters: the PlushSpec format, one
+CPU core, a WGSL shader writer for `wgpu` hosts, Animalese speech, and the one adapter to the `loom`
+engine. See `README.md` for goals and non-goals, and `docs/architecture/plush-workspace/` for the ADR.
+
+## Workspace layout
+
+| Path | Crate | What it is | May use |
+| --- | --- | --- | --- |
+| `crates/plushspec` | `plushspec` | Character, outfit, scene, prop and pose format and the CPU evaluator (read, resolve, rig, pose, gait, walk). The single source of truth. | — |
+| `crates/plush-wgsl` | `plush_wgsl` | Pure-Rust WGSL shader generator: a plush's body, the shared helpers, the `PlushRig` bytes, for a host's own `wgpu` pass. Dev tests validate the output with `naga`. | `plushspec` |
+| `crates/plush-animalese` | `plush_animalese` | Procedural, data-driven Animalese speech synthesis and visemes. | `plushspec` |
+| `crates/plush-loom` | `plush_loom` | Engine adapter: hands Plush SDF fields, poses and materials to `loom`. | `plushspec`, `plush-wgsl` |
+
+Other paths:
+
+- `spec/MATH.md`, `spec/BODY.md` — the maths reference and the body language.
+- `spec/schemas/` (also `schema/`) — JSON Schemas for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json`, and single primitives.
+- `spec/fixtures/` (also `fixtures/`) — neutral test plush, scenes and conformance fixtures; older versions under `v1/`, `v2/`.
+- `crates/plushspec/src/convert/` — steps that convert older schema versions.
+- `.gatekeeper/` — the gate runner and its laws; `.drover/` — repo rules and the architecture check (`arch.toml`).
+
+## Verification
+
+Run all of these before pushing:
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+./.gatekeeper/run check --all --gate core/arch   # the drover arch check: layers, bans, sizes in .drover/arch.toml
+```
+
+For a targeted run, use `cargo nextest run -p <crate> <filter>`. `./.gatekeeper/run check` runs every gate the
+changed files touch, as CI does.
+
+## Hard rules
+
+- **Rust only.** No handwritten Swift/Metal `PlushKit`, no `plush-msl`, no `xcframework` builds in this repo.
+- **Neutral format only.** No private character recipes, brand names or app-specific assets; they live in each app's own repository.
+- **Exact math.** Every formula in `spec/MATH.md` matches the fixtures (`spec/fixtures/sdf-conformance-v1.json`,
+  `spec/fixtures/body-conformance-v2.json`) in `plushspec` to `<= 1e-5`, and emitted WGSL validates cleanly with `naga`.
+- **Versioned schema changes.** A breaking change bumps `schema_version` and ships the step from the version
+  before in `crates/plushspec/src/convert/` in the same PR. Readers convert older files and refuse only newer
+  ones with `UnsupportedSchemaVersion`.
+- **Runner labels.** Never hardcode runner labels in `.github/workflows/ci.yml` (it is frozen); use `GATEKEEPER_RUNNERS`.
+
+## Architecture checks (`.drover/arch.toml`)
+
+- Layers follow the "May use" column above; `plushspec` depends on no other workspace crate.
+- Only `crates/plush-loom/Cargo.toml` names `loom` or `wgpu`. The other crates give shader text and bytes and open no GPU device.
+- `naga` appears only in `crates/plush-wgsl/Cargo.toml`, as a dev-dependency.
+- No speech-to-text or text-to-speech engines in `crates/` or `spec/`; the format carries a neutral `tts_voice` hint.
+- No terrain in crate sources: plush asks the host's `Ground` one point at a time.
+- Old schema keys and names live only in `crates/plushspec/src/convert/`.
+- Size limits: Rust files `<= 300` lines, functions `<= 60` lines; `Cargo.toml` files `<= 100` lines; workflow files `<= 200` lines.
+
+## Code style
+
+- Workspace lints apply to every crate: `unsafe_code` is forbidden, clippy `pedantic` is on, and `unwrap`,
+  `expect`, `panic`, `todo`, `unimplemented`, `dbg!`, indexing, `as` conversions, printing, and
+  `#[allow(...)]` without `reason` are denied.
+- Commit messages: `component: imperative summary`.

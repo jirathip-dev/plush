@@ -1,0 +1,18 @@
+about = "L11: body::Value components length matches width in 1..=3 and round-trips through Value::from_components"
+fix = "fix Value::components, width, or from_components in crates/plushspec/src/body/value.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/body/value.rs",
+  "crates/plushspec/src/body/mod.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/value.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-body-value.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::value::body_value_components_roundtrip"
+
+[law]
+holds = ["crates/plushspec/src/proofs/value.rs"]

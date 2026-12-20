@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/prop.schema.json",
+  "title": "Prop",
+  "description": "A prop, schema v3: a body and its paint, and nothing else; no rig, gait, voice or palette (shapes §13).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "display_name",
+    "body"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 3
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "body": {
+      "$ref": "#/$defs/body"
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bone",
+        "scale"
+      ],
+      "properties": {
+        "bone": {
+          "const": "root",
+          "description": "A prop has one space: its own."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "let": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "description": "A body-language expression (BODY.md §3)."
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material",
+        "d",
+        "layer"
+      ],
+      "properties": {
+        "material": {
+          "type": "string",
+          "minLength": 1
+        },
+        "d": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md §3)."
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md §3)."
+        },
+        "layer": {
+          "type": "number"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md §3)."
+        },
+        "sides": {
+          "type": "boolean"
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "alb": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "gloss": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "wrap": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "sheen": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "emit": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            }
+          }
+        }
+      }
+    },
+    "paint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "alb": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "gloss": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "wrap": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "sheen": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            },
+            "emit": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md §3)."
+            }
+          },
+          "required": [
+            "alb",
+            "spec",
+            "gloss",
+            "wrap",
+            "sheen",
+            "emit"
+          ]
+        },
+        "let": {
+          "$ref": "#/$defs/let"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      },
+      "required": [
+        "base"
+      ]
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "BODY.md §3–4 on one space: p is the prop's own point; time_of_day is its one channel. A part may name the material sky, which no file paints.",
+      "properties": {
+        "spaces": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/space"
+          }
+        },
+        "let": {
+          "$ref": "#/$defs/let"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "paint": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/paint"
+          }
+        },
+        "bound": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vec3"
+          }
+        }
+      },
+      "required": [
+        "materials",
+        "parts"
+      ]
+    }
+  }
+}

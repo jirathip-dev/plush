@@ -1,0 +1,8 @@
+growth = 2
+
+[cargo]
+serde = "canonical JSON serialization for PlushSpec and SceneSpec"
+serde_json = "canonical JSON decoding for PlushSpec, SceneSpec, and conformance fixtures"
+naga = "the WGSL writer's tests validate its emitted WGSL text and read the rig layout back"
+loom-procgen = "plush-loom hands a plush's field to loom's generic SDF baker (git tag v0.2.0)"
+loom-render = "plush-loom maps plush surfaces to loom materials (git tag v0.2.0)"

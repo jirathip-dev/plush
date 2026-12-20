@@ -1,0 +1,17 @@
+about = "L3: sd_sphere is finite, bounded below by -r, centrally symmetric, and equals -r at the origin"
+fix = "fix sd_sphere in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/sdf.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-sphere.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::sdf::sd_sphere_bounds_and_symmetry"
+
+[law]
+holds = ["crates/plushspec/src/proofs/sdf.rs"]

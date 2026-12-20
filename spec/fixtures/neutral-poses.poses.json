@@ -1,0 +1,44 @@
+{
+  "rest": {
+    "label": "Rest",
+    "lie": true,
+    "eyes": "shut",
+    "legL": [
+      -20,
+      0
+    ]
+  },
+  "sit": {
+    "label": "Sit",
+    "y": -0.25,
+    "legL": [
+      -80,
+      6
+    ],
+    "legR": [
+      -80,
+      -6
+    ],
+    "ankleL": 70,
+    "ankleR": 70,
+    "tail": 15
+  },
+  "stand": {
+    "label": "Stand"
+  },
+  "wave": {
+    "label": "Wave",
+    "view": 10,
+    "armR": [
+      -150,
+      40
+    ],
+    "elbowR": 30,
+    "head": [
+      -5,
+      0,
+      8
+    ],
+    "eyes": "wide"
+  }
+}

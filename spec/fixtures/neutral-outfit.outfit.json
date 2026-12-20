@@ -1,0 +1,138 @@
+{
+  "schema_version": 3,
+  "id": "neutral-boots",
+  "display_name": "Boots",
+  "palette": {
+    "shoe_upper": [
+      0.6,
+      0.35,
+      0.2
+    ],
+    "shoe_sole": [
+      0.15,
+      0.15,
+      0.16
+    ],
+    "shoe_accent": [
+      0.85,
+      0.7,
+      0.5
+    ]
+  },
+  "chalk": 0.5,
+  "body": {
+    "spaces": {
+      "bt_{side}": {
+        "bone": "shoe.{side}",
+        "scale": 1.1
+      }
+    },
+    "let": [
+      [
+        "limb_{side}",
+        "leg_{side}"
+      ],
+      [
+        "boot_{side}",
+        "ellipsoid(bt_{side} - vec3(0.0, -0.02, 0.05), vec3(0.09, 0.07, 0.12)) * 1.1"
+      ],
+      [
+        "crate_q",
+        "p - vec3(0.6, 0.12, 0.2)"
+      ],
+      [
+        "crate",
+        "length(max(abs(crate_q) - vec3(0.1, 0.12, 0.1), 0.0)) - 0.01"
+      ]
+    ],
+    "parts": [
+      {
+        "material": "boot",
+        "d": "boot_L",
+        "layer": 5.0
+      },
+      {
+        "material": "boot",
+        "d": "boot_R",
+        "layer": 6.0
+      },
+      {
+        "material": "crate",
+        "d": "crate",
+        "when": "props > 0.5",
+        "layer": 50.0
+      }
+    ],
+    "materials": [
+      "boot",
+      "crate"
+    ],
+    "paint": {
+      "boot": {
+        "base": {
+          "alb": "lin(palette.shoe_upper)",
+          "spec": "0.1",
+          "gloss": "14.0",
+          "wrap": "0.0",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
+        },
+        "let": [
+          [
+            "sh",
+            "dot(bt_R, bt_R) < dot(bt_L, bt_L) ? bt_R : bt_L"
+          ]
+        ],
+        "rules": [
+          {
+            "name": "sole",
+            "when": "sh.y < -0.07",
+            "set": {
+              "alb": "lin(palette.shoe_sole)"
+            }
+          },
+          {
+            "name": "lace",
+            "when": "abs(sh.z - 0.08) < 0.015 && sh.y > -0.07",
+            "set": {
+              "alb": "lin(palette.shoe_accent)"
+            }
+          }
+        ]
+      },
+      "crate": {
+        "base": {
+          "alb": "lin(vec3(0.7, 0.55, 0.35))",
+          "spec": "0.0",
+          "gloss": "8.0",
+          "wrap": "0.1",
+          "sheen": "0.0",
+          "emit": "vec3(0.0, 0.0, 0.0)"
+        }
+      },
+      "skin": {
+        "rules": [
+          {
+            "name": "pads",
+            "when": "1.0 < 0.0",
+            "set": {
+              "alb": "alb"
+            }
+          }
+        ]
+      }
+    },
+    "bound": [
+      [
+        0.6,
+        0.0,
+        0.2
+      ],
+      [
+        0.6,
+        0.24,
+        0.2
+      ]
+    ]
+  }
+}

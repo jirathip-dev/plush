@@ -1,0 +1,35 @@
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSL-1.0", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "uniffi" },
+    { allow = ["MPL-2.0"], crate = "uniffi_bindgen" },
+    { allow = ["MPL-2.0"], crate = "uniffi_core" },
+    { allow = ["MPL-2.0"], crate = "uniffi_internal_macros" },
+    { allow = ["MPL-2.0"], crate = "uniffi_macros" },
+    { allow = ["MPL-2.0"], crate = "uniffi_meta" },
+    { allow = ["MPL-2.0"], crate = "uniffi_parse_rs" },
+    { allow = ["MPL-2.0"], crate = "uniffi_pipeline" },
+    { allow = ["MPL-2.0"], crate = "uniffi_udl" },
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+skip = [
+    { crate = "hashbrown@0.16.1", reason = "plush-loom: loom's bevy_platform 0.20 pins hashbrown 0.16; indexmap is on 0.17" },
+    { crate = "syn@2.0.119", reason = "plush-loom: loom's bevy derive macros are on syn 2; serde_derive moved to syn 3" },
+    { crate = "rustc-hash@1.1.0", reason = "plush-loom: loom's naga 30 is on rustc-hash 1; bevy_ecs reaches 2" },
+    { crate = "windows-link@0.2.1", reason = "plush-loom: wgpu's libloading is on windows-link 0.2; bevy_platform reaches 0.101" },
+    { crate = "windows-sys@0.61.2", reason = "plush-loom: naga's termcolor is on windows-sys 0.61; bevy_platform reaches 0.101" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/jirathip-dev/loom"]

@@ -1,0 +1,17 @@
+about = "L7: smoothstep stays in [0, 1], fract stays in [0, 1), and mix(e0, e1, smoothstep) stays inside the edge envelope"
+fix = "fix smoothstep, fract, or mix in crates/plushspec/src/body/math.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/body/math.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/body_math.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-body-smoothstep.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::body_math::smoothstep_and_fract_unit_bounds"
+
+[law]
+holds = ["crates/plushspec/src/proofs/body_math.rs"]

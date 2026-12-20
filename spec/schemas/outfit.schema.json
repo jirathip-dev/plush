@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/outfit.schema.json",
+  "title": "PlushOutfit",
+  "description": "Wearable extras for any plush, schema v3: body additions layered per BODY.md \u00a75, chalk and the shoe colours. It never sets a body colour, a rig offset, gait or voice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "display_name"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 3
+    },
+    "id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shoe_upper": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "shoe_sole": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "shoe_accent": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "chalk": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "body": {
+      "$ref": "#/$defs/body"
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "rgb": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bone",
+        "scale"
+      ],
+      "properties": {
+        "bone": {
+          "type": "string",
+          "description": "root, hips, head, leg.S, shin.S or shoe.S (S may be {side})."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "let": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "description": "A body-language expression (BODY.md \u00a73)."
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "material",
+        "d"
+      ],
+      "properties": {
+        "material": {
+          "type": "string",
+          "minLength": 1
+        },
+        "d": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md \u00a73)."
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md \u00a73)."
+        },
+        "layer": {
+          "type": "number"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "set"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A body-language expression (BODY.md \u00a73)."
+        },
+        "sides": {
+          "type": "boolean"
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "alb": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "gloss": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "wrap": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "sheen": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "emit": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            }
+          }
+        }
+      }
+    },
+    "paint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "alb": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "gloss": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "wrap": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "sheen": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            },
+            "emit": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A body-language expression (BODY.md \u00a73)."
+            }
+          }
+        },
+        "let": {
+          "$ref": "#/$defs/let"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "BODY.md \u00a73\u20134.",
+      "properties": {
+        "spaces": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/space"
+          }
+        },
+        "let": {
+          "$ref": "#/$defs/let"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/part"
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "paint": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/paint"
+          }
+        },
+        "bound": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/vec3"
+          }
+        }
+      }
+    }
+  }
+}

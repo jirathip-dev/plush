@@ -1,0 +1,18 @@
+about = "L9: rig::blend keeps scalar pose channels inside endpoint bounds, hits endpoints at t=0/1, and switches flags at t=0.5"
+fix = "fix rig::blend in crates/plushspec/src/rig/pose.rs"
+budget_secs = 120
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/rig.rs",
+  "crates/plushspec/src/rig/pose.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/frame.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-pose-blend.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::frame::pose_blend_bounds_and_flags"
+
+[law]
+holds = ["crates/plushspec/src/proofs/frame.rs"]
