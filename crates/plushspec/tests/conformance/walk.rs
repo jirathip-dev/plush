@@ -9,6 +9,8 @@ use std::fs;
 
 #[path = "walk_grounds.rs"]
 mod walk_grounds;
+#[path = "walk_noise.rs"]
+mod walk_noise;
 
 use walk_grounds::{Counting, DT, SPOT, grounds, walked};
 

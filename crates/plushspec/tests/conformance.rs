@@ -10,6 +10,10 @@ use std::path::PathBuf;
 
 #[path = "conformance/body.rs"]
 mod body;
+#[path = "conformance/ci_toolchain.rs"]
+mod ci_toolchain;
+#[path = "conformance/ci_workflows.rs"]
+mod ci_workflows;
 #[path = "conformance/convert.rs"]
 mod convert;
 #[path = "conformance/language.rs"]
@@ -22,6 +26,10 @@ mod refusals;
 mod schemas;
 #[path = "conformance/walk.rs"]
 mod walk;
+#[path = "conformance/yaml.rs"]
+mod yaml;
+#[path = "conformance/yaml_flow.rs"]
+mod yaml_flow;
 
 #[derive(Deserialize)]
 struct ConformanceFixture {
