@@ -1,0 +1,99 @@
+#!/bin/sh
+# Runs crates/plush-loom/tests/bench/speed.rs at a base commit and at this checkout, turn about on one host, and
+# fails when this checkout is over LIMIT percent slower on any benchmark (#62). The number compared is each
+# benchmark's fastest run: other work on the host only ever adds time. A slower result is measured again, up to
+# TRIES times with every round so far counted, before it fails: noise goes away and a real slowdown stays.
+# The base is `--base <rev>`, else origin/main, the last promoted code, else the commit before: the first that is
+# not this checkout's own. gatekeeper gives staging's nightly run staging itself, so that run compares with main.
+# Both sides run this checkout's bench on the base's fixtures, which newer readers convert. A base that no longer
+# builds it (a moved import) runs its own.
+set -eu
+ROUNDS=15
+TRIES=3
+LIMIT=10
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+fail() {
+    echo "gatekeeper bench: $*" >&2
+    exit 1
+}
+case "${1:-}" in
+    "") given= ;;
+    --base) given=${2:?--base needs a commit} ;;
+    *) fail "usage: .gatekeeper/bench [--base <rev>]" ;;
+esac
+head=$(git rev-parse HEAD)
+for rev in $given origin/main HEAD^; do
+    base=$(git rev-parse --verify --quiet "$rev^{commit}") || fail "no commit $rev here: fetch it"
+    [ "$base" = "$head" ] || break
+done
+work=$root/target/bench
+old=$work/base
+bench=crates/plush-loom/tests/bench/speed.rs
+manifest=crates/plush-loom/Cargo.toml
+drop() { git worktree remove --force "$old" 2>/dev/null || true; }
+mkdir -p "$work"
+drop
+trap drop EXIT
+trap 'exit 1' HUP INT TERM
+git worktree add --quiet --detach "$old" "$base"
+
+speed() {
+    side=$1
+    dir=$2
+    shift 2
+    (cd "$dir" && PLUSH_BENCH_FIXTURES="$old/spec/fixtures" CARGO_TARGET_DIR="$work/target-$side" \
+        cargo bench --quiet --locked -p plush-loom --bench speed "$@")
+}
+mkdir -p "$old/${bench%/*}"
+cp "$bench" "$old/$bench"
+grep -q '^name = "speed"$' "$old/$manifest" ||
+    printf '\n[[bench]]\nname = "speed"\npath = "tests/bench/speed.rs"\nharness = false\n' >>"$old/$manifest"
+if ! speed base "$old" --no-run; then
+    echo "the base does not build this checkout's bench: it runs its own"
+    git -C "$old" checkout --quiet -- .
+    [ -n "$(git -C "$old" ls-files "$bench")" ] || fail "the base $base has no bench of its own"
+    speed base "$old" --no-run
+fi
+speed head "$root" --no-run
+
+measure() {
+    round=0
+    while [ "$round" -lt "$ROUNDS" ]; do
+        for side in base head; do
+            dir=$root
+            [ "$side" = head ] || dir=$old
+            speed "$side" "$dir" >"$work/run.txt"
+            sed "s/^/$side /" "$work/run.txt" >>"$work/runs.txt"
+        done
+        round=$((round + 1))
+    done
+}
+compare() {
+    awk -v limit="$LIMIT" '
+        !(($1, $2) in best) || $3 < best[$1, $2] { best[$1, $2] = $3 }
+        $1 == "head" && !($2 in seen) { seen[$2] = 1; names[++n] = $2 }
+        END {
+            for (i = 1; i <= n; i++) {
+                name = names[i]
+                if (!(("base", name) in best)) { printf "%-8s new: %d ns\n", name, best["head", name]; continue }
+                both++
+                b = best["base", name]; h = best["head", name]
+                slow = h * 100 > b * (100 + limit)
+                printf "%-8s base %d ns, head %d ns (%+.1f%%)%s\n", name, b, h, (h / b - 1) * 100, slow ? "  over " limit "% slower" : ""
+                bad += slow
+            }
+            if (!both) { print "FAIL: the two sides share no benchmark"; exit 1 }
+            exit bad > 0
+        }' "$work/runs.txt"
+}
+echo "base $base against HEAD $head"
+: >"$work/runs.txt"
+try=1
+while :; do
+    measure
+    echo "fastest of $((try * ROUNDS)) rounds:"
+    ! compare || exit 0
+    [ "$try" -lt "$TRIES" ] || exit 1
+    try=$((try + 1))
+done

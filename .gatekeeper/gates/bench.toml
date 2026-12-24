@@ -1,0 +1,7 @@
+about = "reading, sampling, walking and baking a plush are at most 10% slower than at the base (origin/main in staging's nightly run), both run on one quiet host (.gatekeeper/bench)"
+fix = "the log names the benchmark and both times: find what the change made slower with cargo bench -p plush-loom --bench speed"
+budget_secs = 1800
+when = "nightly"
+needs = ["quiet-host"]
+setup = ["rust"]
+run = ".gatekeeper/bench {--base}"

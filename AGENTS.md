@@ -40,6 +40,10 @@ changed files touch, as CI does.
 Line coverage (`.gatekeeper/gates/coverage.toml`) is a nightly gate that a plain `check` skips. To measure it on your host,
 run `./.gatekeeper/run check --ci --nightly --gate local/coverage`.
 
+Speed (`.gatekeeper/gates/bench.toml`) is a nightly gate for a quiet host, so a lane skips it. `.gatekeeper/bench [--base <rev>]`
+runs `crates/plush-loom/tests/bench/speed.rs` at the base (`origin/main` by default, and in staging's nightly run) and at your
+checkout, and fails if any benchmark is over 10% slower. For this checkout's times alone, run `cargo bench -p plush-loom --bench speed`.
+
 The libraries hold no doctests and set `doctest = false`, so no empty doc-test run is paid for. To add one, remove that
 line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` fails until you do.
 

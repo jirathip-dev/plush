@@ -17,6 +17,9 @@ cap_secs = 10000
 [budgets]
 "rust/mutants" = 10800
 
+[tests]
+soak = ["crates/plush-loom/tests/bench/speed.rs"]
+
 [docs]
 watch = [".gatekeeper/config.toml", "Cargo.toml", "spec/MATH.md"]
 

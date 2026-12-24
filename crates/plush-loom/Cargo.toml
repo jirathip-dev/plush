@@ -9,6 +9,11 @@ publish.workspace = true
 [lib]
 doctest = false
 
+[[bench]]
+name = "speed"
+path = "tests/bench/speed.rs"
+harness = false
+
 [dependencies]
 loom-procgen = { git = "https://github.com/jirathip-dev/loom", tag = "v0.2.0", version = "0.0.0" }
 loom-render = { git = "https://github.com/jirathip-dev/loom", tag = "v0.2.0", version = "0.0.0" }
