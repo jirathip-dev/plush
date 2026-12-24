@@ -20,6 +20,8 @@ mod compiled;
 mod convert;
 #[path = "conformance/convert_edges.rs"]
 mod convert_edges;
+#[path = "conformance/doctests.rs"]
+mod doctests;
 #[path = "conformance/kernel_laws.rs"]
 mod kernel_laws;
 #[path = "conformance/kernels.rs"]

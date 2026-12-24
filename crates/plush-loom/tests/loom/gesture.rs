@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use loom_render::{Mat4, Vec3};
 use plush_loom::{
     Activity, ArticulatedFrame, Expression, Gesture, Idle, PartSlot, activity_pose, articulate,
@@ -161,17 +163,23 @@ fn deepest(frame: &ArticulatedFrame, slot: PartSlot, points: impl Iterator<Item 
 }
 
 fn paw_surface(local: Mat4, size: Vec3) -> impl Iterator<Item = Vec3> {
+    static DIRECTIONS: LazyLock<Vec<Vec3>> = LazyLock::new(|| sphere().collect());
+    DIRECTIONS
+        .iter()
+        .map(move |dir| local.transform_point3(*dir * size * 0.5))
+}
+
+fn sphere() -> impl Iterator<Item = Vec3> {
     let rings = 12_u8;
     (0..=rings).flat_map(move |ring| {
         let polar = std::f32::consts::PI * f32::from(ring) / f32::from(rings);
         (0..2 * rings).map(move |slice| {
             let around = std::f32::consts::PI * f32::from(slice) / f32::from(rings);
-            let dir = Vec3::new(
+            Vec3::new(
                 polar.sin() * around.cos(),
                 polar.cos(),
                 polar.sin() * around.sin(),
-            );
-            local.transform_point3(dir * size * 0.5)
+            )
         })
     })
 }

@@ -6,7 +6,7 @@ use crate::{Result, dressed, plush, pose};
 
 fn coarse() -> Bake {
     Bake {
-        cell: 0.2,
+        cell: 0.4,
         ..Bake::default()
     }
 }
@@ -59,7 +59,7 @@ fn figure_detail_and_channels_are_isolated_and_match_uncached_results() -> Resul
     let clothed = Arc::new(dressed()?);
     let stand = pose("stand")?;
     let mut detailed = coarse();
-    detailed.fine.insert("skin".into(), 0.15);
+    detailed.fine.insert("skin".into(), 0.3);
     let mut rescaled = coarse();
     rescaled.channels.floats.insert("head_scale".into(), 0.75);
     let mut base = BakeCache::new(Arc::clone(&plain), coarse(), 1);

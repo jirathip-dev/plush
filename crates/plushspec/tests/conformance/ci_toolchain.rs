@@ -1,5 +1,6 @@
 use crate::ci_workflows::repo_root;
 use crate::yaml_flow::{quoted, strip_comment};
+use serde_json::Value;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -51,7 +52,7 @@ fn toml_string(text: &str, wanted: &str) -> Result<Option<String>, String> {
     Ok(None)
 }
 
-fn rust_versions(manifest: &Path) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+pub(crate) fn packages(manifest: &Path) -> Result<Vec<Value>, Box<dyn Error>> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let out = Command::new(cargo)
         .args([
@@ -67,12 +68,13 @@ fn rust_versions(manifest: &Path) -> Result<Vec<(String, String)>, Box<dyn Error
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).into());
     }
-    let meta: serde_json::Value = serde_json::from_slice(&out.stdout)?;
-    let packages = meta
-        .get("packages")
-        .and_then(serde_json::Value::as_array)
-        .ok_or("no packages")?;
-    Ok(packages
+    let meta: Value = serde_json::from_slice(&out.stdout)?;
+    let packages = meta.get("packages").and_then(Value::as_array);
+    Ok(packages.ok_or("no packages")?.clone())
+}
+
+fn rust_versions(manifest: &Path) -> Result<Vec<(String, String)>, Box<dyn Error>> {
+    Ok(packages(manifest)?
         .iter()
         .filter_map(|p| {
             let wanted = p.get("rust_version")?.as_str()?;

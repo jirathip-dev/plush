@@ -37,6 +37,9 @@ cargo test --workspace
 For a targeted run, use `cargo nextest run -p <crate> <filter>`. `./.gatekeeper/run check` runs every gate the
 changed files touch, as CI does.
 
+The libraries hold no doctests and set `doctest = false`, so no empty doc-test run is paid for. To add one, remove that
+line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` fails until you do.
+
 ## Hard rules
 
 - **Rust only.** No handwritten Swift/Metal `PlushKit`, no `plush-msl`, no `xcframework` builds in this repo.
