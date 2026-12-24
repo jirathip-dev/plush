@@ -183,7 +183,7 @@ pub fn evaluate_plush_lighting(input: &LightingInput) -> LightingResult {
     let af = input.albedo_linear.mul_scalar(wool);
     let diff_key = ((n.dot(l) + input.wrap) / (1.0 + input.wrap)).clamp(0.0, 1.0);
     let hemi = 0.68 + 0.32 * n.y;
-    let fresnel = (1.0 - n.dot(v).max(0.0)).powf(2.5);
+    let fresnel = (1.0 - n.dot(v).clamp(0.0, 1.0)).powf(2.5);
 
     let channel = |a_c: f32, k_c: f32, amb_c: f32, r_c: f32| -> f32 {
         a_c * (k_c * diff_key + amb_c * hemi) * input.ao

@@ -1,0 +1,19 @@
+about = "L26: sample_gait gives 0 on every channel at any speed in [-1e6, 0], for every phase in [-1e6, 1e6] and gait parameters on {0..8}*0.125, with sin and cos as any value in [-1, 1]"
+fix = "fix sample_gait in crates/plushspec/src/gait.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/gait.rs",
+  "crates/plushspec/src/types.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/gait.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-gait-rest.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::gait::gait_rests_at_speed_zero"
+
+[law]
+holds = ["crates/plushspec/src/proofs/gait.rs"]

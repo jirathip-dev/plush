@@ -1,0 +1,19 @@
+about = "L20: with each kernel replaced by a tag of its arguments, evaluate_primitive calls the kernel of the primitive's kind with that kind's own fields, relative to center for sphere, ellipsoid, round box and cylinder, for all six kinds, p on {-4..4}*0.25 per axis and one primitive whose fields all differ"
+fix = "fix evaluate_primitive in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/types.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/dispatch.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-primitive-dispatch.toml",
+]
+run = "{tool:kani} kani -p plushspec -Z stubbing --exact --harness proofs::dispatch::evaluate_primitive_is_its_kernel"
+
+[law]
+holds = ["crates/plushspec/src/proofs/dispatch.rs"]

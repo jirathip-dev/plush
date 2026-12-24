@@ -1,0 +1,18 @@
+about = "L29: Legs::drop is finite and >= 0, so a walk never lifts the figure to reach the ground, for every hip, knee, ankle and aim with components in [-1e6, 1e6], with f32::powi(x, 2) modelled as x * x"
+fix = "fix Legs::drop in crates/plushspec/src/walk/legs.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/walk/legs.rs",
+  "crates/plushspec/src/walk/mod.rs",
+  "crates/plushspec/src/walk/proofs.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-leg-drop.toml",
+]
+run = "{tool:kani} kani -p plushspec -Z stubbing --exact --harness walk::proofs::leg_drop_is_never_negative"
+
+[law]
+holds = ["crates/plushspec/src/walk/proofs.rs"]

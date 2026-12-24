@@ -1,0 +1,18 @@
+about = "L30: for every u32 version, the plush, outfit and scene step tables give exactly current - version steps from the oldest converted version up to the current one, and refuse every version outside that range"
+fix = "fix pending, the step tables or the version constants in crates/plushspec/src/convert/mod.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/convert/mod.rs",
+  "crates/plushspec/src/error.rs",
+  "crates/plushspec/src/convert/proofs.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-schema-chain.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness convert::proofs::schema_steps_chain_to_the_current_version"
+
+[law]
+holds = ["crates/plushspec/src/convert/proofs.rs"]

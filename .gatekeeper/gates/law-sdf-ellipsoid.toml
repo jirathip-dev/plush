@@ -1,0 +1,19 @@
+about = "L17: for p on {-2..2}*0.5 per axis and radii (1, 0.5, 0.25), sd_ellipsoid is finite, > 0 exactly when |p / radii| > 1, exactly unchanged by negating p, and exactly 0 at the center"
+fix = "fix sd_ellipsoid or body::math::ellipsoid in crates/plushspec/src/body/math.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/body/math.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/solids.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-ellipsoid.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::solids::sd_ellipsoid_side_and_symmetry"
+
+[law]
+holds = ["crates/plushspec/src/proofs/solids.rs"]

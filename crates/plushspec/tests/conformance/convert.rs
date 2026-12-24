@@ -110,6 +110,22 @@ fn versions_without_a_step_are_refused_by_number() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
+fn only_a_version_outside_the_step_chain_is_refused_as_unsupported() {
+    let kinds: [(Convert, u32, u32); 3] = [
+        (convert::plush, OLDEST_CONVERTED, SUPPORTED_SCHEMA_VERSION),
+        (convert::outfit, OLDEST_CONVERTED, SUPPORTED_SCHEMA_VERSION),
+        (convert::scene, OLDEST_SCENE_CONVERTED, SCENE_SCHEMA_VERSION),
+    ];
+    for (read, oldest, current) in kinds {
+        for v in (0..=current + 3).chain([u32::MAX]) {
+            let got = read(&format!("{{\"schema_version\": {v}}}"));
+            let refused = matches!(got, Err(PlushSpecError::UnsupportedSchemaVersion(n)) if n == v);
+            assert_eq!(refused, v < oldest || v > current, "{v}: {got:?}");
+        }
+    }
+}
+
+#[test]
 fn the_voice_hint_is_optional_and_carried_over() -> Result<(), Box<dyn Error>> {
     let silent = Plush::read(&without("neutral-plush.plush.json", "/voice", "tts_voice")?)?;
     assert_eq!(silent.spec().voice.tts_voice, None);

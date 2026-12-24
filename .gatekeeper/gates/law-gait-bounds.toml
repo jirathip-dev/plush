@@ -1,0 +1,19 @@
+about = "L27: sample_gait swings the feet and arms in exact left/right opposition, lifts at most one foot, never puts a foot below 0, and keeps the feet, arms, ears and tail within their gait parameters and the torso roll within 0.085, for phase in [-1e6, 1e6], speed on {-4..12}*0.125 and gait parameters on {0..8}*0.125, with sin and cos as any value in [-1, 1]"
+fix = "fix sample_gait in crates/plushspec/src/gait.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/gait.rs",
+  "crates/plushspec/src/types.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/gait.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-gait-bounds.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::gait::gait_mirrors_and_stays_bounded"
+
+[law]
+holds = ["crates/plushspec/src/proofs/gait.rs"]

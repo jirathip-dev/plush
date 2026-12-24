@@ -1,5 +1,7 @@
 mod outfit_v2;
 mod plush_v2;
+#[cfg(kani)]
+mod proofs;
 mod scene_v1;
 
 use crate::error::{
@@ -73,15 +75,17 @@ pub(crate) fn scene_tree(json: &str) -> Result<(Value, u32), PlushSpecError> {
 
 fn current(json: &str, oldest: u32, steps: &[Step]) -> Result<(Value, u32), PlushSpecError> {
     let from = schema_version(json)?;
-    let pending = from
-        .checked_sub(oldest)
-        .and_then(|i| steps.get(usize::try_from(i).ok()?..))
-        .ok_or(PlushSpecError::UnsupportedSchemaVersion(from))?;
+    let pending =
+        pending(from, oldest, steps).ok_or(PlushSpecError::UnsupportedSchemaVersion(from))?;
     let mut tree: Value = serde_json::from_str(json)?;
     for step in pending {
         step(&mut tree);
     }
     Ok((tree, from))
+}
+
+fn pending(from: u32, oldest: u32, steps: &[Step]) -> Option<&[Step]> {
+    steps.get(usize::try_from(from.checked_sub(oldest)?).ok()?..)
 }
 
 fn written(tree: &Value, typed: &impl Serialize, from: u32) -> Result<Converted, PlushSpecError> {

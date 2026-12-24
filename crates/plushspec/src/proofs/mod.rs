@@ -1,8 +1,14 @@
 mod body_math;
+mod dispatch;
 mod frame;
+mod gait;
 mod lighting;
+mod noise;
+mod plane;
 mod schema;
 mod sdf;
+mod shading;
+mod solids;
 mod value;
 
 pub(super) fn any_finite(lo: f32, hi: f32) -> f32 {

@@ -1,6 +1,8 @@
 mod foot;
 mod ground;
 mod legs;
+#[cfg(kani)]
+mod proofs;
 
 use crate::body::math::V3;
 use crate::gait::{GaitPose, sample_gait};

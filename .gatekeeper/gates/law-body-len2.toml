@@ -1,0 +1,18 @@
+about = "L23: for v on {-4..4}*0.25 per axis, body math len2 lies in [max(|x|, |y|), |x| + |y|], is exactly unchanged by negating either axis, and is exactly 0 at the origin"
+fix = "fix len2 in crates/plushspec/src/body/math.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/body/math.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/plane.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-body-len2.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::plane::len2_norm_bounds"
+
+[law]
+holds = ["crates/plushspec/src/proofs/plane.rs"]

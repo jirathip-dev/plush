@@ -127,6 +127,9 @@ lit          = albedoFuzzed * (keyCol * diffKey + ambCol * hemi) * ao
              + mix(albedoFuzzed, rimCol, 0.50) * fresnel * rimStrength * ao
 ```
 
+`dot(n, v)` of two normalized vectors is at most `1`; a reader holds it there, since rounding can pass `1` and `pow` of a
+negative base is NaN.
+
 ACES filmic tone map:
 ```
 acesFilm(x) = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0)

@@ -16,8 +16,16 @@ mod ci_toolchain;
 mod ci_workflows;
 #[path = "conformance/convert.rs"]
 mod convert;
+#[path = "conformance/kernel_laws.rs"]
+mod kernel_laws;
 #[path = "conformance/language.rs"]
 mod language;
+#[path = "conformance/property_body.rs"]
+mod property_body;
+#[path = "conformance/property_files.rs"]
+mod property_files;
+#[path = "conformance/property_motion.rs"]
+mod property_motion;
 #[path = "conformance/props.rs"]
 mod props;
 #[path = "conformance/refusals.rs"]

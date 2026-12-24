@@ -1,0 +1,19 @@
+about = "L18: for p on {-2..2}*0.5 per axis and a cone from the origin along +y with (length, r1, r2) in {(1, 0.5, 0.25), (1, 0.25, 0.5), (2, 0.5, 0.5)}, sd_round_cone is finite and >= -max(r1, r2) - 1e-5, exactly -r1 at its start and -r2 to 1e-5 at its end"
+fix = "fix sd_round_cone or body::math::round_cone in crates/plushspec/src/body/math.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/body/math.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/solids.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-round-cone.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::solids::sd_round_cone_ends_and_bound"
+
+[law]
+holds = ["crates/plushspec/src/proofs/solids.rs"]

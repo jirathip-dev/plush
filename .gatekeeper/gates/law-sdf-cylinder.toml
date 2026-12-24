@@ -1,0 +1,18 @@
+about = "L19: for p on {-2..2}*0.5 per axis and (r, h) in {(0.5, 1), (1, 0.25)}, with f32::hypot(x, y) modelled as sqrt(x*x + y*y), sd_cylinder is finite and >= -min(r, h), exactly unchanged by negating p, and exactly -min(r, h) at the center"
+fix = "fix sd_cylinder in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/solids.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-cylinder.toml",
+]
+run = "{tool:kani} kani -p plushspec -Z stubbing --exact --harness proofs::solids::sd_cylinder_bound_center_and_symmetry"
+
+[law]
+holds = ["crates/plushspec/src/proofs/solids.rs"]

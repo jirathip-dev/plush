@@ -1,0 +1,18 @@
+about = "L22: aces_film gives a value in [0, 1] for every f32 radiance in [0, 256]"
+fix = "fix aces_film in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/shading.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-lighting-aces-range.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::shading::aces_film_unit_for_every_lit_radiance"
+
+[law]
+holds = ["crates/plushspec/src/proofs/shading.rs"]

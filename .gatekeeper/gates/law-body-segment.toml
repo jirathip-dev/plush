@@ -1,0 +1,18 @@
+about = "L24: for p on {-2..2}*0.5 per axis and the segments (-1.05, -0.25)-(1.05, -0.25), (1, 0.62)-(-0.95, 0) and the point (0.5, 0.5), body math segment is finite, >= 0, at most the distance to the first end + 1e-5, exactly 0 at the first end and <= 1e-5 at the second"
+fix = "fix segment in crates/plushspec/src/body/math.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/body/math.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/plane.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-body-segment.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::plane::segment_ends_and_bound"
+
+[law]
+holds = ["crates/plushspec/src/proofs/plane.rs"]
