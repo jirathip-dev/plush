@@ -1,0 +1,19 @@
+about = "L13: with zero rotation, a.then(b).apply(p) equals a.apply(b.apply(p)) to 1e-4 per axis, a.then(b).s == a.s * b.s exactly, and the default frame is an exact two-sided identity, for p on {-4..4}*0.25 per axis, origins on {-8..7}*0.25 per axis and scales in {0.5, 1, 2, 4}"
+fix = "fix Frame::then in crates/plushspec/src/rig/frame.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/rig.rs",
+  "crates/plushspec/src/rig/frame.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/frame_scale.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-frame-compose.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::frame_scale::frame_then_composes_apply"
+
+[law]
+holds = ["crates/plushspec/src/proofs/frame_scale.rs"]

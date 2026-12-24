@@ -1,6 +1,7 @@
 mod body_math;
 mod dispatch;
 mod frame;
+mod frame_scale;
 mod gait;
 mod lighting;
 mod noise;
@@ -8,6 +9,7 @@ mod plane;
 mod schema;
 mod sdf;
 mod shading;
+mod shapes;
 mod solids;
 mod value;
 

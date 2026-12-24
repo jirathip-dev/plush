@@ -1,0 +1,18 @@
+about = "L15: sd_round_box(p, h, r) is exactly unchanged by negating any one axis of p, for p on {-2..2}*0.5 per axis, h on {1..4}*0.25 per axis and r on {0..4}*0.25 with r <= min(h)"
+fix = "fix sd_round_box in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/shapes.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-round-box-mirror.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::shapes::sd_round_box_mirror_symmetry"
+
+[law]
+holds = ["crates/plushspec/src/proofs/shapes.rs"]

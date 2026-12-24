@@ -1,0 +1,18 @@
+about = "L16: for a capsule from the origin to (0, len, 0) along +y with len on {1..8}*0.25 and r on {0..8}*0.25, sd_capsule is finite and >= -r for p on {-4..4}*0.25 per axis, unchanged to 1e-4 by swapping its endpoints, and exactly -r at both endpoints"
+fix = "fix sd_capsule in crates/plushspec/src/sdf.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plushspec/src/sdf.rs",
+  "crates/plushspec/src/proofs/mod.rs",
+  "crates/plushspec/src/proofs/shapes.rs",
+  "crates/plushspec/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-sdf-capsule.toml",
+]
+run = "{tool:kani} kani -p plushspec --exact --harness proofs::shapes::sd_capsule_endpoints_and_swap"
+
+[law]
+holds = ["crates/plushspec/src/proofs/shapes.rs"]
