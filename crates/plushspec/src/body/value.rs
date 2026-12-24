@@ -1,4 +1,7 @@
 use super::BodyError;
+use super::math::{dot, dot2};
+
+pub(crate) type Lanes = [f32; 3];
 
 /// A value of the body language.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -10,34 +13,6 @@ pub enum Value {
 }
 
 impl Value {
-    pub(crate) fn float(self) -> Result<f32, BodyError> {
-        match self {
-            Self::F(x) => Ok(x),
-            other => Err(BodyError::Type(format!("wanted a float, got {other:?}"))),
-        }
-    }
-
-    pub(crate) fn boolean(self) -> Result<bool, BodyError> {
-        match self {
-            Self::B(b) => Ok(b),
-            other => Err(BodyError::Type(format!("wanted a bool, got {other:?}"))),
-        }
-    }
-
-    pub(crate) fn vec3(self) -> Result<[f32; 3], BodyError> {
-        match self {
-            Self::V3(v) => Ok(v),
-            other => Err(BodyError::Type(format!("wanted a vec3, got {other:?}"))),
-        }
-    }
-
-    pub(crate) fn vec2(self) -> Result<[f32; 2], BodyError> {
-        match self {
-            Self::V2(v) => Ok(v),
-            other => Err(BodyError::Type(format!("wanted a vec2, got {other:?}"))),
-        }
-    }
-
     pub(crate) fn components(self) -> Vec<f32> {
         match self {
             Self::F(x) => vec![x],
@@ -64,49 +39,45 @@ impl Value {
         }
     }
 
-    pub(crate) fn map(self, f: impl Fn(f32) -> f32) -> Result<Self, BodyError> {
-        Self::from_components(&self.components().into_iter().map(f).collect::<Vec<_>>())
+    pub(crate) fn lanes(self) -> Lanes {
+        match self {
+            Self::F(x) => [x; 3],
+            Self::V2([x, y]) => [x, y, 0.0],
+            Self::V3(v) => v,
+            Self::B(b) => flag(b),
+        }
     }
+}
 
-    pub(crate) fn zip(self, other: Self, f: impl Fn(f32, f32) -> f32) -> Result<Self, BodyError> {
-        let (a, b) = (self.components(), other.components());
-        let n = a.len().max(b.len());
-        let pick = |v: &Vec<f32>, i: usize| -> Result<f32, BodyError> {
-            if v.len() == 1 {
-                v.first()
-                    .copied()
-                    .ok_or_else(|| BodyError::Type("empty".into()))
-            } else {
-                v.get(i)
-                    .copied()
-                    .ok_or_else(|| BodyError::Type("widths differ".into()))
-            }
-        };
-        let out = (0..n)
-            .map(|i| Ok(f(pick(&a, i)?, pick(&b, i)?)))
-            .collect::<Result<Vec<_>, BodyError>>()?;
-        Self::from_components(&out)
+pub(crate) fn flag(on: bool) -> Lanes {
+    [if on { 1.0 } else { 0.0 }; 3]
+}
+
+pub(crate) fn truth(x: Lanes) -> bool {
+    x[0] > 0.0
+}
+
+pub(crate) fn map(width: usize, x: Lanes, f: impl Fn(f32) -> f32) -> Lanes {
+    zip3(width, [x; 3], |v, _, _| f(v))
+}
+
+pub(crate) fn zip(width: usize, [x, y]: [Lanes; 2], f: impl Fn(f32, f32) -> f32) -> Lanes {
+    zip3(width, [x, y, y], |v, w, _| f(v, w))
+}
+
+pub(crate) fn zip3(width: usize, [x, y, z]: [Lanes; 3], f: impl Fn(f32, f32, f32) -> f32) -> Lanes {
+    let first = f(x[0], y[0], z[0]);
+    match width {
+        1 => [first; 3],
+        2 => [first, f(x[1], y[1], z[1]), 0.0],
+        _ => [first, f(x[1], y[1], z[1]), f(x[2], y[2], z[2])],
     }
+}
 
-    pub(crate) fn zip3(
-        self,
-        b: Self,
-        c: Self,
-        f: impl Fn(f32, f32, f32) -> f32,
-    ) -> Result<Self, BodyError> {
-        let n = self.width().max(b.width()).max(c.width());
-        let vals = [self.components(), b.components(), c.components()];
-        let pick = |v: &Vec<f32>, i: usize| -> f32 {
-            if v.len() == 1 {
-                v.first().copied().unwrap_or(0.0)
-            } else {
-                v.get(i).copied().unwrap_or(0.0)
-            }
-        };
-        let [va, vb, vc] = &vals;
-        let out: Vec<f32> = (0..n)
-            .map(|i| f(pick(va, i), pick(vb, i), pick(vc, i)))
-            .collect();
-        Self::from_components(&out)
+pub(crate) fn inner(width: usize, x: Lanes, y: Lanes) -> f32 {
+    match width {
+        1 => x[0] * y[0],
+        2 => dot2([x[0], x[1]], [y[0], y[1]]),
+        _ => dot(x, y),
     }
 }

@@ -1,4 +1,5 @@
 use super::BodyError;
+use super::value::Value;
 
 /// One expression of the body language (BODY.md §3); numbers keep their source text.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,6 +48,22 @@ impl Expr {
             return Err(p.fail("unexpected text after the expression"));
         }
         Ok(expr)
+    }
+
+    pub(crate) fn literal(&self) -> Result<Option<Value>, BodyError> {
+        match self {
+            Self::Number(n) => Ok(n.parse().ok().map(Value::F)),
+            Self::Call(f, args) if f == "vec2" || f == "vec3" => {
+                let values: Result<Option<Vec<Value>>, _> =
+                    args.iter().map(Self::literal).collect();
+                let Some(values) = values? else {
+                    return Ok(None);
+                };
+                let all: Vec<f32> = values.iter().flat_map(|v| v.components()).collect();
+                Value::from_components(&all).map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 }
 

@@ -5,6 +5,7 @@ mod frame;
 mod pose;
 mod skeleton;
 
+pub(crate) use frame::mat_vec;
 pub use frame::{Frame, M3, euler, rx, ry, rz};
 pub use pose::{PlushRigPose, blend, pose_library};
 pub use skeleton::PlushRigSkeleton;

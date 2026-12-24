@@ -1,6 +1,6 @@
 use loom_procgen::Sdf;
 use loom_render::Vec3;
-use plushspec::{BodyChannels, Plush, PlushRigSkeleton, ResolvedBody, Surface};
+use plushspec::{BodyChannels, Plush, PlushRigSkeleton, PosedBody, Surface};
 
 const BLINK_REACH: f32 = 0.25;
 const LEAST_STEP: f32 = 0.002;
@@ -23,11 +23,8 @@ pub(crate) struct Bridge {
 /// A plush's body in one skeleton as the field loom's baker meshes: its paint and blink in the colour.
 #[derive(Clone, Debug)]
 pub struct Figure<'a> {
-    plush: &'a Plush,
-    body: ResolvedBody,
-    skeleton: &'a PlushRigSkeleton,
-    open: &'a BodyChannels,
-    shut: &'a BodyChannels,
+    open: PosedBody<'a>,
+    shut: PosedBody<'a>,
     bridge: Option<Bridge>,
 }
 
@@ -39,21 +36,18 @@ impl<'a> Figure<'a> {
         skeleton: &'a PlushRigSkeleton,
         channels: &'a BodyChannels,
     ) -> Self {
-        Self::part(plush, plush.body().clone(), skeleton, [channels, channels])
+        let open = plush.posed(skeleton, channels);
+        Self {
+            shut: open.clone(),
+            open,
+            bridge: None,
+        }
     }
 
-    pub(crate) fn part(
-        plush: &'a Plush,
-        body: ResolvedBody,
-        skeleton: &'a PlushRigSkeleton,
-        [open, shut]: [&'a BodyChannels; 2],
-    ) -> Self {
+    pub(crate) fn part([open, shut]: &[PosedBody<'a>; 2], material: usize) -> Self {
         Self {
-            plush,
-            body,
-            skeleton,
-            open,
-            shut,
+            open: open.only(material),
+            shut: shut.only(material),
             bridge: None,
         }
     }
@@ -62,16 +56,8 @@ impl<'a> Figure<'a> {
         Self { bridge, ..self }
     }
 
-    fn at(&self, p: Vec3, channels: &BodyChannels) -> f32 {
-        let d = self
-            .body
-            .sample(
-                p.to_array(),
-                self.skeleton,
-                &self.plush.spec().palette,
-                channels,
-            )
-            .map_or(f32::MAX, |s| s.distance);
+    fn at(&self, p: Vec3, body: &PosedBody) -> f32 {
+        let d = body.distance(p.to_array());
         match self.bridge {
             Some(b) => {
                 let v = |q: Vec3| plushspec::Vec3::from_array(q.to_array());
@@ -82,24 +68,17 @@ impl<'a> Figure<'a> {
         }
     }
 
-    /// The painted surface at `p`, the default where the body cannot be sampled.
+    /// The painted surface at `p`.
     #[must_use]
     pub fn surface(&self, p: Vec3) -> Surface {
-        self.body
-            .sample(
-                p.to_array(),
-                self.skeleton,
-                &self.plush.spec().palette,
-                self.open,
-            )
-            .map_or_else(|_| Surface::default(), |s| s.surface)
+        self.open.sample(p.to_array()).surface
     }
 
     fn still(&self, p: Vec3) -> f32 {
         let n = gradient(|q| self.distance(q), p);
         let mut t = 0.0;
         while t < BLINK_REACH {
-            let d = self.at(p - n * t, self.shut);
+            let d = self.at(p - n * t, &self.shut);
             if d <= STEP * 0.1 {
                 break;
             }
@@ -111,7 +90,7 @@ impl<'a> Figure<'a> {
 
 impl Sdf for Figure<'_> {
     fn distance(&self, p: Vec3) -> f32 {
-        self.at(p, self.open)
+        self.at(p, &self.open)
     }
 
     fn colour(&self, p: Vec3) -> [f32; 4] {

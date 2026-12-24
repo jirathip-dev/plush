@@ -1,5 +1,6 @@
 use crate::body::BodyError;
 use crate::body::math::bounding_box;
+use crate::body::posed::PosedBody;
 use crate::body::resolve::ResolvedBody;
 use crate::body::sample::{BodyChannels, BodySample};
 use crate::convert;
@@ -65,6 +66,12 @@ impl Plush {
         let mut points = skeleton.points();
         points.extend_from_slice(&self.body.bound);
         bounding_box(&points).unwrap_or([[0.0; 3]; 2])
+    }
+
+    /// The body in a posed skeleton, to sample at many points.
+    #[must_use]
+    pub fn posed(&self, skeleton: &PlushRigSkeleton, channels: &BodyChannels) -> PosedBody<'_> {
+        self.body.posed(skeleton, &self.spec.palette, channels)
     }
 
     /// The body at `p` (figure space) in a posed skeleton: distance, winning part and surface.

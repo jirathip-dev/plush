@@ -1,9 +1,13 @@
 mod calls;
-mod eval;
+mod code;
 pub mod expr;
+mod inputs;
+mod lower;
 pub(crate) mod math;
 pub mod model;
 mod noise;
+pub mod posed;
+mod program;
 pub mod resolve;
 pub mod sample;
 pub mod typing;

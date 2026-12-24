@@ -1,8 +1,9 @@
-use crate::body::BodyError;
 use crate::body::math::bounding_box;
 use crate::body::model::PlushBody;
+use crate::body::posed::PosedBody;
 use crate::body::resolve::ResolvedBody;
 use crate::body::sample::BodySample;
+use crate::body::{BodyError, Value};
 use crate::error::{PlushSpecError, SUPPORTED_SCHEMA_VERSION, check_schema_version};
 use crate::looks;
 use serde::Deserialize;
@@ -62,6 +63,6 @@ impl Prop {
 
     /// The prop at `p` (its own space) at a time of day (0 day, 1 dusk, 2 night).
     pub fn sample(&self, p: [f32; 3], time_of_day: f32) -> Result<BodySample, BodyError> {
-        self.body.sample_prop(p, time_of_day)
+        Ok(PosedBody::new(&self.body, &[Value::F(time_of_day)]).sample(p))
     }
 }

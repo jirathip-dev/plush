@@ -17,6 +17,7 @@ pub mod walk;
 pub use body::BodyError;
 pub use body::expr::Expr;
 pub use body::model::{PlushBody, PlushLet, PlushPaint, PlushPaintRule, PlushPart, PlushSpace};
+pub use body::posed::PosedBody;
 pub use body::resolve::ResolvedBody;
 pub use body::sample::{BodyChannels, BodySample, Surface};
 pub use body::typing::BodyType;

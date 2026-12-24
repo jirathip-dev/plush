@@ -5,7 +5,7 @@ pub type M3 = [[f32; 3]; 3];
 
 const IDENTITY: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
-fn mat_vec(m: &M3, v: V3) -> V3 {
+pub(crate) fn mat_vec(m: &M3, v: V3) -> V3 {
     m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
 }
 
@@ -115,9 +115,14 @@ impl Frame {
     /// `inverse(self) · p`: the point in this frame's own space.
     #[must_use]
     pub fn local(&self, p: V3) -> V3 {
+        let (rows, offset) = self.inverse();
+        add(mat_vec(&rows, p), offset)
+    }
+
+    pub(crate) fn inverse(&self) -> (M3, V3) {
         let inv = 1.0 / self.s;
-        let ri = transpose(&self.rotation).map(|row| row.map(|c| inv * c));
-        let t = scale(mat_vec(&ri, self.origin), -1.0);
-        add(mat_vec(&ri, p), t)
+        let rows = transpose(&self.rotation).map(|row| row.map(|c| inv * c));
+        let offset = scale(mat_vec(&rows, self.origin), -1.0);
+        (rows, offset)
     }
 }

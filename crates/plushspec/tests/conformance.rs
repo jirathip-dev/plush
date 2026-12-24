@@ -14,6 +14,8 @@ mod body;
 mod ci_toolchain;
 #[path = "conformance/ci_workflows.rs"]
 mod ci_workflows;
+#[path = "conformance/compiled.rs"]
+mod compiled;
 #[path = "conformance/convert.rs"]
 mod convert;
 #[path = "conformance/convert_edges.rs"]

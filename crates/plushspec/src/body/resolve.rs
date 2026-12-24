@@ -1,6 +1,9 @@
 use super::BodyError;
 use super::expr::Expr;
+use super::inputs::{figure_names, prop_names};
+use super::lower::lower;
 use super::model::{PlushBody, PlushLet, PlushPaint, PlushPaintRule, PlushSpace};
+use super::program::Program;
 use super::typing::{BONES, BodyType, base_env, infer, prop_env, require};
 use std::collections::BTreeMap;
 
@@ -48,7 +51,7 @@ pub struct ResolvedPaint {
     pub rules: Vec<ResolvedRule>,
 }
 
-/// A body ready to evaluate or compile: every name expanded, parsed and typed (BODY.md §3–4).
+/// A body ready to evaluate or compile: every name expanded, parsed and typed (BODY.md §3–4); a copy with changed trees samples as before.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedBody {
     pub spaces: Vec<ResolvedSpace>,
@@ -57,15 +60,20 @@ pub struct ResolvedBody {
     pub materials: Vec<String>,
     pub paints: Vec<ResolvedPaint>,
     pub bound: Vec<[f32; 3]>,
+    pub(crate) program: Program,
 }
 
 impl ResolvedBody {
     pub fn new(body: &PlushBody) -> Result<Self, BodyError> {
-        Self::within(body, base_env(), &BONES)
+        let mut out = Self::within(body, base_env(), &BONES)?;
+        out.program = lower(&out, figure_names(), true)?;
+        Ok(out)
     }
 
     pub(crate) fn prop(body: &PlushBody) -> Result<Self, BodyError> {
-        Self::within(body, prop_env(), &["root"])
+        let mut out = Self::within(body, prop_env(), &["root"])?;
+        out.program = lower(&out, prop_names(), false)?;
+        Ok(out)
     }
 
     fn within(
@@ -108,6 +116,7 @@ impl ResolvedBody {
             materials: body.materials.clone(),
             paints,
             bound: body.bound.clone(),
+            program: Program::default(),
         })
     }
 }

@@ -128,11 +128,8 @@ fn posed(plush: &Plush, pose: &PlushRigPose, bake: &Bake) -> Result<Vec<PlushMes
     plush
         .sample(skeleton.hips.origin, &skeleton, &open)
         .map_err(BakeError::Body)?;
-    let own = |m: usize| {
-        let mut body = plush.body().clone();
-        body.parts.retain(|part| part.material == m);
-        Figure::part(plush, body, &skeleton, [&open, &shut])
-    };
+    let bodies = [&open, &shut].map(|channels| plush.posed(&skeleton, channels));
+    let own = |m: usize| Figure::part(&bodies, m);
     let (from, to) = (
         Vec3::from(skeleton.hips.origin),
         Vec3::from(skeleton.head.origin),

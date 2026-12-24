@@ -1,5 +1,6 @@
 use super::BodyError;
 use super::expr::Expr;
+use super::inputs;
 use std::collections::BTreeMap;
 
 /// The value types of the body language.
@@ -21,7 +22,7 @@ impl BodyType {
         }
     }
 
-    fn vector(n: usize) -> Self {
+    pub(crate) fn vector(n: usize) -> Self {
         match n {
             1 => Self::Float,
             2 => Self::Vec2,
@@ -84,30 +85,13 @@ pub const BONES: [&str; 9] = [
 /// The names every body expression may read before its own lets (BODY.md §3).
 #[must_use]
 pub fn base_env() -> BTreeMap<String, BodyType> {
-    let mut env: BTreeMap<String, BodyType> = CHANNELS
-        .iter()
-        .map(|(n, t)| ((*n).to_string(), *t))
-        .collect();
-    env.insert("p".into(), BodyType::Vec3);
-    for j in JOINTS {
-        env.insert(j.into(), BodyType::Vec3);
-    }
-    for i in 0..4 {
-        env.insert(format!("tail{i}_r"), BodyType::Float);
-    }
-    for key in PALETTE {
-        env.insert(format!("palette.{key}"), BodyType::Vec3);
-    }
-    env
+    inputs::figure_names().into_iter().collect()
 }
 
 /// The names a prop's body may read before its own lets: its point and the time of day (shapes §13).
 #[must_use]
 pub fn prop_env() -> BTreeMap<String, BodyType> {
-    [("p", BodyType::Vec3), ("time_of_day", BodyType::Float)]
-        .into_iter()
-        .map(|(n, t)| (n.to_string(), t))
-        .collect()
+    inputs::prop_names().into_iter().collect()
 }
 
 pub(crate) fn require(t: BodyType, want: BodyType, what: &str) -> Result<BodyType, BodyError> {
@@ -169,7 +153,7 @@ pub fn infer(expr: &Expr, env: &BTreeMap<String, BodyType>) -> Result<BodyType, 
     }
 }
 
-fn binary(op: &str, a: BodyType, b: BodyType) -> Result<BodyType, BodyError> {
+pub(crate) fn binary(op: &str, a: BodyType, b: BodyType) -> Result<BodyType, BodyError> {
     match op {
         "&&" | "||" => {
             require(a, BodyType::Bool, op)?;
