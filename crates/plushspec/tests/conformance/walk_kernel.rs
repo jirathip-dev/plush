@@ -125,9 +125,9 @@ fn walked(run: &Run) -> Result<Vec<Stance>, Box<dyn Error>> {
 
 #[test]
 fn generic_walks_match_the_worked_out_ones() -> Result<(), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-kernel-conformance-v1.json"))?;
+    let raw = fs::read_to_string(spec_root().join("fixtures/walk-kernel-conformance-v2.json"))?;
     let fixture: Fixture = serde_json::from_str(&raw)?;
-    assert_eq!(fixture.schema_version, 1);
+    assert_eq!(fixture.schema_version, 2);
     for run in &fixture.walks {
         let stances = walked(run)?;
         assert_ne!(run.stances.len(), 0, "{}", run.name);

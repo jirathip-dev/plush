@@ -1,6 +1,6 @@
 use super::{V3, wrap};
 use crate::body::math::{add, dot, length};
-use crate::rig::PlushRigSpec;
+use crate::rig::{PlushRigSpec, mat_vec, rx, rz};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Legs {
@@ -67,5 +67,10 @@ impl Legs {
         let down = rs * shin[0] + rc * shin[1];
         let pitch = wrap(aim[2].atan2(aim[1]) - shin[2].atan2(down));
         [pitch, roll, knee]
+    }
+
+    pub(super) fn end(&self, [pitch, roll, knee]: [f32; 3]) -> V3 {
+        let shin = add(self.knee, mat_vec(&rx(knee), self.ankle));
+        mat_vec(&rx(pitch), mat_vec(&rz(roll), shin))
     }
 }

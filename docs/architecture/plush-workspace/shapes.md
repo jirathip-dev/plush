@@ -368,7 +368,7 @@ the same PR; a reader converts older files and refuses only newer ones.
 | the neutral plush, outfit, poses, scene | decoded by both readers | the plush and outfit rewritten as version 3; decoded by the core; each plush, bare and dressed, written to WGSL and validated by naga with no GPU; read through the bindings in a Swift test that checks samples against the body fixture |
 | `v2/` neutral plush and outfit (new) | | the files as they are at the import sha: the converter's tests (§7) |
 | `golden/` (new) | | `shots.json` and the neutral plush's pictures, bare and dressed, drawn once by plush-kit at the named sha, in a plush-kit checkout; the golden gate compares every PR's drawing with them (§11) |
-| `walk-conformance-v1.json` (new) | | the neutral plush walked over a level floor, a ramp and a kerb, each ground a formula the test writes out: the stance every tenth step to 1e-5, written once by the core (§12) |
+| `walk-conformance-v2.json` (new) | | the neutral plush walked straight and through a sharp turn over a level floor, a ramp and a kerb, each ground a formula the test writes out: the stance every tenth step to 1e-5, written once by the core (§12) |
 | `studio.prop.json`, `neutral-block.prop.json`, `neutral-yard.scene.json`, `v1/neutral-scene.scene.json` (new) | | the sweep the studio shots stand on; a block, and a scene that places it twice; the old scene for its step (§13) |
 | `animalese-conformance-v1.json` (new) | | the notes for a fixed text, mood and voice and the synth's first samples, written once by plush-kit's Swift engine at the named sha, in a plush-kit checkout; only the fixture comes into plush |
 
@@ -572,23 +572,28 @@ type answers the Rust walker (§5).
 
 1. It walks straight at the spot at `gait.pace`, easing in and out and turning as it goes, and has arrived
    within 3 cm. The way round anything is the caller's: it gives the next spot.
-2. The phase moves with the distance walked: one cycle every four `stride_length`s.
+2. The phase moves with the distance walked: one cycle every four `stride_length`s. A foot that landed short, as
+   the figure slowed or set out, is left sooner, so no foot trails its spot by more than about a stride.
 3. A foot is planted while MATH §5 gives it no lift. A planted foot keeps its point on the ground: its height
-   is the ground's there, and the sole tilts with the slope up to a limit.
+   is the ground's there, and the sole tilts with the slope up to a limit. A sharp turn that takes the body more
+   than about a stride away draws the foot along, and so does a stride too long for the leg's reach. A walk that
+   faces its spot does not, at any stride or pace the leg reaches and through any stops.
 4. A lifted foot travels from where it left to where it lands, a stride ahead on the ground asked there,
    `step_height` over the straight line between the two.
 5. The hips ride at the pose's own height over the two feet's ground, with the gait's bob. Each leg's hip,
    knee and ankle angles are solved from the hip joint to the foot over the rig's two bones and written into
-   the pose. A foot out of reach brings the hips down.
+   the pose. A planted foot far from the hip brings the hips down, but
+   not so far that the other leg, with no room to place its foot, puts it in the ground.
 6. Standing, both feet are planted under the hips. On a slope the figure stays upright and the soles tilt.
 7. `Feet::AsPosed` stands the figure on the ground under it and leaves the pose's legs alone.
-8. It asks the ground at most three times a step: under the figure and at each foot's point. It keeps no
-   answer for the next step, so a floor that moves works. It draws no random number.
+8. It asks the ground at most three times a step: at each foot's point and under a lifted ankle, or under the
+   figure as posed. It keeps no answer for the next step, so a floor that moves works. It draws no random number.
 
 **The tests**, through `Walker` alone, on a level floor, a ramp and a kerb:
 
-- `walk-conformance-v1.json`: the stance every tenth step, to 1e-5;
-- a planted foot's point does not move while it is planted, and no sole is under the ground when it lands;
+- `walk-conformance-v2.json`: the stance every tenth step, to 1e-5;
+- a planted foot's point does not move while it is planted, through stops and new spots straight ahead and at
+  other strides and paces, and no sole is under the ground when it lands;
 - on the level floor at full pace, the arms, the roll, the tail, the ears and the bob are `sample_gait`'s at
   the same phase, so the walk stays tied to MATH §5 and its vectors;
 - it arrives; a counting ground is asked no more than three times a step;

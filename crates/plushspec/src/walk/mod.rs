@@ -3,15 +3,16 @@ mod ground;
 mod legs;
 #[cfg(kani)]
 mod proofs;
+mod stand;
 #[cfg(test)]
 mod tests;
 
-use crate::body::math::{V3, add, sub};
+use crate::body::math::V3;
 use crate::gait::{GaitPose, sample_gait};
 use crate::plush::Plush;
 use crate::rig::{Frame, Idle, Placement, PlushRigPose, overlay, ry};
 use crate::types::PlushGait;
-use foot::{Foot, Footing};
+use foot::{Foot, Footing, Tether};
 use legs::Legs;
 
 pub use ground::{Ground, GroundPoint, Level};
@@ -21,7 +22,9 @@ const ARRIVE: f32 = 0.03;
 const EASE: f32 = 0.25;
 const SETTLE: f32 = 0.25;
 const TURN: f32 = PI;
-const TILT: f32 = PI / 6.0;
+const HURRY: f32 = 2.0;
+const LANDS_L: f32 = FRAC_PI_2;
+const LANDS_R: f32 = PI + FRAC_PI_2;
 const SIDES: [f32; 2] = [-1.0, 1.0];
 
 /// How the legs are drawn: planted on the ground, or as the pose has them (a sit, a lie).
@@ -80,6 +83,7 @@ impl Walker {
                 from: [0.0; 3],
                 to: [0.0; 3],
                 start: 0.0,
+                lead: 0.0,
             }; 2],
         };
         let spots = SIDES.map(|s| walker.spot(s, 0.0));
@@ -94,7 +98,7 @@ impl Walker {
         let dt = dt.max(0.0);
         let target = walk.towards.filter(|t| distance(self.at, *t) > ARRIVE);
         match target {
-            Some(t) => self.walk_to(t, dt),
+            Some(t) => self.walk_to(t, dt, walk.feet),
             None => self.settle(dt),
         }
         let gait = sample_gait(&self.gait, self.phase, self.speed);
@@ -117,7 +121,7 @@ impl Walker {
         }
     }
 
-    fn walk_to(&mut self, t: [f32; 2], dt: f32) {
+    fn walk_to(&mut self, t: [f32; 2], dt: f32, feet: Feet) {
         let d = distance(self.at, t);
         let way = (t[0] - self.at[0]).atan2(t[1] - self.at[1]);
         let turn = wrap(way - self.heading).clamp(-TURN * dt, TURN * dt);
@@ -128,7 +132,14 @@ impl Walker {
         let moved = (self.speed * self.gait.pace * dt).min(d);
         let [fx, fz] = forward(self.heading);
         self.at = [self.at[0] + fx * moved, self.at[1] + fz * moved];
-        self.phase = (self.phase + moved * self.cycle()).rem_euclid(TAU);
+        let rate = match feet {
+            Feet::Placed => self.hurried(),
+            Feet::AsPosed => self.cycle(),
+        };
+        self.phase = (self.phase + moved * rate).rem_euclid(TAU);
+        for foot in &mut self.feet {
+            foot.lead -= moved;
+        }
     }
 
     fn settle(&mut self, dt: f32) {
@@ -138,11 +149,9 @@ impl Walker {
         }
         self.speed = (self.speed - dt / EASE).max(SETTLE);
         let next = self.phase + self.speed * self.gait.pace * dt * self.cycle();
-        let landing = ((self.phase - FRAC_PI_2) / PI)
-            .floor()
-            .mul_add(PI, PI + FRAC_PI_2);
+        let landing = self.landing();
         if next >= landing {
-            self.phase = landing.rem_euclid(TAU);
+            self.phase = if landing > TAU { LANDS_L } else { landing };
             self.speed = 0.0;
         } else {
             self.phase = next;
@@ -157,27 +166,53 @@ impl Walker {
         }
     }
 
+    fn landing(&self) -> f32 {
+        [LANDS_L, LANDS_R]
+            .into_iter()
+            .find(|landing| self.phase < *landing)
+            .unwrap_or(TAU + LANDS_L)
+    }
+
+    fn hurried(&self) -> f32 {
+        let left = self.landing() - self.phase;
+        let [l, r] = &self.feet;
+        let left_stands = (LANDS_L..LANDS_R).contains(&self.phase);
+        let stood = if left_stands { l } else { r };
+        let room = self.gait.stride_length + stood.lead;
+        let cycle = self.cycle();
+        if left < room * HURRY * cycle {
+            (left / room).max(cycle)
+        } else {
+            HURRY * cycle
+        }
+    }
+
     fn spot(&self, side: f32, ahead: f32) -> [f32; 2] {
         let [x, z] = self.legs.rest(side);
+        self.beside([x, z + ahead])
+    }
+
+    fn beside(&self, [x, z]: [f32; 2]) -> [f32; 2] {
         let (sin, cos) = self.heading.sin_cos();
         [
-            self.at[0] + x * cos + (z + ahead) * sin,
-            self.at[1] - x * sin + (z + ahead) * cos,
+            self.at[0] + x * cos + z * sin,
+            self.at[1] - x * sin + z * cos,
         ]
     }
 
     fn as_posed(&mut self, ground: &dyn Ground) -> f32 {
-        let under = ground.at(self.at[0], self.at[1]).height;
+        let under = ground.at(self.at[0], self.at[1]);
         let spots = SIDES.map(|s| self.spot(s, 0.0));
         for (foot, xz) in self.feet.iter_mut().zip(spots) {
             *foot = Foot {
                 xz,
-                height: Some(under),
+                height: Some(under.plane(self.at, xz)),
                 planted: true,
+                lead: 0.0,
                 ..*foot
             };
         }
-        under
+        under.height
     }
 
     fn placed(
@@ -188,7 +223,7 @@ impl Walker {
     ) -> (PlushRigPose, f32) {
         let footings = self.footings(gait, ground);
         let mut pose = overlay(asked, gait, Idle::default());
-        let height = self.stand(&mut pose, &footings);
+        let height = self.stand(&mut pose, &footings, ground);
         (pose, height)
     }
 
@@ -202,71 +237,31 @@ impl Walker {
         ];
         let ahead = self.gait.stride_length * self.speed;
         let lands = SIDES.map(|s| self.spot(s, ahead));
-        let sides = lifts.into_iter().zip(own).zip(swing).zip(lands);
+        let tethers = SIDES.map(|s| Tether {
+            spot: self.spot(s, 0.0),
+            forward: forward(self.heading),
+            stride: self.gait.stride_length,
+            hip: self.beside([s * self.legs.hip[0], self.legs.hip[2]]),
+            reach: self.legs.reach(),
+        });
+        let sides = lifts
+            .into_iter()
+            .zip(own)
+            .zip(swing)
+            .zip(lands)
+            .zip(tethers);
         self.feet
             .iter_mut()
             .zip(sides)
-            .map(|(foot, (((lift, own), u), land))| {
+            .map(|(foot, ((((lift, own), u), land), tether))| {
                 if lift > 0.0 {
                     foot.lift(land, u, lift, ground)
                 } else {
-                    foot.plant(own, u, ground)
+                    foot.plant(own, u, &tether, ground)
                 }
             })
             .collect()
     }
-
-    fn stand(&self, pose: &mut PlushRigPose, footings: &[Footing]) -> f32 {
-        let base = footings.iter().map(|f| f.ground).sum::<f32>() / 2.0;
-        let (sin, cos) = self.heading.sin_cos();
-        let rest = self.legs.ankle_rest_height();
-        let aims: Vec<(V3, V3)> = SIDES
-            .iter()
-            .zip(footings)
-            .map(|(s, f)| {
-                let dx = f.point[0] - self.at[0];
-                let dz = f.point[2] - self.at[1];
-                let hip = [
-                    s * self.legs.hip[0],
-                    pose.y + self.legs.hip[1],
-                    self.legs.hip[2],
-                ];
-                let ankle = [
-                    dx * cos - dz * sin,
-                    f.point[1] + rest - base,
-                    dx * sin + dz * cos,
-                ];
-                (hip, ankle)
-            })
-            .collect();
-        let drop = aims
-            .iter()
-            .zip(footings)
-            .filter(|(_, f)| f.planted)
-            .map(|((hip, ankle), _)| self.legs.drop(*hip, *ankle))
-            .fold(0.0, f32::max);
-        let legs: Vec<[f32; 3]> = aims
-            .iter()
-            .map(|(hip, ankle)| {
-                let lowered = add(*ankle, [0.0, drop, 0.0]);
-                self.legs.solve(sub(lowered, *hip))
-            })
-            .collect();
-        if let ([left, right], [fl, fr]) = (legs.as_slice(), footings) {
-            pose.leg_l = [left[0].to_degrees(), left[1].to_degrees()];
-            pose.leg_r = [right[0].to_degrees(), right[1].to_degrees()];
-            pose.knee_l = left[2].to_degrees();
-            pose.knee_r = right[2].to_degrees();
-            pose.ankle_l = tilt(fl.slope, self.heading).to_degrees();
-            pose.ankle_r = tilt(fr.slope, self.heading).to_degrees();
-        }
-        base - drop
-    }
-}
-
-fn tilt(slope: [f32; 2], heading: f32) -> f32 {
-    let [fx, fz] = forward(heading);
-    (-slope[0].mul_add(fx, slope[1] * fz).atan()).clamp(-TILT, TILT)
 }
 
 fn forward(heading: f32) -> [f32; 2] {

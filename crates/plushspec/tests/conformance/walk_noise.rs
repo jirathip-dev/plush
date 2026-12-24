@@ -1,11 +1,12 @@
 use super::spec_root;
-use super::walk_grounds::{DT, SPOT, grounds};
+use super::walk_grounds::{DT, SPOT, TURN_FROM, TURN_TO, grounds};
 use plushspec::walk::{Feet, Ground, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose};
 use std::error::Error;
 use std::fs;
 
 struct Inputs {
+    heading: f32,
     spot: [f32; 2],
     dt: f32,
 }
@@ -15,19 +16,22 @@ fn ulp(x: f32, away: bool) -> f32 {
     f32::from_bits(if away { bits + 1 } else { bits - 1 })
 }
 
-fn nudged() -> Vec<Inputs> {
+fn nudged(heading: f32, spot: [f32; 2]) -> Vec<Inputs> {
     let mut out = Vec::new();
     for away in [false, true] {
         out.push(Inputs {
-            spot: [ulp(SPOT[0], away), SPOT[1]],
+            heading,
+            spot: [ulp(spot[0], away), spot[1]],
             dt: DT,
         });
         out.push(Inputs {
-            spot: [SPOT[0], ulp(SPOT[1], away)],
+            heading,
+            spot: [spot[0], ulp(spot[1], away)],
             dt: DT,
         });
         out.push(Inputs {
-            spot: SPOT,
+            heading,
+            spot,
             dt: ulp(DT, away),
         });
     }
@@ -41,7 +45,7 @@ fn walk(plush: &Plush, ground: &dyn Ground, steps: usize, inputs: &Inputs) -> Ve
         pose: &pose,
         feet: Feet::Placed,
     };
-    let mut walker = Walker::new(plush, [0.0, 0.0], 0.0);
+    let mut walker = Walker::new(plush, [0.0, 0.0], inputs.heading);
     (0..steps)
         .map(|_| walker.step(inputs.dt, &walk, ground))
         .collect()
@@ -81,7 +85,7 @@ fn degrees(stances: &[Stance]) -> Vec<[f32; 6]> {
 }
 
 fn fixture() -> Result<(Plush, usize, f32), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-conformance-v1.json"))?;
+    let raw = fs::read_to_string(spec_root().join("fixtures/walk-conformance-v2.json"))?;
     let fixture: serde_json::Value = serde_json::from_str(&raw)?;
     let field = |key: &str| fixture.get(key).ok_or(format!("fixture has no {key}"));
     let plush_file: String = serde_json::from_value(field("plush")?.clone())?;
@@ -93,14 +97,21 @@ fn fixture() -> Result<(Plush, usize, f32), Box<dyn Error>> {
     Ok((plush, steps, ik))
 }
 
-#[test]
-fn bug_63_ik_degrees_stay_within_tolerance_under_ulp_noise() -> Result<(), Box<dyn Error>> {
-    let (plush, steps, ik) = fixture()?;
-    let exact = Inputs { spot: SPOT, dt: DT };
+fn stays_within_tolerance(
+    heading: f32,
+    spot: [f32; 2],
+    steps: usize,
+) -> Result<(), Box<dyn Error>> {
+    let (plush, _, ik) = fixture()?;
+    let exact = Inputs {
+        heading,
+        spot,
+        dt: DT,
+    };
     for (name, ground) in grounds() {
         let base = degrees(&walk(&plush, ground, steps, &exact));
         let mut moved = false;
-        for (i, inputs) in nudged().iter().enumerate() {
+        for (i, inputs) in nudged(heading, spot).iter().enumerate() {
             let other = degrees(&walk(&plush, ground, steps, inputs));
             let width = widest(&base, &other).map_err(|e| format!("{name}, nudge {i}: {e}"))?;
             assert!(
@@ -115,6 +126,17 @@ fn bug_63_ik_degrees_stay_within_tolerance_under_ulp_noise() -> Result<(), Box<d
         );
     }
     Ok(())
+}
+
+#[test]
+fn bug_63_ik_degrees_stay_within_tolerance_under_ulp_noise() -> Result<(), Box<dyn Error>> {
+    let (_, steps, _) = fixture()?;
+    stays_within_tolerance(0.0, SPOT, steps)
+}
+
+#[test]
+fn bug_91_a_sharp_turn_stays_within_tolerance_under_ulp_noise() -> Result<(), Box<dyn Error>> {
+    stays_within_tolerance(TURN_FROM, TURN_TO, 120)
 }
 
 #[test]

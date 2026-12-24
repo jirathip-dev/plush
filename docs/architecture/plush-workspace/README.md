@@ -206,7 +206,7 @@ Twenty-two issues in plush, one PR each, in this order. Each leaves the gates gr
 3. **The converter command.** `plush-convert`, with `--check`.
 4. **The plush handle.** `Plush` in `plushspec`; the conformance tests go through it.
 5. **The walk and the ground.** `plushspec::walk`: `Ground`, `Level`, `Walker`; `Placement` in the core; the
-   foot placement in MATH.md §5; `walk-conformance-v1.json` and the tests of shapes §12.
+   foot placement in MATH.md §5; `walk-conformance-v2.json` and the tests of shapes §12.
 6. **Scene 2 and the prop.** `prop.schema.json` and `Prop`; scene version 2 and its version 1 step;
    `plush-convert` takes scenes and checks props; the `studio`, block and yard fixtures; the core's tests of
    shapes §13.

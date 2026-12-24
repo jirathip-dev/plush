@@ -52,6 +52,8 @@ mod rig;
 mod schemas;
 #[path = "conformance/walk.rs"]
 mod walk;
+#[path = "conformance/walk_feet.rs"]
+mod walk_feet;
 #[path = "conformance/walk_kernel.rs"]
 mod walk_kernel;
 #[path = "conformance/yaml.rs"]

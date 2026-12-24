@@ -46,6 +46,7 @@ fn a_foot_lifted_at_the_end_of_its_swing_is_already_there() {
         from: [0.0; 3],
         to: [0.0; 3],
         start: 0.0,
+        lead: 0.0,
     };
     let footing = foot.lift([3.0, 5.0], 1.0, 0.25, &Level(0.75));
     assert_eq!(footing.point, [3.0, 1.0, 5.0]);
@@ -55,7 +56,7 @@ fn a_foot_lifted_at_the_end_of_its_swing_is_already_there() {
 #[test]
 fn a_step_that_ends_right_on_a_landing_stops_there() -> Result<(), PlushSpecError> {
     let mut walker = Walker::new(&Plush::read(NEUTRAL)?, [0.0; 2], 0.0);
-    let landing = (-1.0_f32).mul_add(PI, PI + FRAC_PI_2);
+    let landing = FRAC_PI_2;
     walker.gait.stride_length = 1.0;
     walker.gait.pace = landing / (TAU / 4.0);
     (walker.phase, walker.speed) = (0.0, 0.25);

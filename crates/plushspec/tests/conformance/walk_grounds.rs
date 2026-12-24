@@ -4,6 +4,8 @@ use std::cell::Cell;
 
 pub(super) const DT: f32 = 1.0 / 60.0;
 pub(super) const SPOT: [f32; 2] = [0.4, 1.5];
+pub(super) const TURN_FROM: f32 = -1.6;
+pub(super) const TURN_TO: [f32; 2] = [-0.3, 0.75];
 
 struct Ramp;
 
@@ -44,12 +46,20 @@ pub(super) fn grounds() -> [(&'static str, &'static dyn Ground); 3] {
 }
 
 pub(super) fn walked(plush: &Plush, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
+    stances(Walker::new(plush, [0.0, 0.0], 0.0), SPOT, ground, steps)
+}
+
+pub(super) fn turned(plush: &Plush, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
+    let walker = Walker::new(plush, [0.0, 0.0], TURN_FROM);
+    stances(walker, TURN_TO, ground, steps)
+}
+
+fn stances(mut walker: Walker, spot: [f32; 2], ground: &dyn Ground, steps: usize) -> Vec<Stance> {
     let pose = PlushRigPose::default();
     let walk = Walk {
-        towards: Some(SPOT),
+        towards: Some(spot),
         pose: &pose,
         feet: Feet::Placed,
     };
-    let mut walker = Walker::new(plush, [0.0, 0.0], 0.0);
     (0..steps).map(|_| walker.step(DT, &walk, ground)).collect()
 }

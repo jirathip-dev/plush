@@ -1,131 +1,39 @@
 use super::{assert_abs_close, assert_close, load_neutral_plush, spec_root};
 use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose, sample_gait};
-use serde::Deserialize;
 use std::cell::Cell;
-use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs;
 
+#[path = "walk_fixture.rs"]
+mod walk_fixture;
 #[path = "walk_grounds.rs"]
 mod walk_grounds;
 #[path = "walk_noise.rs"]
 mod walk_noise;
 
-use walk_grounds::{Counting, DT, SPOT, grounds, walked};
-
-#[derive(Deserialize)]
-struct WalkFixture {
-    schema_version: u32,
-    tolerance: f32,
-    ik_angle_tolerance: f32,
-    plush: String,
-    dt: f32,
-    towards: [f32; 2],
-    steps: usize,
-    every: usize,
-    grounds: BTreeMap<String, String>,
-    walks: BTreeMap<String, Vec<Recorded>>,
-}
-
-#[derive(Deserialize)]
-struct Recorded {
-    step: usize,
-    origin: [f32; 3],
-    rotation: [[f32; 3]; 3],
-    pose: serde_json::Value,
-    ears: f32,
-    speed: f32,
-    arrived: bool,
-}
-
-#[derive(Clone, Copy)]
-enum Tol {
-    Scaled(f32),
-    Fixed(f32),
-}
-
-fn close(got: &serde_json::Value, want: &serde_json::Value, tol: Tol, ik: f32, at: &str) {
-    match (got, want) {
-        (serde_json::Value::Object(g), serde_json::Value::Object(w)) => {
-            assert_eq!(g.len(), w.len(), "{at}");
-            for (key, w) in w {
-                let field_tol = if matches!(key.as_str(), "legL" | "legR" | "kneeL" | "kneeR") {
-                    Tol::Fixed(ik)
-                } else {
-                    tol
-                };
-                close(&g[key], w, field_tol, ik, &format!("{at}.{key}"));
-            }
-        }
-        (serde_json::Value::Array(g), serde_json::Value::Array(w)) => {
-            assert_eq!(g.len(), w.len(), "{at}");
-            for (g, w) in g.iter().zip(w) {
-                close(g, w, tol, ik, at);
-            }
-        }
-        (serde_json::Value::Number(_), serde_json::Value::Number(_)) => {
-            let number = |v: &serde_json::Value| serde_json::from_value::<f32>(v.clone()).ok();
-            match (number(got), number(want), tol) {
-                (Some(g), Some(w), Tol::Scaled(t)) => assert_close(g, w, t, at),
-                (Some(g), Some(w), Tol::Fixed(t)) => assert_abs_close(g, w, t, at),
-                _ => assert_eq!(got, want, "{at}"),
-            }
-        }
-        _ => assert_eq!(got, want, "{at}"),
-    }
-}
+use walk_grounds::{Counting, DT, SPOT, TURN_FROM, TURN_TO, grounds, turned, walked};
 
 #[test]
 fn walks_match_the_fixture() -> Result<(), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-conformance-v1.json"))?;
-    let fixture: WalkFixture = serde_json::from_str(&raw)?;
-    assert_eq!(fixture.schema_version, 1);
-    let plush = Plush::read(&fs::read_to_string(
-        spec_root().join("fixtures").join(&fixture.plush),
-    )?)?;
+    let fixture = walk_fixture::read()?;
+    assert_eq!(fixture.schema_version, 2);
+    assert_eq!(fixture.plush, "neutral-plush.plush.json");
+    let plush = load_neutral_plush()?;
     assert_eq!((fixture.dt, fixture.towards), (DT, SPOT));
-    assert_eq!(
-        fixture.grounds.keys().collect::<Vec<_>>(),
-        ["kerb", "level", "ramp"]
-    );
-    let tol = fixture.tolerance;
-    let ik = fixture.ik_angle_tolerance;
+    let turn = &fixture.turn;
+    assert_eq!((turn.heading, turn.towards), (TURN_FROM, TURN_TO));
+    let names = ["kerb", "level", "ramp"];
+    assert_eq!(fixture.grounds.keys().collect::<Vec<_>>(), names);
+    for walks in [&fixture.walks, &turn.walks] {
+        assert_eq!(walks.keys().collect::<Vec<_>>(), names);
+    }
     for (name, ground) in grounds() {
+        let straight = walked(&plush, ground, fixture.steps);
         let want = fixture.walks.get(name).ok_or(name)?;
-        let got: Vec<(usize, Stance)> = walked(&plush, ground, fixture.steps)
-            .into_iter()
-            .enumerate()
-            .map(|(i, s)| (i + 1, s))
-            .filter(|(step, _)| step % fixture.every == 0)
-            .collect();
-        assert_eq!(got.len(), want.len(), "{name}");
-        for ((step, stance), w) in got.iter().zip(want) {
-            let at = format!("{name} step {step}");
-            assert_eq!(*step, w.step, "{at}");
-            let place = &stance.place.world;
-            for (g, w) in place.origin.iter().zip(w.origin) {
-                assert_close(*g, w, tol, &at);
-            }
-            for (g, w) in place
-                .rotation
-                .iter()
-                .flatten()
-                .zip(w.rotation.iter().flatten())
-            {
-                assert_close(*g, *w, tol, &at);
-            }
-            close(
-                &serde_json::to_value(&stance.pose)?,
-                &w.pose,
-                Tol::Scaled(tol),
-                ik,
-                &at,
-            );
-            assert_close(stance.ears, w.ears, tol, &at);
-            assert_close(stance.speed, w.speed, tol, &at);
-            assert_eq!(stance.arrived, w.arrived, "{at}");
-        }
+        fixture.assert_matches(name, &straight, want)?;
+        let turned = turned(&plush, ground, turn.steps);
+        let want = turn.walks.get(name).ok_or(name)?;
+        fixture.assert_matches(&format!("{name}, turning"), &turned, want)?;
     }
     Ok(())
 }
@@ -271,22 +179,4 @@ fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Result<(), Box
         }
     }
     Ok(())
-}
-
-#[test]
-#[should_panic(expected = "pose.kneeR")]
-fn ik_angle_tolerance_does_not_scale_with_large_angles() {
-    let want = serde_json::json!({ "kneeR": 123.7_f32, "legL": [-100.7_f32, 0.0_f32] });
-    let within = serde_json::json!({ "kneeR": 123.704_f32, "legL": [-100.704_f32, 0.004_f32] });
-    close(&within, &want, Tol::Scaled(1e-5), 0.005, "within");
-    let over = serde_json::json!({ "kneeR": 123.71_f32, "legL": [-100.7_f32, 0.0_f32] });
-    close(&over, &want, Tol::Scaled(1e-5), 0.005, "pose");
-}
-
-#[test]
-#[should_panic(expected = "pose.legL")]
-fn ik_array_tolerance_does_not_scale_with_large_angles() {
-    let want = serde_json::json!({ "legL": [-100.7_f32, 0.0_f32] });
-    let got = serde_json::json!({ "legL": [-100.71_f32, 0.0_f32] });
-    close(&got, &want, Tol::Scaled(1e-5), 0.005, "pose");
 }
