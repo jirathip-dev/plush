@@ -37,6 +37,9 @@ cargo test --workspace
 For a targeted run, use `cargo nextest run -p <crate> <filter>`. `./.gatekeeper/run check` runs every gate the
 changed files touch, as CI does.
 
+Line coverage (`.gatekeeper/gates/coverage.toml`) is a nightly gate that a plain `check` skips. To measure it on your host,
+run `./.gatekeeper/run check --ci --nightly --gate local/coverage`.
+
 The libraries hold no doctests and set `doctest = false`, so no empty doc-test run is paid for. To add one, remove that
 line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` fails until you do.
 
