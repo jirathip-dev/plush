@@ -155,7 +155,7 @@ fn placed(mark: &PlushRigMark, sk: &PlushRigSkeleton) -> Vec<V3> {
             .iter()
             .flat_map(|s| {
                 dirs.iter()
-                    .map(move |d| first.apply(mul(normalize([d[0] * s, d[1], d[2]]), r)))
+                    .map(move |d| first.apply(mul(normalize([s * d[0], d[1], d[2]]), r)))
             })
             .collect();
     }

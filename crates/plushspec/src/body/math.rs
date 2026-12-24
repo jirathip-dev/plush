@@ -147,3 +147,7 @@ pub(crate) fn segment(p: V2, a: V2, b: V2) -> f32 {
     let h = clamp(dot2(pa, ba) / dot2(ba, ba).max(1e-5), 0.0, 1.0);
     len2([pa[0] - ba[0] * h, pa[1] - ba[1] * h])
 }
+
+#[cfg(test)]
+#[path = "math_tests.rs"]
+mod tests;

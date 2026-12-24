@@ -3,6 +3,8 @@ mod ground;
 mod legs;
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 use crate::body::math::V3;
 use crate::gait::{GaitPose, sample_gait};
@@ -192,7 +194,8 @@ impl Walker {
 
     fn footings(&mut self, gait: &GaitPose, ground: &dyn Ground) -> Vec<Footing> {
         let lifts = [gait.foot_l_y, gait.foot_r_y];
-        let own = [self.phase.cos() > 0.0, self.phase.cos() < 0.0];
+        let cos = self.phase.cos();
+        let own = [cos.is_sign_positive(), cos.is_sign_negative()];
         let swing = [
             f32::midpoint(self.phase.sin(), 1.0),
             f32::midpoint(1.0, -self.phase.sin()),
@@ -289,5 +292,5 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 
 pub(super) fn wrap(angle: f32) -> f32 {
-    (angle + PI).rem_euclid(TAU) - PI
+    (PI + angle).rem_euclid(TAU) - PI
 }

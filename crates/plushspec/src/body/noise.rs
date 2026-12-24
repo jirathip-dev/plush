@@ -113,6 +113,6 @@ pub fn bead_eye(q: V3, n: V3, s: f32, r: f32, kind: f32, blink: f32) -> f32 {
 /// MATH §7: an eye's facing for side `s`, turned by the look offset.
 #[must_use]
 pub fn eye_dir(s: f32, base: V3, gain: [f32; 2], look: [f32; 2]) -> V3 {
-    let d = normalize([base[0] * s, base[1], base[2]]);
+    let d = normalize([s * base[0], base[1], base[2]]);
     normalize(add(d, [look[0] * gain[0], look[1] * gain[1], 0.0]))
 }

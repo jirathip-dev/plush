@@ -16,10 +16,18 @@ mod ci_toolchain;
 mod ci_workflows;
 #[path = "conformance/convert.rs"]
 mod convert;
+#[path = "conformance/convert_edges.rs"]
+mod convert_edges;
 #[path = "conformance/kernel_laws.rs"]
 mod kernel_laws;
+#[path = "conformance/kernels.rs"]
+mod kernels;
 #[path = "conformance/language.rs"]
 mod language;
+#[path = "conformance/language_edges.rs"]
+mod language_edges;
+#[path = "conformance/primitive_fields.rs"]
+mod primitive_fields;
 #[path = "conformance/property_body.rs"]
 mod property_body;
 #[path = "conformance/property_files.rs"]
@@ -30,10 +38,14 @@ mod property_motion;
 mod props;
 #[path = "conformance/refusals.rs"]
 mod refusals;
+#[path = "conformance/rig.rs"]
+mod rig;
 #[path = "conformance/schemas.rs"]
 mod schemas;
 #[path = "conformance/walk.rs"]
 mod walk;
+#[path = "conformance/walk_kernel.rs"]
+mod walk_kernel;
 #[path = "conformance/yaml.rs"]
 mod yaml;
 #[path = "conformance/yaml_flow.rs"]

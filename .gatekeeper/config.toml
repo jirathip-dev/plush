@@ -10,6 +10,13 @@ recheck = 1
 graphs = ["cargo"]
 ignore = ["docs/**", "**/*.md"]
 
+[rust.mutants]
+paths = ["crates/plushspec/src/**"]
+cap_secs = 10000
+
+[budgets]
+"rust/mutants" = 10800
+
 [docs]
 watch = [".gatekeeper/config.toml", "Cargo.toml", "spec/MATH.md"]
 

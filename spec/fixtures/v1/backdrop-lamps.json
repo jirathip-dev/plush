@@ -1,0 +1,6 @@
+{
+  "description": "The accent lamp a version 1 scene gets for its named backdrop when it is converted to version 2; no name, or one not listed, gets `other`.",
+  "studio": { "accent_pos": [-1.38, 0.52, -0.76], "accent_power": [0.0, 0.0, 0.0] },
+  "outdoor": { "accent_pos": [-1.25, 0.38, -0.58], "accent_power": [0.75, 1.74, 2.55] },
+  "other": { "accent_pos": [-1.38, 0.52, -0.76], "accent_power": [0.75, 1.74, 2.55] }
+}

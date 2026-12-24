@@ -23,14 +23,14 @@ type Step = fn(&mut Value);
     clippy::as_conversions,
     reason = "the difference of two small version numbers fits any usize, and a const needs `as`"
 )]
-const STEPS: usize = (SUPPORTED_SCHEMA_VERSION - OLDEST_CONVERTED) as usize;
+const STEPS: usize = SUPPORTED_SCHEMA_VERSION.abs_diff(OLDEST_CONVERTED) as usize;
 const PLUSH_STEPS: [Step; STEPS] = [plush_v2::step];
 const OUTFIT_STEPS: [Step; STEPS] = [outfit_v2::step];
 #[expect(
     clippy::as_conversions,
     reason = "the difference of two small version numbers fits any usize, and a const needs `as`"
 )]
-const SCENE_STEPS: [Step; (SCENE_SCHEMA_VERSION - OLDEST_SCENE_CONVERTED) as usize] =
+const SCENE_STEPS: [Step; SCENE_SCHEMA_VERSION.abs_diff(OLDEST_SCENE_CONVERTED) as usize] =
     [scene_v1::step];
 
 /// A file as the current version: its JSON, and the version it was written at (the current one: unchanged).

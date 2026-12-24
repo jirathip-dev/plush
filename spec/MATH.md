@@ -7,6 +7,10 @@ uses the formulas below. Any formula change requires bumping `schema_version` an
 §7). The core's conformance tests must match every fixture to `<= 1e-5` (§7's noise
 vectors: `noise_tolerance`).
 For §5.1's leg IK degree fields, `walk-conformance-v1.json` uses a fixed `ik_angle_tolerance` (degrees).
+Three more fixtures hold generic points worked out from this text and `BODY.md`, never by the core, so a wrong
+sign, term or branch in the core shows: `kernel-conformance-v1.json` (every operator and function, §2–4, the gait
+and §7), `rig-kernel-conformance-v1.json` (`BODY.md` §1) and `walk-kernel-conformance-v1.json` (§5.1; its
+`tolerance` is 5e-5, as a hundred `f32` steps add up).
 
 ---
 
