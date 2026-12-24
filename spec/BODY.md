@@ -42,6 +42,16 @@ optional and defaults to the stand (`view` 30, `splay` 22, `armL` [-52, -14], `a
 "open", the rest 0 or false). A pose library is a `{ "name": pose }` file (`pose.schema.json`). Two poses
 blend field by field (`a + (b - a)·t`); booleans and `eyes` take the nearer pose's value.
 
+A **cycle** is up to three poses of one library: `name`, its `name.swing` and its `name.bob`. At phase `p`
+(radians) each number is `n + (swing.n - n)·sin p + (bob.n - n)·cos p`, but `y` takes `|sin p|`, so a hop leaves
+the ground on both halves. A key the library leaves out moves nothing, and the text and booleans are `name`'s.
+`neutral-poses.poses.json` holds the neutral activities (`activity.*`) as cycles and the neutral
+expressions (`expression.*`) as portrait stills, whose `eyes` and `mouth` an activity wears.
+
+An **overlay** adds a gait (MATH.md §5) and idle life, `breath` and `sway` in [-1, 1], to a pose:
+`y += pelvis_y_offset + 0.018·breath`, `roll += torso_roll + 1.8·sway`, `armL[0] += arm_l_swing`,
+`armR[0] += arm_r_swing`, `tail += tail_yaw + 5·sway` (the gait's radians to degrees).
+
 ## 3. The body language
 
 A recipe's `body` is evaluated at one point `p`, in the figure's own space (after the host's placement

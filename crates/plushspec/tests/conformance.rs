@@ -28,6 +28,8 @@ mod kernels;
 mod language;
 #[path = "conformance/language_edges.rs"]
 mod language_edges;
+#[path = "conformance/overlay.rs"]
+mod overlay;
 #[path = "conformance/primitive_fields.rs"]
 mod primitive_fields;
 #[path = "conformance/property_body.rs"]

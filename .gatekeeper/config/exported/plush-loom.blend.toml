@@ -1,1 +1,1 @@
-"crates/plush-loom/src/blend.rs" = "public pose blender and idle or gait overlay consumed by Rust hosts"
+"crates/plush-loom/src/blend.rs" = "public pose blender consumed by Rust hosts"

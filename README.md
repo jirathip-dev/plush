@@ -27,7 +27,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
-- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), samples idle life (`idle.rs`) and the gait by distance walked (`gait.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
+- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
@@ -48,6 +48,13 @@ using a result after eviction or `clear()`. For continuously changing motion use
 cargo test --workspace
 ./.gatekeeper/run check
 ```
+
+## Activities, idle and gait
+
+`activity_pose(activity, expression, phase)` plays a cycle of `spec/fixtures/neutral-poses.poses.json` (BODY.md §2):
+change a pose there, not in Rust. A host plays its own library with `plushspec::cycle(&library, name, phase)`.
+`overlay(&pose, &walking_pose(&gait, distance, weight), Idle::sample(seconds, phase))` lays the walk's swing, breath
+and sway over any pose. `FootedWalker` joins the activities to `plushspec::walk::Walker`, which plants the feet.
 
 ## One-shot gestures
 

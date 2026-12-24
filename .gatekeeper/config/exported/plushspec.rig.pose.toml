@@ -1,1 +1,1 @@
-"crates/plushspec/src/rig/pose.rs" = "public pose library reader and blend for Rust hosts"
+"crates/plushspec/src/rig/pose.rs" = "public pose library reader, blend and cycle for Rust hosts"

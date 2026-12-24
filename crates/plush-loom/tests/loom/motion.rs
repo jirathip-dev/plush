@@ -1,10 +1,6 @@
-use plush_loom::{
-    Activity, Expression, FootedWalker, Idle, PoseBlender, SurfaceQuery, activity_pose,
-    compose_pose, walking_pose,
-};
+use plush_loom::{Activity, Expression, FootedWalker, PoseBlender, SurfaceQuery, activity_pose};
 use plushspec::walk::Ground;
 
-use crate::articulation::still;
 use crate::{Result, plush};
 
 const DT: f32 = 1.0 / 30.0;
@@ -81,22 +77,26 @@ fn blending_holds_on_bad_time_and_moves_monotonically() {
 }
 
 #[test]
-fn compose_pose_overlays_gait_and_idle_channels() -> Result {
-    let plush = plush()?;
-    let base = activity_pose(Activity::Walk, Expression::Focused, 0.0);
-    let rest = walking_pose(&plush.spec().gait, 0.0, 0.0);
-    assert_eq!(compose_pose(&base, &rest, still(0.0)), base);
-    let stride = walking_pose(&plush.spec().gait, 0.1, 1.0);
-    let live = Idle {
-        breath: 1.0,
-        blink: 0.0,
-        sway: 1.0,
+fn a_walker_tilts_its_feet_to_the_slope_and_wears_the_expression() -> Result {
+    let mut walker = FootedWalker::new(&plush()?, [0.0; 2], 0.0);
+    let ground = SurfaceQuery::new(|x, z| (0.2 * z + 0.05 * x, [0.05, 0.2]));
+    let mut step = |activity| {
+        walker.step(
+            0.05,
+            Some([0.0, 2.0]),
+            activity,
+            Expression::Focused,
+            &ground,
+        )
     };
-    let out = compose_pose(&base, &stride, live);
-    assert!((out.y - base.y).abs() > 1e-4);
-    assert!((out.roll - base.roll).abs() > 1e-3);
-    assert!((out.tail - base.tail).abs() > 1e-3);
-    assert!((out.arm_l[0] - base.arm_l[0]).abs() + (out.arm_r[0] - base.arm_r[0]).abs() > 1e-3);
-    assert_eq!(out.eyes, base.eyes);
+    for _ in 0..30 {
+        step(Activity::Walk);
+    }
+    let walking = step(Activity::Walk);
+    assert!(walking.place.world.origin[1] > 0.05);
+    assert!(walking.pose.ankle_l.abs() > 1.0);
+    assert_eq!(walking.pose.eyes, "narrow");
+    let asleep = step(Activity::Sleep);
+    assert_eq!((asleep.pose.leg_l, asleep.pose.ankle_l), ([0.0; 2], 0.0));
     Ok(())
 }

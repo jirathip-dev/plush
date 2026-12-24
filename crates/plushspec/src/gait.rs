@@ -1,4 +1,5 @@
 use crate::types::PlushGait;
+use std::f32::consts::TAU;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GaitPose {
@@ -46,4 +47,23 @@ pub fn sample_gait(gait: &PlushGait, phase: f32, speed: f32) -> GaitPose {
         ear_bounce,
         tail_yaw,
     }
+}
+
+/// Where path distance `distance` falls in the four-stride cycle of a walk, in [0, 1); invalid input is 0.
+#[must_use]
+pub fn gait_fraction(gait: &PlushGait, distance: f32) -> f32 {
+    let cycle = 4.0 * gait.stride_length;
+    if cycle.is_finite() && cycle > 0.0 && distance.is_finite() {
+        distance.rem_euclid(cycle) / cycle
+    } else {
+        0.0
+    }
+}
+
+/// The gait after path `distance` in rig units; an invalid `weight` or a gait with no stride stands.
+#[must_use]
+pub fn walking_pose(gait: &PlushGait, distance: f32, weight: f32) -> GaitPose {
+    let walks = weight.is_finite() && gait.stride_length > 0.0;
+    let phase = gait_fraction(gait, distance) * TAU;
+    sample_gait(gait, phase, if walks { weight } else { 0.0 })
 }

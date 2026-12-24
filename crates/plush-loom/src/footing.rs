@@ -86,37 +86,3 @@ impl FootedWalker {
         self.blender.pose()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn footed_walker_plants_feet_on_sloped_surface() {
-        let json = include_str!("../../../spec/fixtures/neutral-plush.plush.json");
-        let Ok(plush) = Plush::read(json) else {
-            return;
-        };
-        let mut walker = FootedWalker::new(&plush, [0.0, 0.0], 0.0);
-        let slope = SurfaceQuery::new(|x, z| (0.2 * z + 0.05 * x, [0.05, 0.2]));
-        let mut stance = walker.step(
-            0.05,
-            Some([0.0, 2.0]),
-            Activity::Walk,
-            Expression::Focused,
-            &slope,
-        );
-        for _ in 0..30 {
-            stance = walker.step(
-                0.05,
-                Some([0.0, 2.0]),
-                Activity::Walk,
-                Expression::Focused,
-                &slope,
-            );
-        }
-        assert!(stance.place.world.origin[1] > 0.05);
-        assert!(stance.pose.ankle_l.abs() > 1.0);
-        assert_eq!(stance.pose.eyes, "narrow");
-    }
-}

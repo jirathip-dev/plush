@@ -57,11 +57,7 @@ impl Default for Look {
     fn default() -> Self {
         Self {
             face: Face::default(),
-            idle: Idle {
-                breath: 0.0,
-                blink: 0.0,
-                sway: 0.0,
-            },
+            idle: Idle::default(),
             ear_bounce: 0.0,
             wing_spread: 0.0,
         }

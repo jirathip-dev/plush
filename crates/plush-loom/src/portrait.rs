@@ -2,7 +2,7 @@ use loom_render::Vec3;
 use plushspec::PlushRigPose;
 
 use crate::articulated::extent;
-use crate::{Activity, BodyShape, Expression, Look, PartSlot, activity_pose};
+use crate::{BodyShape, Expression, Look, PartSlot};
 
 const TURN: f32 = 0.32;
 const RISE: f32 = 0.08;
@@ -84,15 +84,5 @@ fn framed(shape: &BodyShape, pose: &PlushRigPose, axes: [Vec3; 3]) -> Vec<(Vec3,
 /// A standing still with a head tilt that suits `expression`, to draw with [`Expression::face`].
 #[must_use]
 pub fn portrait_pose(expression: Expression) -> PlushRigPose {
-    let mut pose = activity_pose(Activity::Idle, expression, 0.0);
-    (pose.head, pose.lean) = match expression {
-        Expression::Neutral => ([0.0, 4.0, 0.0], 0.0),
-        Expression::Focused => ([6.0, 0.0, 0.0], 5.0),
-        Expression::Happy => ([-5.0, 4.0, 7.0], 0.0),
-        Expression::Alert => ([-6.0, 0.0, 0.0], -4.0),
-        Expression::Tired => ([12.0, 6.0, 6.0], 5.0),
-        Expression::Strain => ([9.0, -5.0, -6.0], 7.0),
-        Expression::Sleepy => ([15.0, 0.0, 12.0], 4.0),
-    };
-    pose
+    expression.still()
 }

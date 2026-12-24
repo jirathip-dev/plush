@@ -1,5 +1,3 @@
-use plushspec::PlushGait;
-
 /// The foot a footfall belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Foot {
@@ -46,22 +44,11 @@ pub fn marks_crossed(marks: &[Mark], from: f32, to: f32) -> impl Iterator<Item =
     })
 }
 
-/// The biped walk's footfalls as fractions of [`gait_fraction`].
+/// The biped walk's footfalls as fractions of [`crate::gait_fraction`].
 #[must_use]
 pub const fn walk_marks() -> [Mark; 2] {
     [
         Mark::new(Cue::Footfall(Foot::Left), 0.25),
         Mark::new(Cue::Footfall(Foot::Right), 0.75),
     ]
-}
-
-/// Where path distance `distance` falls in the cycle [`crate::walking_pose`] draws, in [0, 1).
-#[must_use]
-pub fn gait_fraction(gait: &PlushGait, distance: f32) -> f32 {
-    let cycle = 4.0 * gait.stride_length;
-    if cycle.is_finite() && cycle > 0.0 && distance.is_finite() {
-        distance.rem_euclid(cycle) / cycle
-    } else {
-        0.0
-    }
 }

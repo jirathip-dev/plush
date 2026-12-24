@@ -9,7 +9,7 @@ mod tests;
 use crate::body::math::V3;
 use crate::gait::{GaitPose, sample_gait};
 use crate::plush::Plush;
-use crate::rig::{Frame, Placement, PlushRigPose, ry};
+use crate::rig::{Frame, Idle, Placement, PlushRigPose, overlay, ry};
 use crate::types::PlushGait;
 use foot::{Foot, Footing};
 use legs::Legs;
@@ -187,7 +187,7 @@ impl Walker {
         ground: &dyn Ground,
     ) -> (PlushRigPose, f32) {
         let footings = self.footings(gait, ground);
-        let mut pose = swung(asked, gait);
+        let mut pose = overlay(asked, gait, Idle::default());
         let height = self.stand(&mut pose, &footings);
         (pose, height)
     }
@@ -265,16 +265,6 @@ impl Walker {
         }
         base - drop
     }
-}
-
-fn swung(asked: &PlushRigPose, gait: &GaitPose) -> PlushRigPose {
-    let mut pose = asked.clone();
-    pose.y += gait.pelvis_y_offset;
-    pose.roll += gait.torso_roll.to_degrees();
-    pose.arm_l[0] += gait.arm_l_swing.to_degrees();
-    pose.arm_r[0] += gait.arm_r_swing.to_degrees();
-    pose.tail += gait.tail_yaw.to_degrees();
-    pose
 }
 
 fn tilt(slope: [f32; 2], heading: f32) -> f32 {

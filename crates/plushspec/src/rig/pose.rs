@@ -119,31 +119,65 @@ pub fn pose_library(input: &str) -> Result<BTreeMap<String, PlushRigPose>, serde
 /// Blends `a` toward `b` by `t` (BODY.md §2).
 #[must_use]
 pub fn blend(a: &PlushRigPose, b: &PlushRigPose, t: f32) -> PlushRigPose {
-    let f = |from: f32, to: f32| from + (to - from) * t;
-    let mut out = if t < 0.5 { a.clone() } else { b.clone() };
-    out.view = f(a.view, b.view);
-    out.y = f(a.y, b.y);
-    out.lean = f(a.lean, b.lean);
-    out.roll = f(a.roll, b.roll);
-    out.splay = f(a.splay, b.splay);
-    out.head = [0, 1, 2].map(|i| {
-        f(
-            a.head.get(i).copied().unwrap_or(0.0),
-            b.head.get(i).copied().unwrap_or(0.0),
-        )
-    });
-    let pair = |from: [f32; 2], to: [f32; 2]| [f(from[0], to[0]), f(from[1], to[1])];
-    out.arm_l = pair(a.arm_l, b.arm_l);
-    out.arm_r = pair(a.arm_r, b.arm_r);
-    out.leg_l = pair(a.leg_l, b.leg_l);
-    out.leg_r = pair(a.leg_r, b.leg_r);
-    out.ankle_l = f(a.ankle_l, b.ankle_l);
-    out.ankle_r = f(a.ankle_r, b.ankle_r);
-    out.tail = f(a.tail, b.tail);
-    out.elbow_l = f(a.elbow_l, b.elbow_l);
-    out.elbow_r = f(a.elbow_r, b.elbow_r);
-    out.knee_l = f(a.knee_l, b.knee_l);
-    out.knee_r = f(a.knee_r, b.knee_r);
-    out.squash = f(a.squash, b.squash);
+    let nearer = if t < 0.5 { a } else { b };
+    let mut out = PlushRigPose {
+        label: nearer.label.clone(),
+        eyes: nearer.eyes.clone(),
+        tongue: nearer.tongue,
+        mouth: nearer.mouth,
+        chalky: nearer.chalky,
+        lie: nearer.lie,
+        ..a.clone()
+    };
+    shift(&mut out, a, b, t);
     out
+}
+
+/// The library's cycle `name` between its `.swing` and `.bob` at `phase` radians (BODY.md §2); invalid phase is 0.
+#[must_use]
+pub fn cycle(
+    library: &BTreeMap<String, PlushRigPose>,
+    name: &str,
+    phase: f32,
+) -> Option<PlushRigPose> {
+    let mid = library.get(name)?;
+    let phase = if phase.is_finite() { phase } else { 0.0 };
+    let (sin, cos) = phase.sin_cos();
+    let mut pose = mid.clone();
+    if let Some(swing) = library.get(&format!("{name}.swing")) {
+        shift(&mut pose, mid, swing, sin);
+        pose.y = mid.y + (swing.y - mid.y) * sin.abs();
+    }
+    if let Some(bob) = library.get(&format!("{name}.bob")) {
+        shift(&mut pose, mid, bob, cos);
+    }
+    Some(pose)
+}
+
+fn shift(pose: &mut PlushRigPose, from: &PlushRigPose, to: &PlushRigPose, t: f32) {
+    let add = |x: &mut f32, a: f32, b: f32| *x += (b - a) * t;
+    add(&mut pose.view, from.view, to.view);
+    add(&mut pose.y, from.y, to.y);
+    add(&mut pose.lean, from.lean, to.lean);
+    add(&mut pose.roll, from.roll, to.roll);
+    add(&mut pose.splay, from.splay, to.splay);
+    for ((x, a), b) in pose.head.iter_mut().zip(from.head).zip(to.head) {
+        add(x, a, b);
+    }
+    let pair = |x: &mut [f32; 2], a: [f32; 2], b: [f32; 2]| {
+        add(&mut x[0], a[0], b[0]);
+        add(&mut x[1], a[1], b[1]);
+    };
+    pair(&mut pose.arm_l, from.arm_l, to.arm_l);
+    pair(&mut pose.arm_r, from.arm_r, to.arm_r);
+    pair(&mut pose.leg_l, from.leg_l, to.leg_l);
+    pair(&mut pose.leg_r, from.leg_r, to.leg_r);
+    add(&mut pose.ankle_l, from.ankle_l, to.ankle_l);
+    add(&mut pose.ankle_r, from.ankle_r, to.ankle_r);
+    add(&mut pose.tail, from.tail, to.tail);
+    add(&mut pose.elbow_l, from.elbow_l, to.elbow_l);
+    add(&mut pose.elbow_r, from.elbow_r, to.elbow_r);
+    add(&mut pose.knee_l, from.knee_l, to.knee_l);
+    add(&mut pose.knee_r, from.knee_r, to.knee_r);
+    add(&mut pose.squash, from.squash, to.squash);
 }

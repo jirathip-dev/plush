@@ -21,11 +21,12 @@ pub use body::posed::PosedBody;
 pub use body::resolve::ResolvedBody;
 pub use body::sample::{BodyChannels, BodySample, Surface};
 pub use body::typing::BodyType;
-pub use gait::{GaitPose, sample_gait};
+pub use gait::{GaitPose, gait_fraction, sample_gait, walking_pose};
 pub use plush::Plush;
 pub use prop::Prop;
 pub use rig::{
-    Frame, Placement, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library,
+    Frame, Idle, Placement, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, cycle, overlay,
+    pose_library,
 };
 pub use sdf::{
     LightingInput, LightingResult, Vec3, aces_film, evaluate_plush_lighting, evaluate_primitive,

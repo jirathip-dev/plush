@@ -3,6 +3,7 @@ mod bake;
 mod cache;
 mod clearance;
 mod gesture;
+mod library;
 mod loadout;
 mod marks;
 mod motion;

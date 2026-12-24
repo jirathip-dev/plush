@@ -2,12 +2,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod frame;
+mod overlay;
 mod pose;
 mod skeleton;
 
 pub(crate) use frame::mat_vec;
 pub use frame::{Frame, M3, euler, rx, ry, rz};
-pub use pose::{PlushRigPose, blend, pose_library};
+pub use overlay::{Idle, overlay};
+pub use pose::{PlushRigPose, blend, cycle, pose_library};
 pub use skeleton::PlushRigSkeleton;
 
 /// Where the figure stands in the world: the host's, or the walker's.

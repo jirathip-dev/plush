@@ -24,9 +24,8 @@ pub const EXPRESSIONS: [Expression; 7] = [
 ];
 pub fn still(blink: f32) -> Idle {
     Idle {
-        breath: 0.0,
         blink,
-        sway: 0.0,
+        ..Idle::default()
     }
 }
 

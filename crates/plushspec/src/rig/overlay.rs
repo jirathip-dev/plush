@@ -1,5 +1,8 @@
-/// Normalized motion channels for a resting figure.
-#[derive(Clone, Copy, Debug, PartialEq)]
+use super::PlushRigPose;
+use crate::gait::GaitPose;
+
+/// Normalized motion channels for a resting figure; the default is still.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Idle {
     pub breath: f32,
     pub blink: f32,
@@ -26,26 +29,14 @@ impl Idle {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn deterministic_channels_are_bounded() {
-        for i in 0..800_i16 {
-            let t = f32::from(i) * 0.01;
-            let idle = Idle::sample(t, 0.2);
-            assert_eq!(idle, Idle::sample(t, 0.2));
-            assert!(
-                idle.breath.abs() <= 1.0
-                    && idle.sway.abs() <= 1.0
-                    && (0.0..=1.0).contains(&idle.blink)
-            );
-        }
-        assert!(Idle::sample(2.3, 0.0).blink > 0.99);
-        assert_ne!(Idle::sample(1.0, 0.0), Idle::sample(1.0, 0.5));
-        assert_eq!(
-            Idle::sample(f32::NAN, f32::INFINITY),
-            Idle::sample(0.0, 0.0)
-        );
-    }
+/// Lays a gait's bob and swing and a resting figure's breath and sway over `base` (BODY.md §2).
+#[must_use]
+pub fn overlay(base: &PlushRigPose, gait: &GaitPose, idle: Idle) -> PlushRigPose {
+    let mut pose = base.clone();
+    pose.y += gait.pelvis_y_offset + idle.breath * 0.018;
+    pose.roll += gait.torso_roll.to_degrees() + idle.sway * 1.8;
+    pose.arm_l[0] += gait.arm_l_swing.to_degrees();
+    pose.arm_r[0] += gait.arm_r_swing.to_degrees();
+    pose.tail += gait.tail_yaw.to_degrees() + idle.sway * 5.0;
+    pose
 }

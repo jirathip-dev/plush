@@ -77,7 +77,7 @@ fn resting_height(shape: &BodyShape, pose: &PlushRigPose) -> f32 {
     let look = Look {
         idle: Idle {
             breath: 1.0,
-            ..Look::default().idle
+            ..Idle::default()
         },
         ..Look::default()
     };
