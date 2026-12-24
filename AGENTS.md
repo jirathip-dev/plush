@@ -37,6 +37,10 @@ cargo test --workspace
 For a targeted run, use `cargo nextest run -p <crate> <filter>`. `./.gatekeeper/run check` runs every gate the
 changed files touch, as CI does.
 
+Property tests (`proptest`) live in `property_*` modules, as `rust/proptest` runs only tests with `prop` in their path:
+256 cases a PR, 10000 a night. `every_property_test_is_in_a_module_the_gate_runs` fails for one that lives elsewhere.
+Commit the `.proptest-regressions` file a failure leaves beside its test, with the fix.
+
 Line coverage (`.gatekeeper/gates/coverage.toml`) is a nightly gate that a plain `check` skips. To measure it on your host,
 run `./.gatekeeper/run check --ci --nightly --gate local/coverage`.
 

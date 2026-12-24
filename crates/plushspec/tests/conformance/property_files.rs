@@ -5,7 +5,7 @@ use plushspec::{
     SceneSpec, pose_library,
 };
 use proptest::prelude::*;
-use proptest::test_runner::{RngSeed, TestCaseError};
+use proptest::test_runner::{FileFailurePersistence, RngSeed, TestCaseError};
 use serde_json::{Value, json};
 use std::fs;
 
@@ -23,7 +23,9 @@ const FILES: [(&str, u32, Convert); 6] = [
 pub(super) fn config(cases: u32) -> ProptestConfig {
     ProptestConfig {
         cases,
-        failure_persistence: None,
+        failure_persistence: Some(Box::new(FileFailurePersistence::WithSource(
+            "proptest-regressions",
+        ))),
         rng_seed: RngSeed::Fixed(77),
         ..ProptestConfig::default()
     }

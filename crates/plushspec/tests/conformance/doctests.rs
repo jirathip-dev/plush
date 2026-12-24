@@ -3,7 +3,7 @@ use crate::ci_workflows::repo_root;
 use serde_json::Value;
 use std::error::Error;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn may_hold_a_doctest(line: &str) -> bool {
     let line = line.trim_start();
@@ -16,16 +16,24 @@ fn may_hold_a_doctest(line: &str) -> bool {
         && (line.starts_with("/**") || line.starts_with("/*!") || bare.contains("doc="))
 }
 
-fn doctests_under(dir: &Path, found: &mut Vec<String>) -> Result<(), Box<dyn Error>> {
+pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut found = Vec::new();
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
         if path.is_dir() {
-            doctests_under(&path, found)?;
+            found.extend(rust_files(&path)?);
         } else if path.extension().is_some_and(|e| e == "rs") {
-            for (at, line) in fs::read_to_string(&path)?.lines().enumerate() {
-                if may_hold_a_doctest(line) {
-                    found.push(format!("{}:{}: {line}", path.display(), at + 1));
-                }
+            found.push(path);
+        }
+    }
+    Ok(found)
+}
+
+fn doctests_under(dir: &Path, found: &mut Vec<String>) -> Result<(), Box<dyn Error>> {
+    for path in rust_files(dir)? {
+        for (at, line) in fs::read_to_string(&path)?.lines().enumerate() {
+            if may_hold_a_doctest(line) {
+                found.push(format!("{}:{}: {line}", path.display(), at + 1));
             }
         }
     }

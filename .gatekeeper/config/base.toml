@@ -8,6 +8,9 @@ recheck = 1
 graphs = ["cargo"]
 ignore = ["docs/**", "**/*.md"]
 
+[rust.proptest]
+paths = ["crates/plushspec/**", "spec/fixtures/**"]
+
 [rust.mutants]
 paths = ["crates/plushspec/src/**"]
 cap_secs = 10000

@@ -1,8 +1,6 @@
-use super::property_files::{config, fail};
 use super::spec_root;
 use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose};
-use proptest::prelude::*;
 use serde_json::Value;
 use std::error::Error;
 use std::fs;
@@ -10,7 +8,7 @@ use std::fs;
 const DT: f32 = 1.0 / 60.0;
 const HELD: f32 = 1e-4;
 
-fn plush(stride: f32, pace: f32) -> Result<Plush, Box<dyn Error>> {
+pub(super) fn plush(stride: f32, pace: f32) -> Result<Plush, Box<dyn Error>> {
     let raw = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
     let mut tree: Value = serde_json::from_str(&raw)?;
     let gait = tree.pointer_mut("/gait").and_then(Value::as_object_mut);
@@ -20,18 +18,18 @@ fn plush(stride: f32, pace: f32) -> Result<Plush, Box<dyn Error>> {
     Ok(Plush::read(&tree.to_string())?)
 }
 
-struct Straight {
+pub(super) struct Straight {
     plush: Plush,
     walker: Walker,
     heading: f32,
     held: [Option<[f32; 2]>; 2],
-    slid: f32,
+    pub(super) slid: f32,
     landings: usize,
     lowest_hip: f32,
 }
 
 impl Straight {
-    fn new(plush: Plush, heading: f32) -> Self {
+    pub(super) fn new(plush: Plush, heading: f32) -> Self {
         Self {
             walker: Walker::new(&plush, [0.0; 2], heading),
             plush,
@@ -43,7 +41,7 @@ impl Straight {
         }
     }
 
-    fn step(&mut self, dt: f32, ahead: Option<f32>) -> Stance {
+    pub(super) fn step(&mut self, dt: f32, ahead: Option<f32>) -> Stance {
         let (sin, cos) = self.heading.sin_cos();
         let pose = PlushRigPose::default();
         let walk = Walk {
@@ -142,32 +140,4 @@ fn a_figure_with_no_stride_keeps_its_standing_foot_under_it() -> Result<(), Box<
         assert!((now - rest).abs() < 0.1, "{now} not {rest}");
     }
     Ok(())
-}
-
-proptest! {
-    #![proptest_config(config(48))]
-
-    #[test]
-    fn planted_feet_stay_put_on_any_walk_that_faces_its_spot(
-        stride in 0.08_f32..0.2,
-        pace in 0.3_f32..1.0,
-        heading in -3.0_f32..3.0,
-        asks in prop::collection::vec((prop::option::of(0.0_f32..1.5), 1_usize..60), 2..8),
-        ticks in prop::collection::vec(0.0_f32..0.04, 60),
-    ) {
-        let mut walk = Straight::new(plush(stride, pace).map_err(fail)?, heading);
-        let mut ticks = ticks.iter().cycle();
-        for (further, steps) in asks {
-            let (sin, cos) = heading.sin_cos();
-            let [x, _, z] = walk.step(0.0, None).place.world.origin;
-            let spot = further.map(|far| x * sin + z * cos + 0.1 + far);
-            for dt in ticks.by_ref().take(steps) {
-                if walk.step(*dt, spot).arrived {
-                    break;
-                }
-            }
-        }
-        let slid = walk.slid;
-        prop_assert!(slid <= 1e-3, "a planted foot slid {}", slid);
-    }
 }

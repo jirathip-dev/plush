@@ -22,6 +22,8 @@ mod convert;
 mod convert_edges;
 #[path = "conformance/doctests.rs"]
 mod doctests;
+#[path = "conformance/gate_paths.rs"]
+mod gate_paths;
 #[path = "conformance/kernel_laws.rs"]
 mod kernel_laws;
 #[path = "conformance/kernels.rs"]
@@ -42,6 +44,8 @@ mod property_body;
 mod property_files;
 #[path = "conformance/property_motion.rs"]
 mod property_motion;
+#[path = "conformance/property_walk_feet.rs"]
+mod property_walk_feet;
 #[path = "conformance/props.rs"]
 mod props;
 #[path = "conformance/refusals.rs"]
