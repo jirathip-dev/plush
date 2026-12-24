@@ -1,7 +1,8 @@
-mod calls;
+mod builtins;
 mod code;
 pub mod expr;
 mod inputs;
+pub mod ir;
 mod lower;
 pub(crate) mod math;
 pub mod model;

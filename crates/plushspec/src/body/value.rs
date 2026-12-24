@@ -13,21 +13,18 @@ pub enum Value {
 }
 
 impl Value {
-    pub(crate) fn components(self) -> Vec<f32> {
+    pub(crate) fn components(&self) -> &[f32] {
         match self {
-            Self::F(x) => vec![x],
-            Self::V2(v) => v.to_vec(),
-            Self::V3(v) => v.to_vec(),
-            Self::B(b) => vec![if b { 1.0 } else { 0.0 }],
+            Self::F(x) => core::slice::from_ref(x),
+            Self::V2(v) => v,
+            Self::V3(v) => v,
+            Self::B(true) => &[1.0],
+            Self::B(false) => &[0.0],
         }
     }
 
     pub(crate) fn width(self) -> usize {
-        match self {
-            Self::F(_) | Self::B(_) => 1,
-            Self::V2(_) => 2,
-            Self::V3(_) => 3,
-        }
+        self.components().len()
     }
 
     pub(crate) fn from_components(c: &[f32]) -> Result<Self, BodyError> {
@@ -40,12 +37,9 @@ impl Value {
     }
 
     pub(crate) fn lanes(self) -> Lanes {
-        match self {
-            Self::F(x) => [x; 3],
-            Self::V2([x, y]) => [x, y, 0.0],
-            Self::V3(v) => v,
-            Self::B(b) => flag(b),
-        }
+        let one = self.width() == 1;
+        let at = |i| self.components().get(if one { 0 } else { i }).copied();
+        [0, 1, 2].map(|i| at(i).unwrap_or(0.0))
     }
 }
 

@@ -1,0 +1,1 @@
+"crates/plushspec/src/body/builtins.rs" = "public table of the functions and operators, each with its WGSL, for a host's shader writer"

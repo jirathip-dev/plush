@@ -1,5 +1,5 @@
 use super::sample::BodyChannels;
-use super::typing::{BONES, BodyType, CHANNELS, JOINTS, PALETTE};
+use super::typing::{BONES, BodyType, CHANNELS, JOINTS, PALETTE, PROP_NAMES};
 use super::value::Value;
 use crate::rig::PlushRigSkeleton;
 use crate::types::PlushPalette;
@@ -23,9 +23,7 @@ pub(crate) fn figure_names() -> Vec<(String, BodyType)> {
 }
 
 pub(crate) fn prop_names() -> Vec<(String, BodyType)> {
-    [("p", BodyType::Vec3), ("time_of_day", BodyType::Float)]
-        .map(|(n, t)| (n.to_string(), t))
-        .to_vec()
+    PROP_NAMES.map(|(n, t)| (n.to_string(), t)).to_vec()
 }
 
 pub(crate) fn posed_bones() -> impl Iterator<Item = &'static str> {

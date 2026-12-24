@@ -1,4 +1,4 @@
-use crate::body::math;
+use crate::body::math::{self, clamp};
 use crate::types::{PlushPrimitive, PrimitiveKind};
 use core::ops::Sub;
 
@@ -26,12 +26,12 @@ impl Vec3 {
 
     #[must_use]
     pub fn mul_scalar(self, s: f32) -> Self {
-        Self::new(self.x * s, self.y * s, self.z * s)
+        Self::from_array(math::scale(self.into(), s))
     }
 
     #[must_use]
     pub fn dot(self, rhs: Self) -> f32 {
-        self.x * rhs.x + self.y * rhs.y + self.z * rhs.z
+        math::dot(self.into(), rhs.into())
     }
 
     #[must_use]
@@ -56,7 +56,7 @@ impl Sub for Vec3 {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
-        Self::new(self.x - rhs.x, self.y - rhs.y, self.z - rhs.z)
+        Self::from_array(math::sub(self.into(), rhs.into()))
     }
 }
 
@@ -65,11 +65,10 @@ pub fn smin(a: f32, b: f32, k: f32) -> f32 {
     if k <= 0.0 {
         return a.min(b);
     }
-    let h = (0.5 + 0.5 * (b - a) / k).clamp(0.0, 1.0);
+    let h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     mix(b, a, h) - k * h * (1.0 - h)
 }
 
-#[must_use]
 fn mix(x: f32, y: f32, t: f32) -> f32 {
     x * (1.0 - t) + y * t
 }
@@ -100,7 +99,7 @@ pub fn sd_round_box(p: Vec3, half_extents: Vec3, radius: f32) -> f32 {
 pub fn sd_capsule(point: Vec3, start: Vec3, end: Vec3, radius: f32) -> f32 {
     let pa = point - start;
     let ba = end - start;
-    let factor = (pa.dot(ba) / ba.dot(ba).max(1e-5)).clamp(0.0, 1.0);
+    let factor = clamp(pa.dot(ba) / ba.dot(ba).max(1e-5), 0.0, 1.0);
     (pa - ba.mul_scalar(factor)).length() - radius
 }
 
@@ -185,36 +184,14 @@ pub fn evaluate_plush_lighting(input: &LightingInput) -> LightingResult {
     let hemi = 0.68 + 0.32 * n.y;
     let fresnel = (1.0 - n.dot(v).clamp(0.0, 1.0)).powf(2.5);
 
-    let channel = |a_c: f32, k_c: f32, amb_c: f32, r_c: f32| -> f32 {
-        a_c * (k_c * diff_key + amb_c * hemi) * input.ao
-            + mix(a_c, r_c, 0.50) * fresnel * input.rim_strength * input.ao
+    let each = |channel: &dyn Fn(fn(Vec3) -> f32) -> f32| {
+        Vec3::new(channel(|v| v.x), channel(|v| v.y), channel(|v| v.z))
     };
-
-    let linear = Vec3::new(
-        channel(
-            af.x,
-            input.key_color.x,
-            input.ambient_color.x,
-            input.rim_color.x,
-        ),
-        channel(
-            af.y,
-            input.key_color.y,
-            input.ambient_color.y,
-            input.rim_color.y,
-        ),
-        channel(
-            af.z,
-            input.key_color.z,
-            input.ambient_color.z,
-            input.rim_color.z,
-        ),
-    );
-    let inv_gamma = 1.0 / 2.2;
-    let srgb = Vec3::new(
-        aces_film(linear.x).powf(inv_gamma),
-        aces_film(linear.y).powf(inv_gamma),
-        aces_film(linear.z).powf(inv_gamma),
-    );
+    let linear = each(&|of| {
+        let lit = of(input.key_color) * diff_key + of(input.ambient_color) * hemi;
+        let rim = mix(of(af), of(input.rim_color), 0.50) * fresnel * input.rim_strength;
+        of(af) * lit * input.ao + rim * input.ao
+    });
+    let srgb = each(&|of| aces_film(of(linear)).powf(1.0 / 2.2));
     LightingResult { linear, srgb }
 }

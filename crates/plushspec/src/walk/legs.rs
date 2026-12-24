@@ -1,5 +1,5 @@
 use super::{V3, wrap};
-use crate::body::math::dot;
+use crate::body::math::{add, dot, length};
 use crate::rig::PlushRigSpec;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,12 +30,7 @@ impl Legs {
     }
 
     pub(super) fn reach(&self) -> f32 {
-        let p = [
-            self.knee[0] + self.ankle[0],
-            self.knee[1] + self.ankle[1],
-            self.knee[2] + self.ankle[2],
-        ];
-        dot(p, p).sqrt()
+        length(add(self.knee, self.ankle))
     }
 
     pub(super) fn drop(&self, hip: V3, ankle: V3) -> f32 {

@@ -58,6 +58,32 @@ fn a_scene_placing_a_prop_not_given_is_prop_missing() -> Result {
 }
 
 #[test]
+fn a_prop_without_eye_channels_draws_an_open_eye_looking_ahead() -> Result {
+    let eyed = |d: &str| -> Result<Prop> {
+        let from = "\"d\": \"box\"";
+        let block = fixture("neutral-block.prop.json")?;
+        assert!(block.contains(from));
+        Ok(Prop::read(
+            &block.replace(from, &format!("\"d\": \"{d}\"")),
+        )?)
+    };
+    let ahead = "vec3(0.0, 0.0, 1.0)";
+    let eye = eyed(&format!(
+        "bead_eye(p, eye_dir(1.0, {ahead}, vec2(1.0, 1.0)), 1.0, 0.1)"
+    ))?;
+    let ball = eyed("ellipsoid(p, vec3(0.1, 0.1, 0.1))")?;
+    for p in [[0.3, 0.0, 0.0], [0.05, 0.02, 0.01], [-0.2, 0.4, 0.3]] {
+        let [eye, ball] = [eye.sample(p, 0.0)?, ball.sample(p, 0.0)?];
+        close(&[eye.distance], &[ball.distance], "an open eye");
+    }
+    let mut scene = SceneSpec::from_json_str(&fixture("neutral-yard.scene.json")?)?;
+    scene.props.retain(|at| at.prop == "neutral-block");
+    assert_ne!(scene.props.len(), 0);
+    joined(&scene, &[&eye])?;
+    Ok(())
+}
+
+#[test]
 fn a_sky_part_is_numbered_sky_and_names_no_material() -> Result {
     let window = fixture("neutral-block.prop.json")?
         .replace("\"neutral-block\"", "\"window\"")

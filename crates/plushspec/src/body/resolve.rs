@@ -1,10 +1,11 @@
 use super::BodyError;
 use super::expr::Expr;
 use super::inputs::{figure_names, prop_names};
+use super::ir::{Formula, Scope};
 use super::lower::lower;
-use super::model::{PlushBody, PlushLet, PlushPaint, PlushPaintRule, PlushSpace};
+use super::model::{PlushBody, PlushLet, PlushPaint, PlushSpace};
 use super::program::Program;
-use super::typing::{BONES, BodyType, base_env, infer, prop_env, require};
+use super::typing::{BONES, BodyType};
 use std::collections::BTreeMap;
 
 /// The surface fields a paint rule may set, in their fixed order.
@@ -20,8 +21,7 @@ pub const SURFACE_FIELDS: [(&str, BodyType); 6] = [
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedLet {
     pub name: String,
-    pub expr: Expr,
-    pub ty: BodyType,
+    pub formula: Formula,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -34,14 +34,15 @@ pub struct ResolvedSpace {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedPart {
     pub material: usize,
-    pub d: Expr,
-    pub when: Option<Expr>,
+    pub d: Formula,
+    pub when: Option<Formula>,
 }
 
+/// One paint rule; each set names the register of its surface field.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedRule {
-    pub when: Option<Expr>,
-    pub sets: Vec<(String, Expr)>,
+    pub when: Option<Formula>,
+    pub sets: Vec<(usize, Formula)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +52,7 @@ pub struct ResolvedPaint {
     pub rules: Vec<ResolvedRule>,
 }
 
-/// A body ready to evaluate or compile: every name expanded, parsed and typed (BODY.md §3–4); a copy with changed trees samples as before.
+/// A body compiled over registers: its host's names, spaces, lets, then a paint's `SURFACE_FIELDS` and lets; a copy with changed formulas samples as before.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedBody {
     pub spaces: Vec<ResolvedSpace>,
@@ -65,27 +66,25 @@ pub struct ResolvedBody {
 
 impl ResolvedBody {
     pub fn new(body: &PlushBody) -> Result<Self, BodyError> {
-        let mut out = Self::within(body, base_env(), &BONES)?;
-        out.program = lower(&out, figure_names(), true)?;
-        Ok(out)
+        Self::within(body, figure_names(), &BONES)
     }
 
     pub(crate) fn prop(body: &PlushBody) -> Result<Self, BodyError> {
-        let mut out = Self::within(body, prop_env(), &["root"])?;
-        out.program = lower(&out, prop_names(), false)?;
-        Ok(out)
+        Self::within(body, prop_names(), &["root"])
     }
 
     fn within(
         body: &PlushBody,
-        mut env: BTreeMap<String, BodyType>,
+        names: Vec<(String, BodyType)>,
         bones: &[&str],
     ) -> Result<Self, BodyError> {
+        let count = names.len();
+        let mut scope = Scope::of(names);
         let spaces = expand_spaces(&body.spaces, bones)?;
         for s in &spaces {
-            env.insert(s.name.clone(), BodyType::Vec3);
+            scope.bind(&s.name, BodyType::Vec3);
         }
-        let lets = typed(&body.lets, &mut env)?;
+        let lets = compiled(&body.lets, &mut scope)?;
         let parts = body
             .parts
             .iter()
@@ -95,21 +94,17 @@ impl ResolvedBody {
                     .iter()
                     .position(|m| *m == part.material)
                     .ok_or_else(|| BodyError::UnknownName(format!("material {}", part.material)))?;
-                let d = Expr::parse(&part.d)?;
-                require(infer(&d, &env)?, BodyType::Float, "a part's `d`")?;
-                let when = part.when.as_deref().map(Expr::parse).transpose()?;
-                if let Some(w) = &when {
-                    require(infer(w, &env)?, BodyType::Bool, "a part's `when`")?;
-                }
+                let d = scope.read(&part.d, BodyType::Float, "a part's `d`")?;
+                let when = condition(part.when.as_deref(), &scope, "a part's `when`")?;
                 Ok(ResolvedPart { material, d, when })
             })
             .collect::<Result<Vec<_>, BodyError>>()?;
         let paints = body
             .materials
             .iter()
-            .map(|m| paint(body.paint.get(m), &env))
+            .map(|m| paint(body.paint.get(m), scope.clone()))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self {
+        let mut out = Self {
             spaces,
             lets,
             parts,
@@ -117,8 +112,27 @@ impl ResolvedBody {
             paints,
             bound: body.bound.clone(),
             program: Program::default(),
-        })
+        };
+        out.program = lower(&out, count, bones.len() > 1);
+        Ok(out)
     }
+}
+
+fn condition(when: Option<&str>, scope: &Scope, what: &str) -> Result<Option<Formula>, BodyError> {
+    when.map(|w| scope.read(w, BodyType::Bool, what))
+        .transpose()
+}
+
+fn sides(sided: bool) -> &'static [Option<&'static str>] {
+    if sided {
+        &[Some("L"), Some("R")]
+    } else {
+        &[None]
+    }
+}
+
+fn on(side: Option<&str>, text: &str) -> String {
+    side.map_or_else(|| text.to_string(), |s| text.replace("{side}", s))
 }
 
 fn expand_spaces(
@@ -127,22 +141,13 @@ fn expand_spaces(
 ) -> Result<Vec<ResolvedSpace>, BodyError> {
     let mut out = Vec::new();
     for (name, space) in spaces {
-        let sides: &[&str] = if name.contains("{side}") {
-            &["L", "R"]
-        } else {
-            &[""]
-        };
-        for side in sides {
-            let bone = if side.is_empty() {
-                space.bone.clone()
-            } else {
-                space.bone.replace("{side}", side)
-            };
+        for side in sides(name.contains("{side}")) {
+            let bone = on(*side, &space.bone);
             if !bones.contains(&bone.as_str()) {
                 return Err(BodyError::UnknownName(format!("bone {bone}")));
             }
             out.push(ResolvedSpace {
-                name: name.replace("{side}", side),
+                name: on(*side, name),
                 bone,
                 scale: space.scale,
             });
@@ -151,100 +156,51 @@ fn expand_spaces(
     Ok(out)
 }
 
-#[must_use]
-pub(crate) fn expand_sides(lets: &[PlushLet]) -> Vec<PlushLet> {
-    lets.iter()
-        .flat_map(|e| {
-            if e.name.contains("{side}") {
-                ["L", "R"]
-                    .iter()
-                    .map(|s| PlushLet {
-                        name: e.name.replace("{side}", s),
-                        expr: e.expr.replace("{side}", s),
-                    })
-                    .collect()
-            } else {
-                vec![e.clone()]
-            }
-        })
-        .collect()
+fn compiled(lets: &[PlushLet], scope: &mut Scope) -> Result<Vec<ResolvedLet>, BodyError> {
+    let mut out = Vec::new();
+    for entry in lets {
+        for side in sides(entry.name.contains("{side}")) {
+            let name = on(*side, &entry.name);
+            let formula = scope.compile(&Expr::parse(&on(*side, &entry.expr))?)?;
+            scope.bind(&name, formula.ty);
+            out.push(ResolvedLet { name, formula });
+        }
+    }
+    Ok(out)
 }
 
-fn typed(
-    lets: &[PlushLet],
-    env: &mut BTreeMap<String, BodyType>,
-) -> Result<Vec<ResolvedLet>, BodyError> {
-    expand_sides(lets)
-        .into_iter()
-        .map(|e| {
-            let expr = Expr::parse(&e.expr)?;
-            let ty = infer(&expr, env)?;
-            env.insert(e.name.clone(), ty);
-            Ok(ResolvedLet {
-                name: e.name,
-                expr,
-                ty,
-            })
-        })
-        .collect()
-}
-
-fn paint(
-    paint: Option<&PlushPaint>,
-    body_env: &BTreeMap<String, BodyType>,
-) -> Result<ResolvedPaint, BodyError> {
+fn paint(paint: Option<&PlushPaint>, mut scope: Scope) -> Result<ResolvedPaint, BodyError> {
     let empty = PlushPaint::default();
     let paint = paint.unwrap_or(&empty);
-    let mut env = body_env.clone();
-    for (field, ty) in SURFACE_FIELDS {
-        env.insert(field.to_string(), ty);
-    }
-    let lets = typed(&paint.lets, &mut env)?;
-    let base_rule = PlushPaintRule {
-        name: None,
-        when: None,
-        sides: None,
-        set: paint.base.clone(),
-    };
-    let base = rule(&base_rule, &env)?;
+    let fields = SURFACE_FIELDS.map(|(field, ty)| scope.bind(field, ty));
+    let lets = compiled(&paint.lets, &mut scope)?;
+    let base = rule(None, &paint.base, None, &fields, &scope)?;
     let mut rules = Vec::new();
     for r in &paint.rules {
-        if r.sides == Some(true) {
-            for side in ["L", "R"] {
-                let expanded = PlushPaintRule {
-                    name: r.name.clone(),
-                    when: r.when.as_ref().map(|w| w.replace("{side}", side)),
-                    sides: None,
-                    set: r
-                        .set
-                        .iter()
-                        .map(|(k, v)| (k.clone(), v.replace("{side}", side)))
-                        .collect(),
-                };
-                rules.push(rule(&expanded, &env)?);
-            }
-        } else {
-            rules.push(rule(r, &env)?);
+        for side in sides(r.sides == Some(true)) {
+            rules.push(rule(r.when.as_deref(), &r.set, *side, &fields, &scope)?);
         }
     }
     Ok(ResolvedPaint { base, lets, rules })
 }
 
-fn rule(r: &PlushPaintRule, env: &BTreeMap<String, BodyType>) -> Result<ResolvedRule, BodyError> {
-    let when = r.when.as_deref().map(Expr::parse).transpose()?;
-    if let Some(w) = &when {
-        require(infer(w, env)?, BodyType::Bool, "a rule's `when`")?;
-    }
+fn rule(
+    when: Option<&str>,
+    set: &BTreeMap<String, String>,
+    side: Option<&str>,
+    fields: &[usize],
+    scope: &Scope,
+) -> Result<ResolvedRule, BodyError> {
+    let when = when.map(|w| on(side, w));
+    let when = condition(when.as_deref(), scope, "a rule's `when`")?;
     let mut sets = Vec::new();
-    for (field, ty) in SURFACE_FIELDS {
-        if let Some(source) = r.set.get(field) {
-            let expr = Expr::parse(source)?;
-            require(infer(&expr, env)?, ty, field)?;
-            sets.push((field.to_string(), expr));
+    for ((field, ty), register) in SURFACE_FIELDS.iter().zip(fields) {
+        if let Some(source) = set.get(*field) {
+            sets.push((*register, scope.read(&on(side, source), *ty, field)?));
         }
     }
-    if sets.len() != r.set.len() {
-        let keys: Vec<&String> = r.set.keys().collect();
+    if sets.len() != set.len() {
+        let keys: Vec<&String> = set.keys().collect();
         return Err(BodyError::UnknownName(format!(
             "a surface field in {keys:?}"
         )));

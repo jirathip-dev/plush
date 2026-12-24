@@ -1,4 +1,4 @@
-use crate::emit::{Names, literal, wgsl_type};
+use crate::emit::{literal, print, rig_names, sided, wgsl_type};
 use plushspec::Plush;
 use plushspec::body::resolve::{ResolvedBody, ResolvedPart, ResolvedRule, SURFACE_FIELDS};
 use plushspec::body::typing::BodyType;
@@ -37,7 +37,7 @@ pub fn shader(plush: &Plush) -> Shader {
     }
     let writer = Writer {
         body,
-        names: Names::rig(),
+        names: rig_names(),
         head: FIGURE,
         numbers: (0..body.materials.len()).map(part_number).collect(),
     };
@@ -61,15 +61,14 @@ pub(crate) fn part_number(index: usize) -> i32 {
 
 pub(crate) struct Writer<'a> {
     pub(crate) body: &'a ResolvedBody,
-    pub(crate) names: Names,
+    pub(crate) names: Vec<String>,
     pub(crate) head: &'static str,
     pub(crate) numbers: Vec<i32>,
 }
 
 impl Writer<'_> {
-    fn prelude(&self, coarse: bool) -> (String, Names) {
+    fn prelude(&self, coarse: bool) -> (String, Vec<String>) {
         let mut names = self.names.clone();
-        names.coarse = coarse;
         let mut out = String::from(self.head);
         for s in &self.body.spaces {
             let point = match bone(&s.bone) {
@@ -78,11 +77,12 @@ impl Writer<'_> {
             };
             let scale = literal(&format!("{:?}", s.scale));
             writeln!(out, "    let s_{} = {point} / {scale};", s.name).ok();
-            names.bind(&s.name, format!("s_{}", s.name), BodyType::Vec3);
+            names.push(format!("s_{}", s.name));
         }
         for l in &self.body.lets {
-            writeln!(out, "    let l_{} = {};", l.name, names.expr(&l.expr)).ok();
-            names.bind(&l.name, format!("l_{}", l.name), l.ty);
+            let value = print(&l.formula, &mut names, coarse);
+            writeln!(out, "    let l_{} = {value};", l.name).ok();
+            names.push(format!("l_{}", l.name));
         }
         (out, names)
     }
@@ -94,16 +94,19 @@ impl Writer<'_> {
         coarse: bool,
         scaled: &str,
     ) -> String {
-        let (prelude, names) = self.prelude(coarse);
+        let (prelude, mut names) = self.prelude(coarse);
         let mut out = format!("\nfn {signature} -> PlushHit {{\n{prelude}");
         out.push_str("    var d = 1e9;\n    var part = -1;\n");
         for part in parts {
-            let when = part.when.as_ref().map_or("true".into(), |w| names.expr(w));
+            let when = match &part.when {
+                Some(w) => print(w, &mut names, coarse),
+                None => "true".into(),
+            };
             let number = self.numbers.get(part.material).copied().unwrap_or(-1);
             writeln!(
                 out,
                 "    if ({when}) {{\n        let dd = {};\n        if (dd < d) {{ d = dd; part = {number}; }}\n    }}",
-                names.expr(&part.d),
+                print(&part.d, &mut names, coarse),
             )
             .ok();
         }
@@ -111,12 +114,8 @@ impl Writer<'_> {
             .body
             .lets
             .iter()
-            .any(|l| l.name == "fur_k" && l.ty == BodyType::Float);
-        let fur = if fur {
-            names.get("fur_k")
-        } else {
-            "1.0".into()
-        };
+            .any(|l| l.name == "fur_k" && l.formula.ty == BodyType::Float);
+        let fur = if fur { "l_fur_k" } else { "1.0" };
         writeln!(out, "    return PlushHit({scaled}, part, {fur});\n}}").ok();
         out
     }
@@ -132,7 +131,7 @@ impl Writer<'_> {
                 _ => "0.0",
             };
             writeln!(out, "    var {field}: {} = {start};", wgsl_type(ty)).ok();
-            names.bind(field, field.to_string(), ty);
+            names.push(field.to_string());
         }
         for (paint, number) in self.body.paints.iter().zip(&self.numbers) {
             if *number < 0 {
@@ -141,11 +140,17 @@ impl Writer<'_> {
             let mut local = names.clone();
             writeln!(out, "    if (part == {number}) {{").ok();
             for l in &paint.lets {
-                writeln!(out, "        let q_{} = {};", l.name, local.expr(&l.expr)).ok();
-                local.bind(&l.name, format!("q_{}", l.name), l.ty);
+                writeln!(
+                    out,
+                    "        let q_{} = {};",
+                    l.name,
+                    print(&l.formula, &mut local, false)
+                )
+                .ok();
+                local.push(format!("q_{}", l.name));
             }
             for rule in std::iter::once(&paint.base).chain(&paint.rules) {
-                out.push_str(&apply(rule, &local));
+                out.push_str(&apply(rule, &mut local));
             }
             out.push_str("    }\n");
         }
@@ -155,7 +160,6 @@ impl Writer<'_> {
 }
 
 fn bone(name: &str) -> Option<String> {
-    let sided = |field: &str, side: &str| format!("{field}[{}]", u8::from(side == "R"));
     match name.split_once('.') {
         Some((field, side)) => Some(sided(field, side)),
         None if name == "root" => None,
@@ -163,13 +167,15 @@ fn bone(name: &str) -> Option<String> {
     }
 }
 
-fn apply(rule: &ResolvedRule, names: &Names) -> String {
+fn apply(rule: &ResolvedRule, names: &mut Vec<String>) -> String {
     let mut sets = String::new();
-    for (field, e) in &rule.sets {
-        write!(sets, " {field} = {};", names.expr(e)).ok();
+    for (field, formula) in &rule.sets {
+        let value = print(formula, names, false);
+        let field = names.get(*field).map_or("", String::as_str);
+        write!(sets, " {field} = {value};").ok();
     }
     match &rule.when {
-        Some(w) => format!("        if ({}) {{{sets} }}\n", names.expr(w)),
+        Some(w) => format!("        if ({}) {{{sets} }}\n", print(w, names, false)),
         None => format!("        {}\n", sets.trim_start()),
     }
 }

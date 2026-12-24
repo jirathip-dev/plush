@@ -1,4 +1,5 @@
 use super::{Ground, V3};
+use crate::body::math::lerp;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Foot {
@@ -72,12 +73,4 @@ impl Foot {
             1.0
         }
     }
-}
-
-fn lerp(a: V3, b: V3, t: f32) -> V3 {
-    [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    ]
 }

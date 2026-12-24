@@ -234,9 +234,9 @@ adapter answers the ground.
 plush is new, so nothing is hot yet. The slices all touch `Cargo.toml`, `Cargo.lock`, `Package.swift` and
 `.drover/arch.toml`, so they are queued as one serial group and never meet.
 
-One list would turn hot afterwards: the body language's function table (`body/calls.rs` and the `fixed` table
-in `body/typing.rs`), which every new primitive edits. Slice 22 turns it into a folder, one file a function
-(its name, its types, its CPU code) in `crates/plushspec/src/body/functions/`, with its WGSL beside the writer
+One list would turn hot afterwards: the body language's function table (`body/builtins.rs`, one row a function:
+its name, its types, its CPU code and its WGSL), which every new primitive edits. Slice 22 turns it into a
+folder, one file a function (its name, its types, its CPU code) in `crates/plushspec/src/body/functions/`, with its WGSL beside the writer
 in `crates/plush-wgsl/src/functions/`. Both are collected by the crate's build script; the old list is frozen.
 
 The two new lists are folders from the start: a converter step is one file a kind and version in
@@ -368,7 +368,7 @@ ignore_case = true
 Slice 22 adds, in the PR that converts the function table:
 
 ```toml
-frozen = [".github/workflows/ci.yml", "crates/plushspec/src/body/calls.rs", "crates/plushspec/src/body/typing.rs"]
+frozen = [".github/workflows/ci.yml", "crates/plushspec/src/body/builtins.rs"]
 
 [[collect]]
 dir = "crates/plushspec/src/body/functions"

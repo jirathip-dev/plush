@@ -211,6 +211,18 @@ fn a_smooth_union_without_a_width_is_the_smaller_distance() {
 }
 
 #[test]
+fn a_smooth_union_past_its_width_is_the_smaller_distance_at_any_range() {
+    for near in [0.1, -0.1, 0.0] {
+        for far in [0.5, 1_000.0, 1e4, 1e9] {
+            for k in [0.05, 0.3] {
+                assert_close(smin(near, far, k), near, 0.0, "smin(near, far)");
+                assert_close(smin(far, near, k), near, 0.0, "smin(far, near)");
+            }
+        }
+    }
+}
+
+#[test]
 fn lighting_matches_with_every_term_on() -> Result<(), Box<dyn Error>> {
     let fixture = load()?;
     for (i, c) in fixture.lighting.iter().enumerate() {

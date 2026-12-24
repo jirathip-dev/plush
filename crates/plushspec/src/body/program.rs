@@ -1,5 +1,7 @@
-use super::calls::Op;
-use super::value::{Lanes, truth};
+use super::builtins::{Builtin, Cpu};
+use super::math::{V2, add};
+use super::value::{Lanes, truth, zip};
+use crate::rig::mat_vec;
 
 pub(crate) type Slot = usize;
 
@@ -7,10 +9,55 @@ pub(crate) const POINT: Slot = 0;
 
 pub(crate) const ARGUMENTS: usize = 6;
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Act {
+    Gather([usize; 3]),
+    Local,
+    Shrink,
+    Call(&'static Builtin),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Args<'a> {
+    pub(crate) slots: &'a [Lanes],
+    pub(crate) from: &'a [Slot; ARGUMENTS],
+}
+
+impl Args<'_> {
+    pub(crate) fn v(self, i: usize) -> Lanes {
+        let slot = self.from.get(i).and_then(|s| self.slots.get(*s));
+        slot.copied().unwrap_or_default()
+    }
+
+    pub(crate) fn f(self, i: usize) -> f32 {
+        self.v(i)[0]
+    }
+
+    pub(crate) fn flat(self, i: usize) -> V2 {
+        let v = self.v(i);
+        [v[0], v[1]]
+    }
+}
+
+impl Act {
+    pub(crate) fn run(self, width: usize, a: Args) -> Lanes {
+        let lane = |i: usize, at: usize| a.v(i).get(at).copied().unwrap_or_default();
+        match self {
+            Self::Gather([x, y, z]) => [lane(0, x), lane(1, y), lane(2, z)],
+            Self::Local => add(mat_vec(&[a.v(1), a.v(2), a.v(3)], a.v(0)), a.v(4)),
+            Self::Shrink => zip(width, [a.v(0), a.v(1)], |x, y| x / y),
+            Self::Call(builtin) => match builtin.cpu {
+                Cpu::Run(run) => run(width, a),
+                Cpu::Gather | Cpu::And | Cpu::Or | Cpu::Choose => a.v(0),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Step {
     Do {
-        op: Op,
+        act: Act,
         width: usize,
         to: Slot,
         from: [Slot; ARGUMENTS],
@@ -53,7 +100,7 @@ pub(crate) struct Program {
 impl Step {
     fn copy(to: Slot, from: Slot) -> Self {
         Self::Do {
-            op: Op::COPY,
+            act: Act::Gather([0, 1, 2]),
             width: 3,
             to,
             from: [from; ARGUMENTS],
@@ -66,17 +113,18 @@ pub(crate) fn fold(steps: &[Step], slots: &mut [Option<Lanes>]) -> Vec<Step> {
     for step in steps {
         match step {
             Step::Do {
-                op,
+                act,
                 width,
                 to,
                 from,
             } => {
-                if from.iter().all(|s| known(slots, *s).is_some()) {
-                    let value = op.run(*width, |i| {
-                        let slot = from.get(i).copied().unwrap_or(POINT);
-                        known(slots, slot).unwrap_or_default()
-                    });
-                    learn(slots, *to, value);
+                let values = from.map(|s| known(slots, s));
+                if values.iter().all(Option::is_some) {
+                    let args = Args {
+                        slots: &values.map(Option::unwrap_or_default),
+                        from: &std::array::from_fn(|i| i),
+                    };
+                    learn(slots, *to, act.run(*width, args));
                 } else {
                     left.push(step.clone());
                 }

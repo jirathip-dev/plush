@@ -82,7 +82,7 @@ fn every_core_function_has_wgsl() -> Result {
         .and_then(Value::as_array_mut)
         .ok_or("let")?;
     let mut probed = Vec::new();
-    for f in FUNCTIONS {
+    for f in FUNCTIONS.iter().map(|b| b.name) {
         for args in (0..=5).flat_map(signatures) {
             let Ok(out) = function_result(f, &args) else {
                 continue;
@@ -98,7 +98,7 @@ fn every_core_function_has_wgsl() -> Result {
             probed.push(f);
         }
     }
-    for f in FUNCTIONS {
+    for f in FUNCTIONS.iter().map(|b| b.name) {
         assert!(probed.contains(&f), "`{f}` has no signature");
     }
     let plush = Plush::read(&tree.to_string())?;

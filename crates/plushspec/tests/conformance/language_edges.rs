@@ -1,6 +1,6 @@
 use super::kernels::emitting;
 use super::spec_root;
-use plushspec::body::typing::{BodyType, base_env, function_result, infer, prop_env};
+use plushspec::body::typing::{BodyType, FUNCTIONS, base_env, function_result, infer, prop_env};
 use plushspec::{BodyError, Expr, Prop};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -202,6 +202,8 @@ fn a_body_that_does_not_type_check_is_refused_as_it_is_read() {
         ("1.0", "body: type: emit wants a Vec3, got a Float"),
         ("nowhere", "body: unknown name: nowhere"),
         ("nope(1.0)", "body: unknown function: nope"),
+        ("nope(nowhere)", "body: unknown name: nowhere"),
+        ("vec3(1.2.3, 0.0, 0.0)", "body: syntax: bad number `1.2.3`"),
         (
             "vec3(1.0,",
             "body: syntax: expected a number, a name or `(` in `vec3(1.0,`",
@@ -210,6 +212,36 @@ fn a_body_that_does_not_type_check_is_refused_as_it_is_read() {
         let got = emitting(emit).map_or_else(|e| e.to_string(), |_| "read".into());
         assert_eq!(got, why);
     }
+}
+
+#[test]
+fn an_eye_reads_its_channels_by_name_and_refuses_one_of_another_type() -> Result<(), BodyError> {
+    let mut env = env();
+    let eye = Expr::parse("bead_eye(v, v, f, f)")?;
+    assert_eq!(infer(&eye, &env)?, FLOAT);
+    env.insert("blink".into(), VEC3);
+    let why = "blink wants a Float, got a Vec3".into();
+    assert_eq!(infer(&eye, &env), Err(BodyError::Type(why)));
+    Ok(())
+}
+
+#[test]
+fn a_function_spells_its_wgsl_by_its_result_type() {
+    let spelled = |name: &str, ty| {
+        let row = FUNCTIONS.iter().find(|b| b.name == name);
+        row.map(|b| b.wgsl(ty))
+    };
+    assert_eq!(spelled("normalize", FLOAT), Some("($0 / abs($0))"));
+    assert_eq!(spelled("normalize", VEC3), Some("normalize($0)"));
+    assert_eq!(spelled("sqrt", FLOAT), Some("sqrt($0)"));
+}
+
+#[test]
+fn bodies_that_call_different_functions_differ() -> Result<(), Box<dyn Error>> {
+    let calling = |f: &str| emitting(&format!("{f}(p, p)"));
+    assert_eq!(calling("min")?, calling("min")?);
+    assert_ne!(calling("min")?.body(), calling("max")?.body());
+    Ok(())
 }
 
 #[test]

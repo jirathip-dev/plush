@@ -1,13 +1,10 @@
 use super::math::{
-    V3, add, cross, dot, ellipsoid, fract, len2, mix, normalize, scale, segment, smoothstep, sub,
+    V3, add, cross, dot, ellipsoid, fract, len2, mix, normalize, same, scale, segment, smoothstep,
+    sub,
 };
 
 const OFFSETS: [f32; 3] = [-1.0, 0.0, 1.0];
 const INV_PI_LITERAL: f32 = f32::from_bits(0x3ea2_f984);
-
-fn same(a: f32, b: f32) -> bool {
-    matches!(a.partial_cmp(&b), Some(core::cmp::Ordering::Equal))
-}
 
 /// MATH §7: a hash of a point to `[0, 1)`.
 #[must_use]

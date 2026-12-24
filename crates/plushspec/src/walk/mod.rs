@@ -6,7 +6,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use crate::body::math::V3;
+use crate::body::math::{V3, add, sub};
 use crate::gait::{GaitPose, sample_gait};
 use crate::plush::Plush;
 use crate::rig::{Frame, Idle, Placement, PlushRigPose, overlay, ry};
@@ -248,11 +248,8 @@ impl Walker {
         let legs: Vec<[f32; 3]> = aims
             .iter()
             .map(|(hip, ankle)| {
-                self.legs.solve([
-                    ankle[0] - hip[0],
-                    ankle[1] + drop - hip[1],
-                    ankle[2] - hip[2],
-                ])
+                let lowered = add(*ankle, [0.0, drop, 0.0]);
+                self.legs.solve(sub(lowered, *hip))
             })
             .collect();
         if let ([left, right], [fl, fr]) = (legs.as_slice(), footings) {

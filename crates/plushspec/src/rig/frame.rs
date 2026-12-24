@@ -1,4 +1,4 @@
-use crate::body::math::{V3, add, scale};
+use crate::body::math::{V3, add, dot, scale};
 
 /// A 3×3 matrix stored by rows.
 pub type M3 = [[f32; 3]; 3];
@@ -6,16 +6,12 @@ pub type M3 = [[f32; 3]; 3];
 const IDENTITY: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 pub(crate) fn mat_vec(m: &M3, v: V3) -> V3 {
-    m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+    m.map(|row| dot(row, v))
 }
 
 fn mat_mul(a: &M3, b: &M3) -> M3 {
-    a.map(|row| {
-        [0, 1, 2].map(|j| {
-            let col = b.map(|r| r.get(j).copied().unwrap_or(0.0));
-            row[0] * col[0] + row[1] * col[1] + row[2] * col[2]
-        })
-    })
+    let columns = transpose(b);
+    a.map(|row| columns.map(|col| dot(row, col)))
 }
 
 fn transpose(m: &M3) -> M3 {

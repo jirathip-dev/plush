@@ -1,4 +1,4 @@
-use super::program::{POINT, Slot, Step};
+use super::program::{Args, POINT, Slot, Step};
 use super::value::{Lanes, truth};
 use std::cell::Cell;
 
@@ -62,12 +62,12 @@ fn run(steps: &[Step], slots: &mut [Lanes]) {
     for step in steps {
         match step {
             Step::Do {
-                op,
+                act,
                 width,
                 to,
                 from,
             } => {
-                let value = op.run(*width, |i| get(slots, get(from, i)));
+                let value = act.run(*width, Args { slots, from });
                 put(slots, *to, value);
             }
             Step::If {

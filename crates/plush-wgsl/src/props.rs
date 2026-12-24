@@ -1,7 +1,7 @@
-use crate::emit::Names;
 use crate::rig::affine;
 use crate::shader::{Shader, Writer, part_number};
 use plushspec::body::resolve::ResolvedPart;
+use plushspec::body::typing::PROP_NAMES;
 use plushspec::rig::ry;
 use plushspec::{Frame, Prop, SceneSpec};
 use std::fmt::{self, Write};
@@ -120,7 +120,7 @@ const PLUSH_PART_SKY: i32 = -2;
         written.push(here.kind);
         let writer = Writer {
             body: here.prop.body(),
-            names: Names::prop(),
+            names: PROP_NAMES.map(|(name, _)| name.to_string()).into(),
             head: "",
             numbers: numbers(here.prop),
         };

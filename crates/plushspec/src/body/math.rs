@@ -17,6 +17,10 @@ pub(crate) fn mul(a: V3, b: V3) -> V3 {
     [a[0] * b[0], a[1] * b[1], a[2] * b[2]]
 }
 
+pub(crate) fn lerp(a: V3, b: V3, t: f32) -> V3 {
+    add(a, scale(sub(b, a), t))
+}
+
 pub(crate) fn bounding_box(points: &[V3]) -> Option<[V3; 2]> {
     let (first, rest) = points.split_first()?;
     Some(rest.iter().fold([*first, *first], |[low, high], p| {
@@ -54,6 +58,10 @@ pub(crate) fn dot2(a: V2, b: V2) -> f32 {
 
 pub(crate) fn len2(a: V2) -> f32 {
     dot2(a, a).sqrt()
+}
+
+pub(crate) fn same(a: f32, b: f32) -> bool {
+    matches!(a.partial_cmp(&b), Some(core::cmp::Ordering::Equal))
 }
 
 pub(crate) fn mix(from: f32, to: f32, t: f32) -> f32 {
