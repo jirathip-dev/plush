@@ -29,6 +29,7 @@ pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
 pub use gear::{Gear, Tone, WornPart};
 pub use gesture::Gesture;
+pub use ground::{Ankle, Posture};
 pub use loadout::{Layer, Loadout, Sockets};
 pub use loom_procgen::MeshData;
 pub use marks::{Cue, Foot, Mark, marks_crossed, walk_marks};

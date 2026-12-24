@@ -1,6 +1,6 @@
 # plush
 
-Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shader generation (`wgpu`), Animalese, and the `plush-loom` adapter.
+Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shader generation (`wgpu`), Animalese, and the `plush-loom` adapter with the `plush-sewn` toys beside it.
 
 ## Goals
 
@@ -14,7 +14,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 ## Non-goals
 
 - No cast or real rooms: private characters and their rooms live in each app's own repository.
-- No engine or mesher: the engine meshes and draws what the core samples. The one shared adapter to it is the `plush-loom` crate (the owner's 2026-12-14 decision); the core and the other crates never depend on the engine.
+- No engine or mesher: the engine meshes and draws what the core samples. The one shared adapter to it is the `plush-loom` crate (the owner's 2026-12-14 decision), and the `plush-sewn` toys may use the engine beside it (the owner's 2026-12-24 decision); the core and the other crates never depend on the engine.
 - No terrain or pathfinding: the host answers the ground, one point at a time.
 - No speech recognition or text to speech: the format carries a neutral voice hint, the app speaks.
 
@@ -28,6 +28,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
 - `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
+- `crates/plush-sewn/` — Toys sewn as one skin with fitted clothes, drawn by the loom engine; the host's guide is `docs/sewn-toys.md`
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.

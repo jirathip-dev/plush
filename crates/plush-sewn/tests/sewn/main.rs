@@ -1,0 +1,65 @@
+mod bends;
+mod body;
+mod broken;
+mod clothes;
+mod covers;
+mod faces;
+mod garments;
+mod hats;
+mod layers;
+mod marks;
+mod near;
+mod outfits;
+mod slim;
+mod solid;
+mod spines;
+mod tears;
+mod toys;
+mod walks;
+
+use plush_loom::{Activity, Expression, Gesture, Look, Reaction, Talk, activity_pose};
+use plush_sewn::Pattern;
+use plush_sewn::toy::{Stride, seated};
+use plushspec::PlushRigPose;
+
+fn idle() -> PlushRigPose {
+    activity_pose(Activity::Idle, Expression::Neutral, 0.0)
+}
+
+fn motions(pattern: &Pattern) -> Vec<(String, PlushRigPose)> {
+    let (shape, base) = (pattern.shape(), idle());
+    let mut all = vec![("idle".to_owned(), base.clone())];
+    let gestures = [
+        Gesture::Strike,
+        Gesture::Brace,
+        Gesture::Aim,
+        Gesture::Cast,
+        Gesture::Recoil,
+    ];
+    for gesture in gestures {
+        let pose = gesture.sample(&base, gesture.peak());
+        all.push((format!("{gesture:?}"), pose));
+    }
+    for talk in Talk::ALL {
+        all.push((format!("{talk:?}"), talk.sample(&base, 0.42)));
+    }
+    for reaction in Reaction::ALL {
+        for t in [0.35, 0.7] {
+            let pose = reaction.sample(&shape, &base, t);
+            all.push((format!("{reaction:?} {t}"), pose));
+        }
+    }
+    let stride = Stride::of(pattern);
+    for part in [0.1, 0.7, 1.3] {
+        let pose = stride.pose(&base, stride.step * part, 1.0);
+        all.push((format!("walk {part}"), pose));
+    }
+    for seat in [0.0, 0.4] {
+        all.push((format!("seat {seat}"), seated(&shape, &base, seat)));
+    }
+    all
+}
+
+fn plain() -> Look {
+    Look::default()
+}

@@ -679,7 +679,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "loom-core"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?tag=v0.2.0#108e0ab7b9b0027426afe7f2005425b32daa53e6"
+source = "git+https://github.com/jirathip-dev/loom?rev=a77464a77470c33380906da0114510dd36cbfbd0#a77464a77470c33380906da0114510dd36cbfbd0"
 dependencies = [
  "bevy_ecs",
  "glam",
@@ -692,7 +692,7 @@ dependencies = [
 [[package]]
 name = "loom-procgen"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?tag=v0.2.0#108e0ab7b9b0027426afe7f2005425b32daa53e6"
+source = "git+https://github.com/jirathip-dev/loom?rev=a77464a77470c33380906da0114510dd36cbfbd0#a77464a77470c33380906da0114510dd36cbfbd0"
 dependencies = [
  "glam",
  "libm",
@@ -703,7 +703,7 @@ dependencies = [
 [[package]]
 name = "loom-render"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?tag=v0.2.0#108e0ab7b9b0027426afe7f2005425b32daa53e6"
+source = "git+https://github.com/jirathip-dev/loom?rev=a77464a77470c33380906da0114510dd36cbfbd0#a77464a77470c33380906da0114510dd36cbfbd0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -924,6 +924,16 @@ dependencies = [
  "plushspec",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "plush-sewn"
+version = "0.1.0"
+dependencies = [
+ "loom-procgen",
+ "loom-render",
+ "plush-loom",
+ "plushspec",
 ]
 
 [[package]]

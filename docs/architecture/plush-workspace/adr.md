@@ -25,6 +25,7 @@ the two rules added on answering the second (q5282) and the two added on answeri
 |---|---|
 | Shape | Siblings. plush and the 3D engine know nothing of each other. A game that uses both holds a small adapter. The Swift apps use plush only. |
 | Shape, 2026-12-14 | The shared adapter is the `plush-loom` crate here, by the owner's 2026-12-14 decision: the games share it, and only it depends on the engine. The core, the other crates and the Swift kit stay engine-free. |
+| Shape, 2026-12-24 | Toys sewn as one skin are the `plush-sewn` crate, which may name the engine beside `plush-loom` and use `plushspec` and `plush-loom`, never the reverse, by the owner's 2026-12-24 decision. |
 | Public-ready | One plush workspace: the format, one Rust core, the Swift and Metal kit, Animalese. plush-kit folds in. Fixtures use generic shapes only. |
 | The cast | Its own small private repo, data only, pinned by the apps. It never comes into plush. |
 | One implementation | Rust parses, resolves, evaluates the SDF and emits WGSL. naga turns WGSL into MSL. Swift calls the core over UniFFI, as an XCFramework. The Swift maths twin and the Swift to MSL compiler go. |

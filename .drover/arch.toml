@@ -10,6 +10,26 @@ glob = "*.toml"
 dir = ".gatekeeper/config/exported"
 glob = "*.toml"
 
+[[collect]]
+dir = "crates/plush-sewn/src/cloth"
+glob = "*.rs"
+
+[[collect]]
+dir = "crates/plush-sewn/src/stuff"
+glob = "*.rs"
+
+[[collect]]
+dir = "crates/plush-sewn/src/hard"
+glob = "*.rs"
+
+[[collect]]
+dir = "crates/plush-sewn/tests/sewn/toys"
+glob = "*.rs"
+
+[[collect]]
+dir = "crates/plush-sewn/tests/sewn/outfits"
+glob = "*.rs"
+
 [[layer]]
 name = "core"
 paths = ["crates/plushspec/src/**"]
@@ -34,19 +54,25 @@ paths = ["crates/plush-loom/src/**"]
 mods = ["plush_loom"]
 may_use = ["core", "wgsl"]
 
+[[layer]]
+name = "plush-sewn"
+paths = ["crates/plush-sewn/src/**"]
+mods = ["plush_sewn"]
+may_use = ["core", "plush-loom"]
+
 [[ban]]
 pattern = "loom"
 paths = ["Cargo.toml", "crates/*/Cargo.toml", "spec/**"]
-except = ["crates/plush-loom/Cargo.toml"]
-reason = "siblings: only the shared plush-loom adapter crate depends on the engine; the format and the other crates never name it"
+except = ["crates/plush-loom/Cargo.toml", "crates/plush-sewn/Cargo.toml"]
+reason = "siblings: only the shared plush-loom adapter and the plush-sewn toys beside it depend on the engine; the format and the other crates never name it"
 comments = true
 ignore_case = true
 
 [[ban]]
 pattern = "wgpu"
 paths = ["Cargo.toml", "crates/**", "spec/**"]
-except = ["crates/plush-loom/Cargo.toml"]
-reason = "plush gives shader text and bytes; it opens no GPU device from Rust, but for the engine the plush-loom adapter brings"
+except = ["crates/plush-loom/Cargo.toml", "crates/plush-sewn/Cargo.toml"]
+reason = "plush gives shader text and bytes; it opens no GPU device from Rust, but for the engine plush-loom and plush-sewn bring"
 comments = true
 
 [[ban]]

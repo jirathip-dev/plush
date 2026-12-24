@@ -1,0 +1,108 @@
+# Sewn toys
+
+`plush_sewn` makes a character as one stuffed toy: a closed skin sewn from rounded pieces, in real toy
+fabrics, with a stitched face and clothes cut from its own surface. It stands beside the part-based figure
+(`articulate`), and every pose, gesture, reaction, talk, portrait and socket of `plush_loom` works on both.
+The host owns its characters and outfits; this crate holds the tools, and neutral examples in its tests.
+
+## A pattern, an outfit, a picture
+
+```rust
+use loom_render::Vec3;
+use plush_sewn::pattern::{Build, Ears, Patch, Edge, Snout, Tail};
+use plush_sewn::{Fabric, Fabrics, Garment, Outfit, Prop, Sewn, dye};
+
+let fur = Fabric::SHAGGY.dyed(dye(0x8a_5a3c));
+let pale = Fabric::VELVET.dyed(dye(0xe6_cfae));
+let mut pattern = Build { torso: Vec3::new(0.9, 0.9, 0.8), ..Build::default() }
+    .pattern(fur)
+    .ears(&Ears { inner: Some(pale), ..Ears::default() })
+    .snout(&Snout::default())
+    .tail(&Tail::default());
+pattern.weight = 0.8;
+let belly = Patch::belly(&pattern, pale, [0.6, 0.6], Edge::Sewn(dye(0x3a_2a20)));
+let pattern = pattern.patched([belly]);
+
+let felt = Fabric::FELT.dyed(dye(0x3d_3a8c));
+let gold = Fabric::FELT.dyed(dye(0xd9_b13c));
+let outfit = Outfit::default()
+    .with(Garment::robe(felt).trimmed(gold))
+    .with(Garment::belt(gold))
+    .bearing(Prop::tall_hat(felt, gold));
+
+// Once: bake on any thread, then upload.
+let sewn = Sewn::dressed(&pattern, &outfit);
+let mut fabrics = Fabrics::default();
+let toy = sewn.upload(&mut device, &mut fabrics);
+
+// Every frame.
+let palette = sewn.palette(&pose, &look);
+for figure in toy.figures(&palette, instance, near) {
+    scene.figure(figure);
+}
+```
+
+`Sewn` holds the CPU meshes (`meshes(near)`) and is what poses the toy. `Toy` holds the device's handles; many
+characters of one pattern and outfit share both. `Toy::free` gives them back.
+
+- **Close and far.** `near` picks the close meshes with fibres, stitches and hems or the far ones, in one to three
+  meshes. The close body and cut clothes are baked coarser until the whole toy fits in 25 thousand triangles, and a
+  toy in all twelve garments and four props does. Hanging cloth, props, stitches and the face do not get coarser, so
+  only an outfit with many more of those can pass it. Spines and other loose pieces get simpler the more there are, so
+  the body keeps its shape under as many as 255 on the back and 255 on the head. A far toy has typically 2 to 6
+  thousand triangles. That is no limit: one in all of those has up to about 9 thousand, or 10 thousand with every
+  garment in tatters. Either bends by `palette`; far away, `far_palette` settles the clothes once instead of three
+  times, at about half the cost.
+- **Thin limbs.** A piece thinner than the mesh can hold is sewn just thick enough to stay whole, so a slim toy keeps
+  its arms and legs far away, a little stouter than close by.
+- **Long limbs.** A toy whose limbs or wings are many times longer than its body is baked on a coarser grid, close too,
+  so that it still fits.
+- **Cost.** A bake takes 25 to 150 ms with optimised code and uses a thread a garment. It touches no device, so a host can
+  bake a party in parallel.
+- **Clothes** go on from the skin out: a later garment lies over an earlier one, stiff or soft. Skirts and capes hang
+  outside whatever is cut close to the body. Sizes are shares of the wearer. The body and inner clothes are left out
+  only where whole cloth lies over them, looking straight out and at a slant, past any tear. So the toy's inside stays
+  hidden under an edge that is torn, `eased` or lifted by a garment below it.
+- **Joints.** A toy has at most 256 joints and 149 of them hang cloth. Garments that hang share these, each with fewer
+  folds the more there are. Past nine, the innermost do not hang and `sewn.unhung()` names them.
+- **Patches.** A blob right of the middle has a mirrored twin; one left of it, at a negative x, is on the left alone.
+- **The host's own rigid pieces** go on `sewn.sockets(&pose)`: model a piece one metre wide and it spans the
+  wearer's skull, trunk, arm or paw there.
+- **Walking.** `toy::Stride::of(&pattern)` fits step, lift, dip and waddle to the legs and `pattern.weight`.
+  `stride.pose(&base, distance, amount)` keeps a planted foot still while the host moves the toy by `distance`.
+  `toy::seated(&shape, &base, seat)` sits it on a seat, or on the floor at 0.
+- **Poses** made for a shape take `pattern.shape()`.
+
+## Where things live
+
+Arrows run one way, and nothing below knows what is above it.
+
+| Folder | Job |
+| --- | --- |
+| `pattern/` | plain data: the build, the pieces on it, patches, face marks |
+| `stuff/` | the fabrics, one a file |
+| `form/` | the pattern as a surface with joints and pulls |
+| `needle/` | cutting, yarn direction, thread, small lathed parts |
+| `face/`, `doll/` | the bare body and its face |
+| `cloth/` | the garments, one a file, and the hanging cloth |
+| `hard/` | rigid pieces, one a file |
+| `toy/` | baking, posing, drawing, walking |
+
+## Adding one
+
+| To add | Write | And one line in |
+| --- | --- | --- |
+| a garment | `cloth/<name>.rs`: a `Cut` and its constructor | `cloth/mod.rs` |
+| a fabric | `stuff/<name>.rs`: a `Weave` and its `Fabric` constant | `stuff/mod.rs` |
+| a rigid piece | `hard/<name>.rs`: a `Made` and its constructor | `hard/mod.rs` |
+| a pattern or outfit | a value in the host, or a neutral one in `tests/sewn/toys/` or `tests/sewn/outfits/` | that folder's `mod.rs` |
+
+That line is one `mod`, in sorted place. The gate's list of public files names these folders, not their files, so no
+other file changes: a garment, fabric or
+rigid piece is a value that carries its own shape and rules, and no list of kinds is matched anywhere.
+
+## Looking at them
+
+`SEWN_OUT=<folder> cargo run -p plush-sewn --example pictures -- <words>` draws the test patterns offscreen: turned
+around bare and in each outfit, their faces, a set of motions, and all together. Words pick pictures by name, and the
+word `cost` measures what a group costs to draw and pose, part by part.

@@ -1,0 +1,118 @@
+use loom_render::{Mat4, Vec3};
+
+use crate::pattern::{Form, Piece};
+
+pub(crate) fn placed(piece: &Piece) -> Mat4 {
+    let [x, y, z] = piece.turn.to_array().map(f32::to_radians);
+    Mat4::from_translation(piece.at)
+        * Mat4::from_rotation_x(x)
+        * Mat4::from_rotation_y(y)
+        * Mat4::from_rotation_z(z)
+}
+
+impl Piece {
+    pub(crate) fn sound(&self) -> bool {
+        self.at.is_finite()
+            && self.turn.is_finite()
+            && self.blend.is_finite()
+            && self.flat.is_finite()
+            && self.flat > 0.0
+            && self.form.sound()
+    }
+
+    pub(super) fn stouter(self, least: f32) -> Self {
+        if self.loose || self.hollow {
+            return self;
+        }
+        let size = Vec3::new(2.0, 2.0, 2.0 / self.flat) * least;
+        let (form, flat) = match self.form {
+            Form::Ball(own) if own.min_element() > 0.0 => (Form::Ball(own.max(size)), self.flat),
+            Form::Block { size: own, round } if own.min_element() > 0.0 => {
+                let size = own.max(size);
+                (Form::Block { size, round }, self.flat)
+            }
+            Form::Bar { to, from, end } if from.max(end) > 0.0 => {
+                let [from, end] = [from, end].map(|round| round.max(least));
+                let flat = self.flat.max(least / from.max(end));
+                (Form::Bar { to, from, end }, flat)
+            }
+            form => (form, self.flat),
+        };
+        Self { form, flat, ..self }
+    }
+}
+
+pub(super) fn ellipsoid(p: Vec3, half: Vec3) -> f32 {
+    let near = (p / half).length();
+    let steep = (p / (half * half)).length();
+    if steep < 1e-6 {
+        return -half.min_element();
+    }
+    near * (near - 1.0) / steep
+}
+
+fn cone(p: Vec3, to: Vec3, from: f32, end: f32) -> f32 {
+    let long = to.length_squared();
+    let taper = from - end;
+    let slope = long - taper * taper;
+    if slope <= 1e-9 {
+        return (p.length() - from).min((p - to).length() - end);
+    }
+    let along = p.dot(to);
+    let past = along - long;
+    let aside = (p * long - to * along).length_squared();
+    let (y2, z2) = (along * along * long, past * past * long);
+    let k = taper.signum() * taper * taper * aside;
+    if past.signum() * slope * z2 > k {
+        return (aside + z2).sqrt() / long - end;
+    }
+    if along.signum() * slope * y2 < k {
+        return (aside + y2).sqrt() / long - from;
+    }
+    ((aside * slope / long).sqrt() + along * taper) / long - from
+}
+
+impl Form {
+    pub(crate) fn distance(self, p: Vec3) -> f32 {
+        match self {
+            Self::Ball(size) => ellipsoid(p, size * 0.5),
+            Self::Bar { to, from, end } => cone(p, to, from, end),
+            Self::Block { size, round } => {
+                let q = p.abs() - size * 0.5 + Vec3::splat(round);
+                q.max(Vec3::ZERO).length() + q.max_element().min(0.0) - round
+            }
+        }
+    }
+
+    pub(crate) fn along(self, v: Vec3) -> f32 {
+        match self {
+            Self::Ball(size) => (size * 0.5 * v).length(),
+            Self::Bar { to, from, end } => {
+                let long = v.length();
+                (from * long).max(to.dot(v) + end * long)
+            }
+            Self::Block { size, round } => {
+                let flat = (size * 0.5 - Vec3::splat(round)).max(Vec3::ZERO);
+                flat.dot(v.abs()) + round * v.length()
+            }
+        }
+    }
+
+    fn sound(self) -> bool {
+        let finite = match self {
+            Self::Ball(size) => size.is_finite(),
+            Self::Bar { to, from, end } => to.is_finite() && from.is_finite() && end.is_finite(),
+            Self::Block { size, round } => size.is_finite() && round.is_finite(),
+        };
+        let (_, reach) = self.reach();
+        finite && reach.is_finite() && reach > 0.0
+    }
+
+    pub(crate) fn reach(self) -> (Vec3, f32) {
+        match self {
+            Self::Ball(size) => (Vec3::ZERO, size.max_element() * 0.5),
+            Self::Bar { to, from, end } => (to * 0.5, to.length() * 0.5 + from.max(end)),
+            Self::Block { size, .. } => (Vec3::ZERO, size.length() * 0.5),
+        }
+    }
+}

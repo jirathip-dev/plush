@@ -1,0 +1,138 @@
+use loom_render::{Mat4, Vec3};
+
+use super::{Cover, Doll};
+use crate::count::{float, mirrored, mix};
+use crate::form::weigh::{self, Weigher};
+use crate::needle::goods::Goods;
+use crate::needle::kit::{Kit, Spot};
+use crate::pattern::{Bone, Form, Piece};
+
+type Outline = Vec<[f32; 2]>;
+
+#[derive(Clone, Copy, Debug)]
+enum Detail {
+    Fine,
+    Plain,
+    Least,
+}
+
+fn stuffed(long: f32, [from, end]: [f32; 2], [cap, side]: [usize; 2]) -> Outline {
+    let tip = (0..cap).map(|i| {
+        let turn = float(i) / float(cap) * std::f32::consts::FRAC_PI_2;
+        [end * turn.sin(), long + end * turn.cos()]
+    });
+    let flank = (0..=side).map(|i| {
+        let t = 1.0 - float(i) / float(side);
+        [mix(from, end, t.powf(1.7)), long * t]
+    });
+    tip.chain(flank)
+        .chain([[from * 0.8, -from * 0.6]])
+        .collect()
+}
+
+fn capped(long: f32, [from, end]: [f32; 2], rings: &[f32]) -> Outline {
+    let cap = rings.iter().map(|&t| {
+        let high = (1.0 - t * t).max(0.0).sqrt();
+        [end * t, long + end * high]
+    });
+    cap.chain([[from, 0.0], [from * 0.8, -from * 0.6]])
+        .collect()
+}
+
+fn round(size: Vec3, count: usize) -> Outline {
+    let ring = |i: usize| {
+        let turn = float(i) / float(count) * std::f32::consts::PI;
+        [size.x * 0.5 * turn.sin(), size.y * 0.5 * turn.cos()]
+    };
+    (0..=count).map(ring).collect()
+}
+
+fn upright(form: Form) -> (Vec3, f32) {
+    match form {
+        Form::Bar { to, end, .. } => (to.normalize_or(Vec3::Y), to.length() + end),
+        Form::Ball(size) | Form::Block { size, .. } => (Vec3::Y, size.y * 0.5),
+    }
+}
+
+fn outline(form: Form, broad: f32, detail: Detail) -> (Outline, usize) {
+    match (form, detail) {
+        (Form::Bar { to, from, end }, _) => {
+            let (long, ends) = (to.length(), [from, end]);
+            match detail {
+                Detail::Fine if from > broad => (stuffed(long, ends, [4, 6]), 16),
+                Detail::Plain if from > broad => (stuffed(long, ends, [2, 2]), 4),
+                Detail::Fine => (capped(long, ends, &[0.0, 0.7, 1.0]), 6),
+                Detail::Plain => (capped(long, ends, &[0.0, 1.0]), 4),
+                Detail::Least => (vec![[0.0, long + end], [from, -from * 0.6]], 3),
+            }
+        }
+        (Form::Ball(size) | Form::Block { size, .. }, Detail::Fine) => (round(size, 6), 16),
+        (Form::Ball(size) | Form::Block { size, .. }, Detail::Plain) => (round(size, 3), 4),
+        (Form::Ball(size) | Form::Block { size, .. }, Detail::Least) => (round(size, 2), 3),
+    }
+}
+
+impl Doll {
+    pub(crate) fn tufts(&self, goods: &mut Goods, cover: &Cover, near: bool) {
+        let shown = self.shown(cover);
+        let broad = 0.075 * self.field.unit;
+        let all = |detail: Detail| {
+            let own = shown.iter().map(move |(piece, spot)| {
+                let (rows, sides) = outline(piece.form, broad, detail);
+                (*piece, spot, rows, sides)
+            });
+            own.collect::<Vec<_>>()
+        };
+        let finest = if near { Detail::Fine } else { Detail::Plain };
+        let fits = |tufts: &Vec<(&Piece, &Spot, Outline, usize)>| {
+            let tris = tufts
+                .iter()
+                .map(|(_, _, rows, sides)| (rows.len() - 1) * sides * 2);
+            tris.sum::<usize>() <= cover.tufts
+        };
+        let tufts = [finest, Detail::Plain].map(all).into_iter().find(fits);
+        for (piece, spot, rows, sides) in tufts.unwrap_or_else(|| all(Detail::Least)) {
+            let mut kit = Kit {
+                goods: &mut *goods,
+                stuff: piece.stuff.unwrap_or(self.pattern.stuff),
+                nap: 0.7,
+            };
+            kit.lathe(spot, &rows, sides);
+        }
+    }
+
+    fn shown(&self, cover: &Cover) -> Vec<(&Piece, Spot)> {
+        let whole = |piece: &&Piece| piece.loose && !piece.hollow && piece.sound();
+        let weigher = Weigher::new(&self.field, &self.pattern);
+        let mut shown = Vec::new();
+        for piece in self.pattern.pieces.iter().filter(whole) {
+            let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
+            let (up, high) = upright(piece.form);
+            let sides: &[bool] = if piece.pair { &[true, false] } else { &[true] };
+            for &right in sides {
+                let own = |v: Vec3| if right { v } else { mirrored(v) };
+                let (at, up) = (own(world.w_axis.truncate()), own(turned(&world, up)));
+                let skin = (0..6).fold(at, |p, _| p + up * (-self.field.distance(p)).max(0.0));
+                let sunk = self.field.distance(at + up * high) < 0.0;
+                if sunk || (cover.hidden)(skin) || (cover.flat)(skin) {
+                    continue;
+                }
+                let bend = if piece.bone == Bone::Hips {
+                    weigher.skin(skin)
+                } else {
+                    weigh::rigid(piece.bone, right)
+                };
+                let mut spot = Spot::on(at, up, bend);
+                spot.ahead = own(turned(&world, Vec3::Z));
+                spot.aside = spot.up.cross(spot.ahead).normalize_or(Vec3::X);
+                spot.wide = [1.0, piece.flat.clamp(0.05, 1.0)];
+                shown.push((piece, spot));
+            }
+        }
+        shown
+    }
+}
+
+fn turned(world: &Mat4, v: Vec3) -> Vec3 {
+    world.transform_vector3(v).normalize_or(Vec3::Y)
+}

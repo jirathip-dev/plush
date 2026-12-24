@@ -8,21 +8,25 @@ use crate::{Idle, Lump};
 
 const STEP_LIFT: f32 = 0.35;
 
+/// Where an ankle is held, and the foot's pitch in degrees.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Ankle {
-    pub(crate) at: Vec3,
-    pub(crate) pitch: f32,
+pub struct Ankle {
+    pub at: Vec3,
+    pub pitch: f32,
 }
 
+/// A pose with both ankles held in place; `sink` lowers the body until it rests on the ground.
 #[derive(Clone, Debug)]
-pub(crate) struct Posture {
-    pub(crate) pose: PlushRigPose,
-    pub(crate) sink: f32,
-    pub(crate) ankles: [Ankle; 2],
+pub struct Posture {
+    pub pose: PlushRigPose,
+    pub sink: f32,
+    pub ankles: [Ankle; 2],
 }
 
 impl Posture {
-    pub(crate) fn standing(shape: &BodyShape, base: &PlushRigPose) -> Self {
+    /// `base` with its feet where they stand.
+    #[must_use]
+    pub fn standing(shape: &BodyShape, base: &PlushRigPose) -> Self {
         let flat = PlushRigPose {
             view: 0.0,
             ..base.clone()
@@ -56,7 +60,9 @@ impl Posture {
         }
     }
 
-    pub(crate) fn grounded(mut self, shape: &BodyShape) -> PlushRigPose {
+    /// The pose with its legs bent to reach the held ankles.
+    #[must_use]
+    pub fn grounded(mut self, shape: &BodyShape) -> PlushRigPose {
         let base = self.pose.y;
         self.pose.y = base + (resting_height(shape, &self.pose) - base) * self.sink;
         let [l, r] = self.ankles;
