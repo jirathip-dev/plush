@@ -49,6 +49,13 @@ cargo test --workspace
 ./.gatekeeper/run check
 ```
 
+## One-shot gestures
+
+Use `plush_loom::Gesture::Strike.sample(&base, progress)` after composing the base pose and before
+articulation. Strike, brace, aim, cast and recoil preserve the host's expression and foot placement.
+Use `Gesture::Strike.peak()` to synchronize a visual cue. The host owns duration, timing and every gameplay outcome.
+Progress outside the open unit interval, including invalid time, returns the original pose.
+
 ## Releases
 
 Versions are semver git tags; consumers pin a tag.

@@ -5,6 +5,7 @@ mod expression;
 mod field;
 mod footing;
 mod gait;
+mod gesture;
 mod idle;
 mod material;
 
@@ -19,6 +20,7 @@ pub use expression::{Activity, Expression, activity_pose};
 pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
 pub use gait::walking_pose;
+pub use gesture::Gesture;
 pub use idle::Idle;
 pub use loom_procgen::MeshData;
 pub use material::material;

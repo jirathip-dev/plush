@@ -30,6 +30,7 @@ x86_64-unknown-linux-gnu = "0c3e4b319c380b1040a3919752c93dbe2826221c82b6d2270199
 "crates/plush-loom/src/field.rs" = "public field a game hands loom's baker, and the neck it bridges"
 "crates/plush-loom/src/footing.rs" = "public grounded walker and surface query adapter consumed by Rust hosts"
 "crates/plush-loom/src/gait.rs" = "public gait driven by path distance, sampled by a host walking a figure"
+"crates/plush-loom/src/gesture.rs" = "public one-shot gestures and normalized cue times sampled by Rust hosts"
 "crates/plush-loom/src/idle.rs" = "public animation channels sampled by a host for idle figure motion"
 "crates/plush-loom/src/lib.rs" = "public plush to loom adapter: a game bakes a plush into loom meshes, one list a pose"
 "crates/plush-loom/src/material.rs" = "public plush surface to loom material mapping a game draws with"
