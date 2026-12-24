@@ -73,7 +73,11 @@ impl<'a> Figure<'a> {
             )
             .map_or(f32::MAX, |s| s.distance);
         match self.bridge {
-            Some(b) => plushspec::smin(d, capsule(p, b.from, b.to, b.neck.radius), b.neck.blend),
+            Some(b) => {
+                let v = |q: Vec3| plushspec::Vec3::from_array(q.to_array());
+                let neck = plushspec::sd_capsule(v(p), v(b.from), v(b.to), b.neck.radius);
+                plushspec::smin(d, neck, b.neck.blend)
+            }
             None => d,
         }
     }
@@ -119,11 +123,4 @@ impl Sdf for Figure<'_> {
 fn gradient(field: impl Fn(Vec3) -> f32, p: Vec3) -> Vec3 {
     let d = |o: Vec3| field(p + o) - field(p - o);
     Vec3::new(d(Vec3::X * STEP), d(Vec3::Y * STEP), d(Vec3::Z * STEP)).normalize_or(Vec3::Y)
-}
-
-fn capsule(at: Vec3, from: Vec3, to: Vec3, radius: f32) -> f32 {
-    let along = to - from;
-    let off = at - from;
-    let share = (off.dot(along) / along.dot(along).max(f32::EPSILON)).clamp(0.0, 1.0);
-    (off - along * share).length() - radius
 }

@@ -1,3 +1,4 @@
+use crate::body::math;
 use crate::types::{PlushPrimitive, PrimitiveKind};
 use core::ops::Sub;
 
@@ -45,6 +46,12 @@ impl Vec3 {
     }
 }
 
+impl From<Vec3> for [f32; 3] {
+    fn from(v: Vec3) -> Self {
+        [v.x, v.y, v.z]
+    }
+}
+
 impl Sub for Vec3 {
     type Output = Self;
 
@@ -68,31 +75,13 @@ fn mix(x: f32, y: f32, t: f32) -> f32 {
 }
 
 #[must_use]
-fn sign_zero(v: f32) -> f32 {
-    if v > 0.0 {
-        1.0
-    } else if v < 0.0 {
-        -1.0
-    } else {
-        0.0
-    }
-}
-
-#[must_use]
 pub fn sd_sphere(p: Vec3, radius: f32) -> f32 {
     p.length() - radius
 }
 
 #[must_use]
 pub fn sd_ellipsoid(p: Vec3, radii: Vec3) -> f32 {
-    let k0 = Vec3::new(p.x / radii.x, p.y / radii.y, p.z / radii.z).length();
-    let k1 = Vec3::new(
-        p.x / (radii.x * radii.x),
-        p.y / (radii.y * radii.y),
-        p.z / (radii.z * radii.z),
-    )
-    .length();
-    k0 * (k0 - 1.0) / k1.max(1e-5)
+    math::ellipsoid(p.into(), radii.into())
 }
 
 #[must_use]
@@ -117,26 +106,7 @@ pub fn sd_capsule(point: Vec3, start: Vec3, end: Vec3, radius: f32) -> f32 {
 
 #[must_use]
 pub fn sd_round_cone(point: Vec3, start: Vec3, end: Vec3, r1: f32, r2: f32) -> f32 {
-    let ba = end - start;
-    let l2 = ba.dot(ba);
-    let rr = r1 - r2;
-    let a2 = l2 - rr * rr;
-    let il2 = 1.0 / l2.max(1e-5);
-    let pa = point - start;
-    let proj_y = pa.dot(ba);
-    let proj_z = proj_y - l2;
-    let perp = pa.mul_scalar(l2) - ba.mul_scalar(proj_y);
-    let x2 = perp.dot(perp);
-    let y2 = proj_y * proj_y * l2;
-    let z2 = proj_z * proj_z * l2;
-    let cone_k = sign_zero(rr) * rr * rr * x2;
-    if sign_zero(proj_z) * a2 * z2 > cone_k {
-        return (x2 + z2).sqrt() * il2 - r2;
-    }
-    if sign_zero(proj_y) * a2 * y2 < cone_k {
-        return (x2 + y2).sqrt() * il2 - r1;
-    }
-    ((x2 * a2 * il2).sqrt() + proj_y * rr) * il2 - r1
+    math::round_cone(point.into(), start.into(), end.into(), r1, r2)
 }
 
 #[must_use]
