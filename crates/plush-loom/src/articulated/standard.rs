@@ -1,15 +1,10 @@
 use loom_render::{Mat4, Vec3};
-use plushspec::rig::{PlushRigLie, PlushRigSkeleton, PlushRigSpec};
+use plushspec::rig::{PlushRigLie, PlushRigPose, PlushRigSkeleton, PlushRigSpec};
 
-use super::{ArticulatedPart, PartShape, PartSlot, frame_mat4};
-use crate::Expression;
-
-#[derive(Clone, Copy)]
-pub(super) struct Face {
-    pub(super) expression: Expression,
-    pub(super) blink: f32,
-    pub(super) ear_bounce: f32,
-}
+use super::{
+    ArticulatedFrame, ArticulatedPart, BodyShape, HeadShape, Look, Lump, PartShape, PartSlot,
+    frame_mat4,
+};
 
 /// Neutral articulated rig proportions suitable for game workers when no custom JSON is loaded.
 #[must_use]
@@ -40,169 +35,189 @@ pub fn standard_rig() -> PlushRigSpec {
     }
 }
 
-pub(super) fn sockets(sk: &PlushRigSkeleton) -> (Mat4, Mat4, Mat4, Vec3) {
-    let hips = frame_mat4(&sk.hips);
-    let head = frame_mat4(&sk.head);
-    (
-        hips * Mat4::from_translation(Vec3::new(0.0, 0.20, 0.56)),
-        frame_mat4(&sk.fore[1]) * Mat4::from_translation(Vec3::new(0.0, -0.22, 0.08)),
-        head * Mat4::from_translation(Vec3::new(0.0, 0.34, -0.02)),
-        head.transform_point3(Vec3::new(0.0, 0.62, 0.0)),
-    )
+pub(super) const fn lump(at: [f32; 3], size: [f32; 3]) -> Lump {
+    Lump {
+        at: Vec3::from_array(at),
+        size: Vec3::from_array(size),
+    }
 }
 
-pub(super) fn parts(sk: &PlushRigSkeleton, breath: f32, face: Face) -> Vec<ArticulatedPart> {
-    let mut parts = Vec::with_capacity(28);
-    push_torso(&mut parts, frame_mat4(&sk.hips), breath, sk);
-    push_head(
-        &mut parts,
-        frame_mat4(&sk.head),
-        face.expression,
-        face.blink,
-        face.ear_bounce,
-    );
-    push_limbs(&mut parts, sk);
-    parts
+pub(super) const HEAD: HeadShape = HeadShape {
+    skull: Vec3::new(0.88, 0.80, 0.82),
+    snout: lump([0.0, -0.09, 0.35], [0.36, 0.24, 0.24]),
+    nose: lump([0.0, -0.04, 0.45], [0.14, 0.10, 0.10]),
+    mouth: lump([0.0, -0.17, 0.40], [0.14, 0.10, 0.08]),
+    ear: lump([0.34, 0.30, -0.02], [0.28, 0.32, 0.16]),
+    ear_inner: lump([0.0, 0.0, 0.05], [0.17, 0.20, 0.09]),
+    ear_tilt: 0.24,
+    eye: lump([0.18, 0.04, 0.37], [0.11, 0.14, 0.10]),
+    brow: lump([0.18, 0.15, 0.38], [0.15, 0.045, 0.06]),
+    cheek: lump([0.27, -0.08, 0.33], [0.14, 0.08, 0.07]),
+    hat: Vec3::new(0.0, 0.34, -0.02),
+    top: 0.62,
+};
+
+impl BodyShape {
+    /// The proportions [`crate::articulate`] draws on [`standard_rig`].
+    #[must_use]
+    pub fn standard() -> Self {
+        Self {
+            rig: standard_rig(),
+            head: HEAD,
+            torso: lump([0.0, 0.14, 0.0], [0.76, 0.84, 0.68]),
+            belly: lump([0.0, 0.10, 0.22], [0.50, 0.56, 0.34]),
+            tail: [
+                Vec3::ZERO,
+                Vec3::ZERO,
+                Vec3::new(0.28, 0.26, 0.34),
+                Vec3::ZERO,
+            ],
+            arm: lump([0.0, -0.11, 0.0], [0.22, 0.28, 0.22]),
+            paw: lump([0.0, -0.14, 0.02], [0.20, 0.22, 0.22]),
+            grip: Vec3::new(0.0, -0.22, 0.08),
+            leg: lump([0.0, -0.15, 0.0], [0.24, 0.32, 0.24]),
+            foot: lump([0.0, 0.06, 0.07], [0.26, 0.18, 0.38]),
+            wing: None,
+        }
+    }
 }
 
-fn push_torso(parts: &mut Vec<ArticulatedPart>, hips: Mat4, breath: f32, sk: &PlushRigSkeleton) {
-    parts.push(ArticulatedPart {
-        slot: PartSlot::Torso,
-        shape: PartShape::Ellipsoid,
-        local: hips * Mat4::from_translation(Vec3::new(0.0, 0.14, 0.0)),
-        size: Vec3::new(0.76 * breath, 0.84, 0.68 * breath),
-    });
-    parts.push(ArticulatedPart {
-        slot: PartSlot::Belly,
-        shape: PartShape::Ellipsoid,
-        local: hips * Mat4::from_translation(Vec3::new(0.0, 0.10, 0.22)),
-        size: Vec3::new(0.50 * breath, 0.56, 0.34),
-    });
-    if let Some(tip) = sk.tail.get(2) {
+pub(super) fn frame(
+    rig: &PlushRigSpec,
+    shape: &BodyShape,
+    pose: &PlushRigPose,
+    look: &Look,
+) -> ArticulatedFrame {
+    let sk = rig.skeleton(pose, 0.0, 0.0);
+    let (hips, head) = (frame_mat4(&sk.hips), frame_mat4(&sk.head));
+    let mut parts = Vec::with_capacity(32);
+    push_torso(&mut parts, hips, shape, 1.0 + look.idle.breath * 0.025, &sk);
+    push_head(&mut parts, head, &shape.head, look);
+    push_limbs(&mut parts, shape, &sk);
+    if let Some(wing) = shape.wing {
+        push_wings(&mut parts, hips, wing, look.wing_spread);
+    }
+    ArticulatedFrame {
+        parts,
+        carry_socket: hips * Mat4::from_translation(Vec3::new(0.0, 0.20, 0.56)),
+        tool_socket: frame_mat4(&sk.fore[1]) * Mat4::from_translation(shape.grip),
+        hat_socket: head * Mat4::from_translation(shape.head.hat),
+        head_top: head.transform_point3(Vec3::new(0.0, shape.head.top, 0.0)),
+    }
+}
+
+pub(super) fn push(parts: &mut Vec<ArticulatedPart>, slot: PartSlot, bone: Mat4, lump: Lump) {
+    if lump.size.min_element() > 0.0 {
         parts.push(ArticulatedPart {
-            slot: PartSlot::Tail,
-            shape: PartShape::Ellipsoid,
-            local: Mat4::from_translation(Vec3::new(tip[0], tip[1], tip[2])),
-            size: Vec3::new(0.28, 0.26, 0.34),
+            slot,
+            shape: match slot {
+                PartSlot::Brow => PartShape::RoundedBox,
+                _ => PartShape::Ellipsoid,
+            },
+            local: bone * Mat4::from_translation(lump.at),
+            size: lump.size,
         });
     }
 }
 
-fn push_head(
+fn push_torso(
     parts: &mut Vec<ArticulatedPart>,
-    head: Mat4,
-    expression: Expression,
-    blink: f32,
-    ear_bounce: f32,
+    hips: Mat4,
+    shape: &BodyShape,
+    breath: f32,
+    sk: &PlushRigSkeleton,
 ) {
-    let (eye_h_scale, brow_tilt, mouth_open) = expression.face_shape();
-    let eye_open = (eye_h_scale * (1.0 - 0.88 * blink.clamp(0.0, 1.0))).max(0.14);
-    parts.push(ArticulatedPart {
-        slot: PartSlot::Head,
-        shape: PartShape::Ellipsoid,
-        local: head,
-        size: Vec3::new(0.88, 0.80, 0.82),
-    });
-    parts.push(ArticulatedPart {
-        slot: PartSlot::Snout,
-        shape: PartShape::Ellipsoid,
-        local: head * Mat4::from_translation(Vec3::new(0.0, -0.09, 0.35)),
-        size: Vec3::new(0.36, 0.24, 0.24),
-    });
-    parts.push(ArticulatedPart {
-        slot: PartSlot::Nose,
-        shape: PartShape::Ellipsoid,
-        local: head * Mat4::from_translation(Vec3::new(0.0, -0.04, 0.45)),
-        size: Vec3::new(0.14, 0.10, 0.10),
-    });
-    if mouth_open {
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Mouth,
-            shape: PartShape::Ellipsoid,
-            local: head * Mat4::from_translation(Vec3::new(0.0, -0.17, 0.40)),
-            size: Vec3::new(0.14, 0.10, 0.08),
-        });
+    let mut torso = shape.torso;
+    torso.size *= Vec3::new(breath, 1.0, breath);
+    push(parts, PartSlot::Torso, hips, torso);
+    let mut belly = shape.belly;
+    belly.size.x *= breath;
+    push(parts, PartSlot::Belly, hips, belly);
+    for (&[x, y, z, _], &size) in sk.tail.iter().zip(&shape.tail) {
+        let at = Vec3::new(x, y, z);
+        push(parts, PartSlot::Tail, Mat4::IDENTITY, Lump { at, size });
     }
-    push_face_pair(parts, head, eye_open, brow_tilt, ear_bounce);
 }
 
-fn push_face_pair(
+pub(super) fn push_head(
     parts: &mut Vec<ArticulatedPart>,
     head: Mat4,
-    eye_open: f32,
-    brow_tilt: f32,
-    ear_bounce: f32,
+    shape: &HeadShape,
+    look: &Look,
 ) {
+    let skull = Lump {
+        at: Vec3::ZERO,
+        size: shape.skull,
+    };
+    push(parts, PartSlot::Head, head, skull);
+    push(parts, PartSlot::Snout, head, shape.snout);
+    push(parts, PartSlot::Nose, head, shape.nose);
+    let mut mouth = shape.mouth;
+    mouth.size *= look.face.mouth;
+    push(parts, PartSlot::Mouth, head, mouth);
+    let mut eye = shape.eye;
+    let open = look.face.eye * (1.0 - 0.88 * look.idle.blink.clamp(0.0, 1.0));
+    eye.size.y *= open.max(0.14);
     for side in [-1.0_f32, 1.0] {
-        let ear_m = head
-            * Mat4::from_translation(Vec3::new(side * 0.34, 0.30 + ear_bounce * 0.6, -0.02))
-            * Mat4::from_rotation_z(-side * 0.24);
-        parts.push(ArticulatedPart {
-            slot: PartSlot::EarOuter,
-            shape: PartShape::Ellipsoid,
-            local: ear_m,
-            size: Vec3::new(0.28, 0.32, 0.16),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::EarInner,
-            shape: PartShape::Ellipsoid,
-            local: ear_m * Mat4::from_translation(Vec3::new(0.0, 0.0, 0.05)),
-            size: Vec3::new(0.17, 0.20, 0.09),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Eye,
-            shape: PartShape::Ellipsoid,
-            local: head * Mat4::from_translation(Vec3::new(side * 0.18, 0.04, 0.37)),
-            size: Vec3::new(0.11, 0.14 * eye_open, 0.10),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Brow,
-            shape: PartShape::RoundedBox,
-            local: head
-                * Mat4::from_translation(Vec3::new(side * 0.18, 0.15, 0.38))
-                * Mat4::from_rotation_z(side * brow_tilt),
-            size: Vec3::new(0.15, 0.045, 0.06),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Cheek,
-            shape: PartShape::Ellipsoid,
-            local: head * Mat4::from_translation(Vec3::new(side * 0.27, -0.08, 0.33)),
-            size: Vec3::new(0.14, 0.08, 0.07),
-        });
+        let turned = |lump: Lump, turn: f32| {
+            head * Mat4::from_translation(mirrored(lump.at, side))
+                * Mat4::from_rotation_z(side * turn)
+        };
+        let on = |lump: Lump| Lump {
+            at: Vec3::ZERO,
+            ..lump
+        };
+        let mut ear = shape.ear;
+        ear.at.y += look.ear_bounce * 0.6;
+        let ear_bone = turned(ear, -shape.ear_tilt);
+        push(parts, PartSlot::EarOuter, ear_bone, on(ear));
+        push(parts, PartSlot::EarInner, ear_bone, shape.ear_inner);
+        push(parts, PartSlot::Eye, turned(eye, 0.0), on(eye));
+        let brow_bone = turned(shape.brow, look.face.brow);
+        push(parts, PartSlot::Brow, brow_bone, on(shape.brow));
+        push(
+            parts,
+            PartSlot::Cheek,
+            turned(shape.cheek, 0.0),
+            on(shape.cheek),
+        );
     }
 }
 
-fn push_limbs(parts: &mut Vec<ArticulatedPart>, sk: &PlushRigSkeleton) {
-    for (arm_f, fore_f) in sk.arm.iter().zip(&sk.fore) {
-        let arm = frame_mat4(arm_f);
-        let fore = frame_mat4(fore_f);
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Arm,
-            shape: PartShape::Ellipsoid,
-            local: arm * Mat4::from_translation(Vec3::new(0.0, -0.11, 0.0)),
-            size: Vec3::new(0.22, 0.28, 0.22),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Paw,
-            shape: PartShape::Ellipsoid,
-            local: fore * Mat4::from_translation(Vec3::new(0.0, -0.14, 0.02)),
-            size: Vec3::new(0.20, 0.22, 0.22),
-        });
+pub(super) fn mirrored(at: Vec3, side: f32) -> Vec3 {
+    at.with_x(side * at.x)
+}
+
+fn push_limbs(parts: &mut Vec<ArticulatedPart>, shape: &BodyShape, sk: &PlushRigSkeleton) {
+    for (arm, fore) in sk.arm.iter().zip(&sk.fore) {
+        push(parts, PartSlot::Arm, frame_mat4(arm), shape.arm);
+        push(parts, PartSlot::Paw, frame_mat4(fore), shape.paw);
     }
-    for (leg_f, shoe_f) in sk.leg.iter().zip(&sk.shoe) {
-        let leg = frame_mat4(leg_f);
-        let shoe = frame_mat4(shoe_f);
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Leg,
-            shape: PartShape::Ellipsoid,
-            local: leg * Mat4::from_translation(Vec3::new(0.0, -0.15, 0.0)),
-            size: Vec3::new(0.24, 0.32, 0.24),
-        });
-        parts.push(ArticulatedPart {
-            slot: PartSlot::Foot,
-            shape: PartShape::Ellipsoid,
-            local: shoe * Mat4::from_translation(Vec3::new(0.0, 0.06, 0.07)),
-            size: Vec3::new(0.26, 0.18, 0.38),
-        });
+    for (leg, shoe) in sk.leg.iter().zip(&sk.shoe) {
+        push(parts, PartSlot::Leg, frame_mat4(leg), shape.leg);
+        push(parts, PartSlot::Foot, frame_mat4(shoe), shape.foot);
+    }
+}
+
+fn push_wings(parts: &mut Vec<ArticulatedPart>, hips: Mat4, wing: Lump, spread: f32) {
+    let spread = if spread.is_finite() {
+        spread.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    for side in [-1.0_f32, 1.0] {
+        let root = hips
+            * Mat4::from_translation(mirrored(wing.at, side))
+            * Mat4::from_rotation_z(side * (0.15 + 1.75 * spread));
+        let half = Vec3::new(0.0, wing.size.y * -0.3, 0.0);
+        let inner = Lump {
+            at: half,
+            size: wing.size * Vec3::new(0.8, 0.6, 1.0),
+        };
+        push(parts, PartSlot::Wing, root, inner);
+        let tip = root
+            * Mat4::from_translation(half * 1.6)
+            * Mat4::from_rotation_z(side * (2.5 - 2.85 * spread));
+        push(parts, PartSlot::Wing, tip, inner);
     }
 }

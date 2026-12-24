@@ -5,25 +5,41 @@ mod expression;
 mod field;
 mod footing;
 mod gait;
+mod gear;
 mod gesture;
+mod ground;
 mod idle;
+mod leg;
+mod loadout;
+mod marks;
 mod material;
+mod portrait;
+mod reaction;
+mod reaction_keys;
+mod talk;
 
 use std::collections::BTreeMap;
 
 pub use articulated::{
-    ArticulatedFrame, ArticulatedPart, PartShape, PartSlot, articulate, frame_mat4, standard_rig,
+    ArticulatedFrame, ArticulatedPart, BodyShape, HeadShape, Look, Lump, PartShape, PartSlot,
+    Quadruped, QuadrupedPose, Species, articulate, frame_mat4, standard_rig,
 };
 pub use blend::{PoseBlender, compose_pose};
 pub use cache::BakeCache;
-pub use expression::{Activity, Expression, activity_pose};
+pub use expression::{Activity, Expression, Face, activity_pose};
 pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
 pub use gait::walking_pose;
+pub use gear::{Gear, Tone, WornPart};
 pub use gesture::Gesture;
 pub use idle::Idle;
+pub use loadout::{Layer, Loadout, Sockets};
 pub use loom_procgen::MeshData;
+pub use marks::{Cue, Foot, Mark, gait_fraction, marks_crossed, walk_marks};
 pub use material::material;
+pub use portrait::{Portrait, portrait_pose};
+pub use reaction::Reaction;
+pub use talk::Talk;
 
 use field::Bridge;
 use loom_procgen::Sdf;

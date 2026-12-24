@@ -1,3 +1,6 @@
+mod quadruped;
+mod shape;
+mod species;
 mod standard;
 
 use loom_render::{Mat4, Vec3};
@@ -5,6 +8,10 @@ use plushspec::rig::{Frame, PlushRigPose, PlushRigSpec};
 
 use crate::{Expression, Idle};
 
+pub use quadruped::{Quadruped, QuadrupedPose};
+pub(crate) use shape::extent;
+pub use shape::{BodyShape, HeadShape, Look, Lump};
+pub use species::Species;
 pub use standard::standard_rig;
 
 /// Primitive shape class for each articulated figure part.
@@ -33,6 +40,7 @@ pub enum PartSlot {
     Leg,
     Foot,
     Tail,
+    Wing,
 }
 
 /// One posed articulated part ready for instanced rendering.
@@ -88,20 +96,13 @@ pub fn articulate(
     idle: Idle,
     ear_bounce: f32,
 ) -> ArticulatedFrame {
-    let sk = rig.skeleton(pose, 0.0, 0.0);
-    let face = standard::Face {
-        expression,
-        blink: idle.blink,
+    let look = Look {
+        face: expression.face(),
+        idle,
         ear_bounce,
+        wing_spread: 0.0,
     };
-    let (carry_socket, tool_socket, hat_socket, head_top) = standard::sockets(&sk);
-    ArticulatedFrame {
-        parts: standard::parts(&sk, 1.0 + idle.breath * 0.025, face),
-        carry_socket,
-        tool_socket,
-        hat_socket,
-        head_top,
-    }
+    standard::frame(rig, &BodyShape::standard(), pose, &look)
 }
 
 #[cfg(test)]

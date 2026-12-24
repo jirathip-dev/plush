@@ -1,10 +1,17 @@
 mod articulation;
 mod bake;
 mod cache;
+mod clearance;
 mod gesture;
+mod loadout;
+mod marks;
 mod motion;
 mod parity;
+mod portrait;
+mod reaction;
 mod reference;
+mod species;
+mod talk;
 
 use std::collections::BTreeMap;
 use std::error::Error;

@@ -4,7 +4,7 @@ use plush_loom::{
     standard_rig,
 };
 
-const ALL: [Gesture; 5] = [
+pub const ALL: [Gesture; 5] = [
     Gesture::Strike,
     Gesture::Brace,
     Gesture::Aim,
@@ -47,7 +47,7 @@ fn gestures_start_and_end_at_the_callers_pose_and_preserve_footing() {
     }
 }
 
-fn assert_continuous(tool: Mat4, last: Mat4) {
+pub fn assert_continuous(tool: Mat4, last: Mat4) {
     assert!(tool.w_axis.distance(last.w_axis) < 0.10);
     for (axis, prior) in [
         (tool.x_axis, last.x_axis),
@@ -125,10 +125,10 @@ fn gestures_never_push_a_paw_surface_deeper_into_the_head_or_body_than_the_calle
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Clearance([f32; 3]);
+pub struct Clearance([f32; 3]);
 
 impl Clearance {
-    fn of(frame: &ArticulatedFrame) -> Self {
+    pub fn of(frame: &ArticulatedFrame) -> Self {
         let paws = || frame.parts.iter().filter(|part| part.slot == PartSlot::Paw);
         let reach = || {
             paws()
@@ -141,11 +141,11 @@ impl Clearance {
         )
     }
 
-    fn floor(self) -> Self {
+    pub fn floor(self) -> Self {
         Self(self.0.map(|depth| depth.min(1.0) - 1e-4))
     }
 
-    fn clears(self, floor: Self) -> bool {
+    pub fn clears(self, floor: Self) -> bool {
         self.0.iter().zip(floor.0).all(|(depth, min)| *depth >= min)
     }
 }

@@ -27,6 +27,17 @@ impl Expression {
         }
     }
 
+    /// The preset as blendable channels.
+    #[must_use]
+    pub fn face(self) -> Face {
+        let (eye, brow, open) = self.face_shape();
+        Face {
+            eye,
+            brow,
+            mouth: if open { 1.0 } else { 0.0 },
+        }
+    }
+
     /// Vertical eye scale and brow tilt in radians for articulated face rendering.
     #[must_use]
     pub const fn face_shape(self) -> (f32, f32, bool) {
@@ -38,6 +49,38 @@ impl Expression {
             Self::Tired => (0.58, 0.16, false),
             Self::Strain => (0.45, -0.34, true),
             Self::Sleepy => (0.22, 0.12, false),
+        }
+    }
+}
+
+/// Continuous face channels: eye height, brow tilt in radians, and mouth size with 0 shut.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Face {
+    pub eye: f32,
+    pub brow: f32,
+    pub mouth: f32,
+}
+
+impl Default for Face {
+    fn default() -> Self {
+        Expression::Neutral.face()
+    }
+}
+
+impl Face {
+    /// The face `t` of the way to `to`. Time outside [0, 1] clamps and invalid time stays here.
+    #[must_use]
+    pub fn toward(self, to: Self, t: f32) -> Self {
+        let t = if t.is_finite() {
+            t.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        Self {
+            eye: mix(self.eye, to.eye),
+            brow: mix(self.brow, to.brow),
+            mouth: mix(self.mouth, to.mouth),
         }
     }
 }

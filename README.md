@@ -27,7 +27,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
-- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), samples idle life (`idle.rs`) and the gait by distance walked (`gait.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). The host picks the character, activity, expression, outfit and tools
+- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), samples idle life (`idle.rs`) and the gait by distance walked (`gait.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
 Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
@@ -55,6 +55,54 @@ Use `plush_loom::Gesture::Strike.sample(&base, progress)` after composing the ba
 articulation. Strike, brace, aim, cast and recoil preserve the host's expression and foot placement.
 Use `Gesture::Strike.peak()` to synchronize a visual cue. The host owns duration, timing and every gameplay outcome.
 Progress outside the open unit interval, including invalid time, returns the original pose.
+
+## Reactions and defeat
+
+`plush_loom::Reaction` has `Dodge`, `Stagger`, `Knockdown`, `Downed`, `GetUp` and `Defeat`.
+`reaction.sample(&shape, &base, progress)` takes the figure's `BodyShape` because it places the ankles
+and the hips on the ground plane. Dodge, stagger and get up end at the caller's pose. Knockdown ends
+in the downed hold that `Downed` loops with slow breath and that `GetUp` starts from. Defeat ends in a
+seated slump: keep sampling at progress 1 to hold it. The ground is the plane at the figure's feet, so
+on a slope the host tilts the figure. A pose that already lies returns unchanged. Fold the wings while
+a figure is down, and hide or redraw its back layer: worn pieces do not lift the body.
+
+## Conversation and faces
+
+`plush_loom::Talk` has `Greet`, `Explain`, `Refuse`, `Agree`, `Plead`, `Laugh` and `Think`, layered over a
+standing pose with `talk.sample(&base, progress)`. `talk.face(face, progress)` blends a `Face` into the
+gesture's expression and back; `Expression::face()` gives a preset as a `Face`, and `Face::toward` blends
+two. Pass the face in the `Look` given to `BodyShape::articulate`. Baked figures read the pose's `eyes`
+label, which switches at once.
+
+## Timing marks
+
+`Gesture::marks`, `Reaction::marks`, `walk_marks` and `Quadruped::marks` list a `Cue` (an impact, a
+footfall or a release) with its normalized time. The host keeps the clock and asks
+`marks_crossed(&marks, last, now)` each frame. A time before the last one means a loop wrapped. For a
+walk the time is `gait_fraction(&gait, distance)`, or `quadruped.fraction(distance)`.
+
+## Portraits
+
+`Portrait::of(&shape, &pose, fov_y, aspect)` gives an eye, a target and a vertical field of view (radians) in the
+figure's own space, fitted to the head, the ears and the shoulders. `portrait_pose(expression)` is a still
+to frame, drawn with `expression.face()`.
+
+## Equipment
+
+A `Loadout` holds one `Gear` a `Layer`: head, chest, shoulders, back, belt and both hands. `wear`, `remove`
+and `show` change it, and `loadout.parts(&shape, &pose)` gives the visible generated pieces, each with its
+layer and a `Tone` for the host's palette. `Sockets::of(&shape, &pose)` gives the same transforms for a
+host's own meshes; wear `Gear::Host` to keep such a layer's visibility in the loadout.
+
+## Body shapes
+
+`Species::Fox.shape()` gives a `BodyShape`: a rig and the pieces on its bones. All species share the
+standard rig's joints, so one pose, gesture or walk fits them all. Its fields are public for a host's own
+proportions: a `Lump` is a piece's centre on its bone and its full size, and a zero size draws nothing.
+Paired head pieces give the right side. `shape.winged(size)` adds wings, opened by `Look::wing_spread` and
+drawn as `PartSlot::Wing`. `Quadruped` is a four-legged rig, its joints and pieces measured from the body's
+centre: `standing(idle)` and `walking(distance, weight, idle)` give a pose, and `articulate(&pose, &look)`
+its pieces. At weight 1 a planted paw stays where it is as the host moves the figure by the same distance.
 
 ## Releases
 

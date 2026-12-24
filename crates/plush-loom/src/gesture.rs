@@ -1,5 +1,7 @@
 use plushspec::{PlushRigPose, blend};
 
+use crate::{Cue, Mark};
+
 /// One-shot upper-body motion over a host-supplied pose. The feet and face stay under host control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gesture {
@@ -21,6 +23,19 @@ impl Gesture {
             Self::Cast => 0.56,
             Self::Aim => 0.64,
         }
+    }
+
+    /// The moment to place sound or an effect: a blow landing or being met, or a shot or spell let go.
+    #[must_use]
+    pub const fn marks(self) -> [Mark; 1] {
+        let cue = match self {
+            Self::Strike | Self::Brace | Self::Recoil => Cue::Impact,
+            Self::Aim | Self::Cast => Cue::Release,
+        };
+        [Mark {
+            cue,
+            at: self.peak(),
+        }]
     }
 
     /// Samples the motion on `base`, returning it unchanged outside (0, 1) or for invalid time.
@@ -65,7 +80,7 @@ impl Gesture {
     }
 }
 
-fn swing(from: &PlushRigPose, to: &PlushRigPose, weight: f32) -> PlushRigPose {
+pub(crate) fn swing(from: &PlushRigPose, to: &PlushRigPose, weight: f32) -> PlushRigPose {
     let mut pose = blend(from, to, weight);
     let arc = 4.0 * weight * (1.0 - weight) * ARC;
     let climb = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() / 90.0;
@@ -76,6 +91,6 @@ fn swing(from: &PlushRigPose, to: &PlushRigPose, weight: f32) -> PlushRigPose {
 
 const ARC: f32 = 30.0;
 
-fn ease(t: f32) -> f32 {
+pub(crate) fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
