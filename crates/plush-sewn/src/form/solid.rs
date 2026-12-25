@@ -115,6 +115,10 @@ impl Piece {
             return self;
         }
         let size = Vec3::new(2.0, 2.0, 2.0 / self.flat) * least;
+        let thick = |ends: [f32; 2]| {
+            let [from, end] = ends.map(|round| round.max(least));
+            ([from, end], self.flat.max(least / from.max(end)))
+        };
         let (form, flat) = match self.form {
             Form::Ball(own) if own.min_element() > 0.0 => (Form::Ball(own.max(size)), self.flat),
             Form::Block { size: own, round } if own.min_element() > 0.0 => {
@@ -122,9 +126,12 @@ impl Piece {
                 (Form::Block { size, round }, self.flat)
             }
             Form::Bar { to, from, end } if from.max(end) > 0.0 => {
-                let [from, end] = [from, end].map(|round| round.max(least));
-                let flat = self.flat.max(least / from.max(end));
+                let ([from, end], flat) = thick([from, end]);
                 (Form::Bar { to, from, end }, flat)
+            }
+            Form::Pin { to, from, end } if from.max(end) > 0.0 => {
+                let ([from, end], flat) = thick([from, end]);
+                (Form::Pin { to, from, end }, flat)
             }
             form => (form, self.flat),
         };
@@ -167,6 +174,7 @@ impl Form {
         match self {
             Self::Ball(size) => ellipsoid(p, size * 0.5),
             Self::Bar { to, from, end } => cone(p, to, from, end),
+            Self::Pin { to, from, end } => cone(p, to, from, from).min((p - to).length() - end),
             Self::Block { size, round } => {
                 let q = p.abs() - size * 0.5 + Vec3::splat(round);
                 q.max(Vec3::ZERO).length() + q.max_element().min(0.0) - round
@@ -177,7 +185,7 @@ impl Form {
     pub(crate) fn along(self, v: Vec3) -> f32 {
         match self {
             Self::Ball(size) => (size * 0.5 * v).length(),
-            Self::Bar { to, from, end } => {
+            Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
                 let long = v.length();
                 (from * long).max(to.dot(v) + end * long)
             }
@@ -191,7 +199,9 @@ impl Form {
     pub(crate) fn sound(self) -> bool {
         let finite = match self {
             Self::Ball(size) => size.is_finite(),
-            Self::Bar { to, from, end } => to.is_finite() && from.is_finite() && end.is_finite(),
+            Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
+                to.is_finite() && from.is_finite() && end.is_finite()
+            }
             Self::Block { size, round } => size.is_finite() && round.is_finite(),
         };
         let (_, reach) = self.reach();
@@ -201,7 +211,9 @@ impl Form {
     pub(crate) fn reach(self) -> (Vec3, f32) {
         match self {
             Self::Ball(size) => (Vec3::ZERO, size.max_element() * 0.5),
-            Self::Bar { to, from, end } => (to * 0.5, to.length() * 0.5 + from.max(end)),
+            Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
+                (to * 0.5, to.length() * 0.5 + from.max(end))
+            }
             Self::Block { size, .. } => (Vec3::ZERO, size.length() * 0.5),
         }
     }

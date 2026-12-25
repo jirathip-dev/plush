@@ -37,9 +37,11 @@ fn around(piece: &Piece) -> Around {
     let ends = match piece.form {
         Form::Ball(size) => vec![(Vec3::ZERO, half(&world, size * thin, true))],
         Form::Block { size, .. } => vec![(Vec3::ZERO, half(&world, size * thin, false))],
-        Form::Bar { to, from, end } => [(Vec3::ZERO, from), (to, end)]
-            .map(|(at, round)| (at, half(&world, thin * (2.0 * round), true)))
-            .to_vec(),
+        Form::Bar { to, from, end } | Form::Pin { to, from, end } => {
+            [(Vec3::ZERO, from), (to, end)]
+                .map(|(at, round)| (at, half(&world, thin * (2.0 * round), true)))
+                .to_vec()
+        }
     };
     let start = Around {
         low: Vec3::splat(f32::MAX),

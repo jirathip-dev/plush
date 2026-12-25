@@ -40,7 +40,7 @@ pub(super) fn beads(doll: &Doll, on: &[Bone], waist: f32) -> Vec<Bead> {
 }
 
 fn spots(form: Form) -> Vec<(Vec3, f32)> {
-    if let Form::Bar { to, from, end } = form {
+    if let Form::Bar { to, from, end } | Form::Pin { to, from, end } = form {
         let share = |i| float(i) / float(BEADS - 1);
         let bead = |i| (to * share(i), mix(from, end, share(i)));
         return (0..BEADS).map(bead).collect();

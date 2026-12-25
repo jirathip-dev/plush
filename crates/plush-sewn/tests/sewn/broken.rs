@@ -60,6 +60,16 @@ pub fn broken(whole: Piece) -> Vec<Piece> {
                     from: round,
                     end: bad,
                 },
+                Form::Pin {
+                    to: to.with_z(bad),
+                    from: round,
+                    end: round,
+                },
+                Form::Pin {
+                    to,
+                    from: round,
+                    end: bad,
+                },
             ];
             let at = whole.at.with_x(bad);
             let mut all = vec![

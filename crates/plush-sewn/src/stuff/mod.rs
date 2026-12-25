@@ -7,6 +7,7 @@ mod leather;
 mod metal;
 mod palette;
 mod shaggy;
+mod tin;
 mod velvet;
 mod vinyl;
 mod weave;

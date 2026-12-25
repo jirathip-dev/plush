@@ -21,7 +21,7 @@ pub struct Prop {
     pub size: f32,
 }
 
-type Ball = fn(&Doll) -> (Vec3, f32);
+type Ball = fn(&Doll, f32) -> (Vec3, f32);
 type Sits = fn(&Doll, f32) -> Seat;
 
 #[derive(Debug)]
@@ -82,9 +82,8 @@ impl Prop {
         self.made.sits.map(|sits| sits(doll, self.whole_size()))
     }
 
-    pub(crate) fn flattens(&self, doll: &Doll, p: Vec3) -> bool {
-        let ball = self.made.flattens.map(|ball| ball(doll));
-        ball.is_some_and(|(at, round)| at.distance(p) < round)
+    pub(crate) fn flattens(&self, doll: &Doll) -> Option<(Vec3, f32)> {
+        self.made.flattens.map(|ball| ball(doll, self.whole_size()))
     }
 }
 

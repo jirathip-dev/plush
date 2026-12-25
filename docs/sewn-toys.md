@@ -89,6 +89,12 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   any piece, but is always on the head and in the hair's own stuff. A helm or hood presses the hair down under it and a
   tall hat sits on it, so none comes through; hair outside the hat's brim keeps its shape. A bun or tail that this
   cuts off from the head is left out, even if it lies on the back.
+- **Robots and other hard toys.** `Fabric::TIN` is smooth sheet metal, bare or painted: a body made of it has lids of
+  tin too, and keeps its own metal far away whatever it wears. `Build { square: 1.0, .. }` makes the body and head blocks.
+  `pattern.antenna(&Antenna { .. })` stands a stem with a round knob on the head: a pair, one on the crown, or one on the
+  left; a `lean` over 0 leans it away from the head. Bolts, dials and ear caps are `Piece::ball(..).loose(..)`, and a
+  `Form::Pin` is a stem with a knob anywhere else. A hood, helm or tall hat leaves out any antenna or pin it would meet
+  or nearly touch, and no other. A tall hat rests on a block head however round its corners are.
 - **Poses** made for a shape take `pattern.shape()`.
 
 ## In a web browser

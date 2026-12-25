@@ -17,6 +17,7 @@ mod near;
 mod outfits;
 mod people;
 mod plaits;
+mod robots;
 mod slim;
 mod solid;
 mod spines;

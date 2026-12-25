@@ -9,6 +9,9 @@ use crate::pattern::{Bone, Form, Piece};
 
 type Outline = Vec<[f32; 2]>;
 
+const STEM: usize = 24;
+const STEPS: f32 = 256.0;
+
 #[derive(Clone, Copy, Debug)]
 enum Detail {
     Fine,
@@ -47,9 +50,21 @@ fn round(size: Vec3, count: usize) -> Outline {
     (0..=count).map(ring).collect()
 }
 
+fn pinned(long: f32, [stem, knob]: [f32; 2], rings: usize) -> Outline {
+    let neck = (stem / knob.max(1e-4)).clamp(0.0, 1.0).asin();
+    let ball = (0..=rings).map(|i| {
+        let turn = float(i) / float(rings) * (std::f32::consts::PI - neck);
+        [knob * turn.sin(), long + knob * turn.cos()]
+    });
+    ball.chain([[stem, 0.0], [stem * 0.8, -stem * 0.6]])
+        .collect()
+}
+
 fn upright(form: Form) -> (Vec3, f32) {
     match form {
-        Form::Bar { to, end, .. } => (to.normalize_or(Vec3::Y), to.length() + end),
+        Form::Bar { to, end, .. } | Form::Pin { to, end, .. } => {
+            (to.normalize_or(Vec3::Y), to.length() + end)
+        }
         Form::Ball(size) | Form::Block { size, .. } => (Vec3::Y, size.y * 0.5),
     }
 }
@@ -65,6 +80,14 @@ fn outline(form: Form, broad: f32, detail: Detail) -> (Outline, usize) {
                 Detail::Plain => (capped(long, ends, &[0.0, 1.0]), 4),
                 Detail::Least => (vec![[0.0, long + end], [from, -from * 0.6]], 3),
             }
+        }
+        (Form::Pin { to, from, end }, _) => {
+            let (rings, sides) = match detail {
+                Detail::Fine => (8, 14),
+                Detail::Plain => (4, 5),
+                Detail::Least => (2, 3),
+            };
+            (pinned(to.length(), [from, end], rings), sides)
         }
         (Form::Ball(size) | Form::Block { size, .. }, Detail::Fine) => (round(size, 6), 16),
         (Form::Ball(size) | Form::Block { size, .. }, Detail::Plain) => (round(size, 3), 4),
@@ -114,7 +137,9 @@ impl Doll {
                 let (at, up) = (own(world.w_axis.truncate()), own(turned(&world, up)));
                 let skin = (0..6).fold(at, |p, _| p + up * (-self.field.distance(p)).max(0.0));
                 let sunk = self.field.distance(at + up * high) < 0.0;
-                if sunk || (cover.hidden)(skin) || (cover.flat)(skin) {
+                let covered = (cover.hidden)(skin) || (cover.flat)(skin);
+                if sunk || covered || pierces(cover, piece.form, |v| own(world.transform_point3(v)))
+                {
                     continue;
                 }
                 let bend = if piece.bone == Bone::Hips {
@@ -131,6 +156,24 @@ impl Doll {
         }
         shown
     }
+}
+
+fn pierces(cover: &Cover, form: Form, place: impl Fn(Vec3) -> Vec3) -> bool {
+    let Form::Pin { to, from, end } = form else {
+        return false;
+    };
+    let mut stem = (0..=STEM).map(|i| to * (float(i) / float(STEM)));
+    let in_hat = (cover.sits)(place(to)) > -end || stem.any(|p| (cover.sits)(place(p)) > -from);
+    in_hat || (cover.off_cloth)(place(to)) < end || !clears(cover, to, from, place)
+}
+
+fn clears(cover: &Cover, to: Vec3, round: f32, place: impl Fn(Vec3) -> Vec3) -> bool {
+    let long = to.length();
+    let next = |along: &f32| {
+        let off = (cover.off_cloth)(place(to * (along / long))) - round;
+        (off > 0.0).then(|| along + off.max(long / STEPS))
+    };
+    std::iter::successors(Some(0.0), next).any(|along| along >= long)
 }
 
 fn turned(world: &Mat4, v: Vec3) -> Vec3 {

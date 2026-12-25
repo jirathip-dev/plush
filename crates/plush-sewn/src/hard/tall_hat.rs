@@ -8,19 +8,19 @@ use crate::form::joints::joint;
 use crate::form::weigh::skin;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit, Spot};
-use crate::pattern::{Bone, Piece};
+use crate::pattern::{Bone, Form, Pattern, Piece};
 use crate::stuff::Stuff;
 
 const MADE: Made = Made {
     name: "tall hat",
     sew: hat,
-    flattens: Some(|doll| {
-        let (at, round) = crown(doll);
+    flattens: Some(|doll, size| {
+        let (at, round) = crown(doll, size);
         (at, round * 1.45)
     }),
     sits: Some(|doll, size| {
         let up = tilt().transform_vector3(Vec3::Y);
-        let ((at, round), unit) = (crown(doll), doll.field.unit);
+        let ((at, round), unit) = (crown(doll, size), doll.field.unit);
         Seat {
             at: at - up * 2.4 * THICK * unit,
             up,
@@ -40,7 +40,10 @@ impl Prop {
 const BRIM: f32 = 1.62;
 const THICK: f32 = 0.012;
 const FITS: f32 = 1.10;
+const BAND: f32 = FITS * 1.075;
 const CLEAR: f32 = 0.02;
+const RINGS: usize = 5;
+const SPOKES: usize = 32;
 const TILT: [f32; 2] = [-0.13, -0.05];
 
 fn brim(size: f32) -> f32 {
@@ -63,7 +66,19 @@ fn high(doll: &Doll, hair: Option<&Shell>, [x, z]: [f32; 2]) -> f32 {
     at.map_or(head.y - skull.y, |at| at.y)
 }
 
-fn crown(doll: &Doll) -> (Vec3, f32) {
+fn blocky(pattern: &Pattern) -> bool {
+    let head = pattern.head().map(|head| head.form);
+    matches!(head, Some(Form::Block { .. }))
+}
+
+fn under_brim(round: f32, size: f32) -> impl Iterator<Item = [f32; 2]> {
+    let ring = move |i: usize| round * mix(BAND, FITS * brim(size), float(i) / float(RINGS));
+    let spoke = |i: usize| (float(i) / float(SPOKES) * std::f32::consts::TAU).sin_cos();
+    let around = move |far: f32| (0..SPOKES).map(spoke).map(move |(x, z)| [x * far, z * far]);
+    (0..=RINGS).map(ring).flat_map(around)
+}
+
+fn crown(doll: &Doll, size: f32) -> (Vec3, f32) {
     let shape = &doll.tape.shape.head;
     let half = shape.skull * 0.5;
     let head = doll.field.frame(Bone::Head).w_axis.truncate();
@@ -94,14 +109,17 @@ fn crown(doll: &Doll) -> (Vec3, f32) {
         high(0.0, z) - z * TILT[0].tan().abs() + 0.022 * doll.field.unit
     };
     let rests = [-1.0, -0.75, 0.75, 1.0].map(clear);
-    (
-        Vec3::new(head.x, rests.into_iter().fold(set, f32::max), head.z),
-        round,
-    )
+    let up = tilt().transform_vector3(Vec3::Y);
+    let under = |[x, z]: [f32; 2]| {
+        high(x, z) + (up.x * x + up.z * z) / up.y + 2.0 * THICK * doll.field.unit
+    };
+    let block = blocky(&doll.pattern).then(|| under_brim(round, size).map(under));
+    let rests = rests.into_iter().chain(block.into_iter().flatten());
+    (Vec3::new(head.x, rests.fold(set, f32::max), head.z), round)
 }
 
 fn hat(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
-    let (at, round) = crown(doll);
+    let (at, round) = crown(doll, size);
     let own = skin([(joint(Bone::Head, false), 1.0)]);
     let turned = |v: Vec3| tilt().transform_vector3(v);
     let mut spot = Spot::on(at, turned(Vec3::Y), own);

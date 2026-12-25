@@ -1,5 +1,6 @@
 mod knitted;
 mod person;
+mod robot;
 mod shaggy;
 mod spiny;
 mod velvet;
@@ -17,5 +18,6 @@ pub fn all() -> Vec<(&'static str, Pattern)> {
         ("winged", winged::pattern()),
         ("spiny", spiny::pattern()),
         ("person", person::pattern()),
+        ("robot", robot::pattern()),
     ]
 }

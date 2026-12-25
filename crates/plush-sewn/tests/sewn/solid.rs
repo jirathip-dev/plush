@@ -107,6 +107,28 @@ impl Solid {
         first.map(|(on, [a, b, c])| (on, (b - a).cross(c - a)))
     }
 
+    /// Whether an edge of either goes through a triangle of the other.
+    pub fn meets(&self, other: &Self) -> bool {
+        let through = |a: &Self, b: &Self| {
+            let edges = a.tris.iter().flat_map(|tri| {
+                let [p, q, r] = a.corners(tri);
+                [(p, q), (q, r), (r, p)]
+            });
+            let mut edges = edges.flat_map(|(from, to)| b.crossings(from, to - from));
+            edges.any(|on| (0.0..=1.0).contains(&on))
+        };
+        let other = other.within(self.box_of());
+        through(self, &other) || through(&other, self)
+    }
+
+    fn within(&self, (low, high): (Vec3, Vec3)) -> Self {
+        let near = |tri: &&[usize; 3]| {
+            let [a, b, c] = self.corners(tri);
+            a.min(b).min(c).cmple(high).all() && a.max(b).max(c).cmpge(low).all()
+        };
+        self.only(self.tris.iter().filter(near).copied().collect())
+    }
+
     /// The lowest and the highest corner of the box round it.
     pub fn box_of(&self) -> (Vec3, Vec3) {
         let start = (Vec3::MAX, Vec3::MIN);

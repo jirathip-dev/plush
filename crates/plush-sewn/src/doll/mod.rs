@@ -102,6 +102,7 @@ pub(crate) struct Cover<'a> {
     pub(crate) fur: &'a (dyn Fn(Vec3) -> f32 + Sync),
     pub(crate) flat: &'a (dyn Fn(Vec3) -> bool + Sync),
     pub(crate) press: &'a (dyn Fn(Vec3) -> f32 + Sync),
+    pub(crate) off_cloth: &'a (dyn Fn(Vec3) -> f32 + Sync),
     pub(crate) sits: &'a (dyn Fn(Vec3) -> f32 + Sync),
     pub(crate) tufts: usize,
     pub(crate) coarser: f32,

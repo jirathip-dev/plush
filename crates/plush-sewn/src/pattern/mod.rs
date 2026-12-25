@@ -1,3 +1,4 @@
+mod antenna;
 mod beak;
 mod bone;
 mod build;
@@ -13,6 +14,7 @@ mod spines;
 mod tail;
 mod wings;
 
+pub use antenna::Antenna;
 pub use beak::Beak;
 pub use bone::Bone;
 pub use build::Build;
@@ -94,11 +96,17 @@ impl Pattern {
         }
     }
 
-    pub(crate) fn skull(&self) -> Vec3 {
+    pub(crate) fn head(&self) -> Option<&Piece> {
         let whole = |piece: &&Piece| piece.bone == Bone::Head && !piece.hollow && piece.sound();
-        match self.pieces.iter().find(whole).map(|piece| piece.form) {
+        self.pieces.iter().find(whole)
+    }
+
+    pub(crate) fn skull(&self) -> Vec3 {
+        match self.head().map(|piece| piece.form) {
             Some(Form::Ball(size) | Form::Block { size, .. }) => size,
-            Some(Form::Bar { to, from, end }) => to.abs() + Vec3::splat(2.0 * from.max(end)),
+            Some(Form::Bar { to, from, end } | Form::Pin { to, from, end }) => {
+                to.abs() + Vec3::splat(2.0 * from.max(end))
+            }
             None => Vec3::splat(0.5),
         }
     }

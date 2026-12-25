@@ -199,8 +199,8 @@ fn plain(goods: Goods, body: Fabric) -> Goods {
         if fabric != soft {
             mesh.fur.fill(0.0);
         }
-        let cloth = if fabric == soft { soft } else { Fabric::FELT };
-        let to = shiny.filter(|_| hard(fabric)).unwrap_or(cloth);
+        let worn = shiny.filter(|_| hard(fabric)).unwrap_or(Fabric::FELT);
+        let to = if fabric == soft { soft } else { worn };
         out.join(Goods {
             by: BTreeMap::from([(to, mesh)]),
         });

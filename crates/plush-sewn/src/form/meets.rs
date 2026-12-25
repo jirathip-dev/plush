@@ -43,7 +43,7 @@ impl Form {
         let ahead = v.normalize_or_zero();
         match self {
             Self::Ball(size) => size * 0.5 * (size * 0.5 * v).normalize_or_zero(),
-            Self::Bar { to, from, end } => {
+            Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
                 let (near, far) = (ahead * from, to + ahead * end);
                 if far.dot(v) > near.dot(v) { far } else { near }
             }

@@ -94,13 +94,19 @@ impl Sewing {
             let hung = self.drapes.iter().map(|drape| drape.pressed(p));
             pressed.chain(hung).fold(1.0, f32::min)
         };
+        let balls: Vec<_> = self.props.iter().filter_map(|p| p.flattens(doll)).collect();
         let flat = |p: Vec3| {
             let hung = self.drapes.iter().any(|drape| drape.shades(p));
-            hung || self.props.iter().any(|prop| prop.flattens(doll, p))
+            hung || balls.iter().any(|(at, round)| at.distance(p) < *round)
         };
+        let on_head = || self.worn.iter().filter(|g| g.dresses(Bone::Head));
         let press = |p: Vec3| {
-            let worn = self.worn.iter().filter(|g| g.dresses(Bone::Head));
-            worn.map(|g| g.squeezes(&fit, p)).fold(f32::MIN, f32::max)
+            let press = on_head().map(|g| g.squeezes(&fit, p));
+            press.fold(f32::MIN, f32::max)
+        };
+        let off_cloth = |p: Vec3| {
+            let off = on_head().map(|g| g.off_cloth(&fit, p));
+            off.fold(f32::MAX, f32::min)
         };
         let seats: Vec<_> = self.props.iter().filter_map(|p| p.sits(doll)).collect();
         let sits = |p: Vec3| {
@@ -112,6 +118,7 @@ impl Sewing {
             fur: &fur,
             flat: &flat,
             press: &press,
+            off_cloth: &off_cloth,
             sits: &sits,
             tufts,
             coarser,

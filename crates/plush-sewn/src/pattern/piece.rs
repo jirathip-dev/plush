@@ -3,12 +3,13 @@ use loom_render::Vec3;
 use super::bone::Bone;
 use crate::stuff::Stuff;
 
-/// The solid a piece is stuffed to.
+/// The solid a piece is stuffed to. A pin is a stem of the radius `from` with a round knob of the radius `end`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Form {
     Ball(Vec3),
     Bar { to: Vec3, from: f32, end: f32 },
     Block { size: Vec3, round: f32 },
+    Pin { to: Vec3, from: f32, end: f32 },
 }
 
 /// One stuffed piece on a bone, blended into what it touches.

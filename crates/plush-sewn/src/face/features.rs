@@ -9,7 +9,7 @@ use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit, Spot};
 use crate::pattern::Bone;
 use crate::pattern::EyeKind;
-use crate::stuff::{Fabric, Stuff, dye};
+use crate::stuff::{Fabric, Shine, Stuff, dye};
 
 const LID: f32 = 1.10;
 
@@ -30,7 +30,8 @@ impl Mask {
                 self.eye(goods, eye, right, near);
             }
             if near && seeing {
-                let smooth = body.fabric == Fabric::VINYL;
+                let hard = matches!(body.fabric.weave().shine, Shine::Hard { .. });
+                let smooth = hard || body.fabric == Fabric::VINYL;
                 let lid = Stuff {
                     fabric: if smooth { body.fabric } else { Fabric::FELT },
                     colour: self.marks.eye.lid.unwrap_or(body.colour),
