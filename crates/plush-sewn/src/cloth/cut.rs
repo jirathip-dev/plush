@@ -1,12 +1,13 @@
 use loom_render::Vec3;
 
-use crate::count::{finite, float, step};
+use crate::count::{finite, float, mix, step};
 use crate::form::tape::Fit;
 use crate::pattern::{Bone, Piece};
 use crate::stuff::Stuff;
 
 pub(super) const TUCK: f32 = 0.034;
 const LAYER: f32 = 0.006;
+const ENDS: f32 = 0.02;
 
 /// One garment as data. Sizes are shares of the wearer, so one definition fits every pattern.
 #[derive(Clone, Copy, Debug)]
@@ -36,6 +37,8 @@ pub(super) struct Cut {
     pub(super) smooth: f32,
     pub(super) on: &'static [Bone],
     pub(super) stiff: Option<Bone>,
+    pub(super) rim: Option<f32>,
+    pub(super) mantle: Option<&'static [Bone]>,
     pub(super) usual: [f32; 3],
     pub(super) lined: bool,
     pub(super) hung: Option<Hung>,
@@ -77,6 +80,8 @@ impl Cut {
         smooth: 0.035,
         on: &[Bone::Hips],
         stiff: None,
+        rim: None,
+        mantle: None,
         usual: [0.5, 0.0, 0.0],
         lined: false,
         hung: None,
@@ -198,7 +203,19 @@ impl Garment {
     }
 
     pub(super) fn cloth(&self, fit: &Fit, p: Vec3) -> f32 {
-        (self.cut.shape)(fit, p, self.close(fit, p))
+        let loose = (self.cut.shape)(fit, p, self.close(fit, p));
+        let rim = self.cut.rim.zip(self.past(fit, p));
+        rim.map_or(loose, |(rim, past)| {
+            let unit = fit.tape.unit;
+            let near = step(-0.20, -0.04, past.most() / unit);
+            let on = |piece: &Piece| self.worn_on(piece);
+            let drawn = || fit.field.some(p, 0.03 * unit, on) - rim * unit;
+            if near > 0.0 {
+                mix(loose, loose.max(drawn()), near)
+            } else {
+                loose
+            }
+        })
     }
 
     pub(super) fn cloth_on(&self, fit: &Fit, under: &[Self], p: Vec3) -> f32 {
@@ -207,7 +224,10 @@ impl Garment {
         let mut deep = own;
         for (i, other) in under.iter().rev().enumerate() {
             if self.meets(other) && other.cut.past.is_some() {
-                deep = deep.min(other.close(fit, p) - LAYER * unit * float(i + 1));
+                let over = other.close(fit, p) - LAYER * unit * float(i + 1);
+                let ends = other.past(fit, p).filter(|_| self.cut.rim.is_some());
+                let ends = ends.map_or(over, |past| past.most() - ENDS * unit);
+                deep = deep.min(over.max(ends));
             }
         }
         if deep < own {

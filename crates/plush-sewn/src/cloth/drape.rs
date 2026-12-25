@@ -1,6 +1,7 @@
 use loom_render::Vec3;
 
 use super::cut::{Garment, Hung};
+use super::lap::{Bead, beads};
 use crate::count::{float, mix, step, whole};
 use crate::doll::Doll;
 use crate::form::field::hit;
@@ -21,6 +22,7 @@ pub(crate) struct Drape {
     closed: bool,
     pub(crate) columns: usize,
     out: Vec<[f32; LEVELS + 1]>,
+    pub(super) beads: Vec<Bead>,
     pub(crate) first: usize,
 }
 
@@ -63,6 +65,7 @@ impl Drape {
                 wide
             })
         };
+        let under: &[Bone] = if collar { &[Bone::Shin] } else { bones };
         let out: Vec<[f32; LEVELS + 1]> = (0..SPOKES).map(spoke).collect();
         Some(Self {
             garment: *garment,
@@ -72,6 +75,7 @@ impl Drape {
             closed: span[0] <= 0.0,
             columns,
             out: evened(out),
+            beads: beads(doll, under, top),
             first,
         })
     }

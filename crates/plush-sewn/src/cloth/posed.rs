@@ -1,14 +1,14 @@
 use loom_render::{Mat4, Vec3};
 
-use crate::count::{float, mirrored};
+use crate::count::{mirrored, step};
 use crate::doll::Doll;
 use crate::pattern::{Bone, Form};
 
 pub(super) struct Posed<'a> {
     pub(super) doll: &'a Doll,
-    middle: Vec3,
+    pub(super) middle: Vec3,
     parts: Vec<(Bone, Mat4, bool)>,
-    laps: Vec<(Vec3, Form)>,
+    pub(super) laps: Vec<(Vec3, Form)>,
 }
 
 impl<'a> Posed<'a> {
@@ -32,6 +32,18 @@ impl<'a> Posed<'a> {
         }
     }
 
+    pub(super) fn sits(&self, still: Mat4, motion: &impl Fn(Bone, bool) -> Mat4) -> f32 {
+        let at = |bone| self.doll.field.frame(bone).w_axis.truncate();
+        let (foot, long) = (at(Bone::Foot), at(Bone::Leg).distance(at(Bone::Foot)));
+        let front = still.z_axis.truncate().with_y(0.0).normalize_or(Vec3::Z);
+        let ahead = [true, false].map(|right| {
+            let foot = if right { foot } else { mirrored(foot) };
+            let now = motion(Bone::Foot, right).transform_point3(foot);
+            (now - still.transform_point3(foot)).dot(front)
+        });
+        step(0.10, 0.35, ahead[0].min(ahead[1]) / long.max(1e-3))
+    }
+
     pub(super) fn out(&self, p: Vec3) -> Vec3 {
         (p - self.middle).with_y(0.0).normalize_or(Vec3::Z)
     }
@@ -47,28 +59,6 @@ impl<'a> Posed<'a> {
         let q = undo.transform_point3(p);
         let q = if *left { mirrored(q) } else { q };
         most.min(self.doll.field.part(*bone, q, most))
-    }
-
-    fn legs(&self, p: Vec3, most: f32) -> f32 {
-        let laps = self.laps.iter();
-        let most = laps.fold(most, |d, (from, form)| d.min(form.distance(p - *from)));
-        let legs = self.parts.iter();
-        let legs = legs.filter(|(bone, _, _)| matches!(bone, Bone::Foot | Bone::Shin));
-        legs.fold(most, |d, part| self.near(part, p, d))
-    }
-
-    pub(super) fn lift(&self, p: Vec3, off: f32) -> f32 {
-        const STEPS: usize = 14;
-        let top = self.middle.y + 0.12 * self.doll.field.unit;
-        let tall = top - p.y;
-        for step in 0..STEPS {
-            let y = top - tall * float(step) / float(STEPS);
-            let d = self.legs(p.with_y(y), off);
-            if d < off {
-                return (y + off - d - p.y).max(0.0);
-            }
-        }
-        0.0
     }
 
     pub(super) fn push(&self, p: Vec3, off: f32) -> Vec3 {

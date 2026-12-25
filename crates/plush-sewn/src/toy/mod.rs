@@ -75,21 +75,25 @@ impl Sewn {
         self.posed(pose, look, 3)
     }
 
-    /// As [`Sewn::palette`] for a toy far away: its clothes settle once instead of three times, at about half the cost.
+    /// As [`Sewn::palette`] for a toy far away: standing, its clothes settle once and not three times, at about two thirds of the cost.
     #[must_use]
     pub fn far_palette(&self, pose: &PlushRigPose, look: &Look) -> Vec<Mat4> {
         self.posed(pose, look, 1)
     }
 
     fn posed(&self, pose: &PlushRigPose, look: &Look, rounds: u8) -> Vec<Mat4> {
-        let frames = Frames::of(&self.doll.pattern, pose, look);
+        let mut frames = Frames::of(&self.doll.pattern, pose, look);
         let mut palette = frames.palette(&self.doll.rest);
+        let drapes = self.drapes.iter();
+        let hung = drapes.map(|own| (own, own.hang(&self.doll, &frames, &palette, rounds)));
+        let hung: Vec<(&Drape, Vec<Mat4>)> = hung.collect();
+        if self.doll.lift_wings(&mut frames, &hung) {
+            palette = frames.palette(&self.doll.rest);
+        }
         let head = palette.get(joint(Bone::Head, false)).copied();
         palette.truncate(BODY);
         palette.extend(self.doll.mask.palette(head.unwrap_or(Mat4::IDENTITY), look));
-        for drape in &self.drapes {
-            palette.extend(drape.hang(&self.doll, &frames, &palette, rounds));
-        }
+        palette.extend(hung.into_iter().flat_map(|(_, joints)| joints));
         palette
     }
 }

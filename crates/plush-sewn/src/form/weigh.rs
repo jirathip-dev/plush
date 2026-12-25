@@ -61,6 +61,14 @@ pub(crate) fn skin(pulls: impl IntoIterator<Item = Pull>) -> Skin {
     skin
 }
 
+pub(crate) fn blended(a: Skin, b: Skin, by: f32) -> Skin {
+    let share = |skin: Skin, by: f32| {
+        let pulls = skin.joints.into_iter().zip(skin.weights);
+        pulls.map(move |(joint, weight)| (usize::from(joint), weight * by))
+    };
+    skin(share(a, 1.0 - by).chain(share(b, by)))
+}
+
 pub(crate) fn rigid(bone: Bone, right: bool) -> Skin {
     skin([(joint(bone, right), 1.0)])
 }

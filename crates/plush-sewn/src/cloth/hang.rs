@@ -1,16 +1,22 @@
 use loom_render::{Mat4, Vec3};
 
 use super::drape::{Drape, ROWS, held_to, lies_on};
+use super::lap::Lap;
 use super::posed::Posed;
 use crate::count::{float, step};
 use crate::doll::Doll;
 use crate::form::joints::{Frames, joint};
 use crate::pattern::Bone;
 
-struct Falling<'a> {
-    body: &'a Posed<'a>,
-    margin: f32,
+const LIES: f32 = 0.5;
+
+pub(super) struct Falling<'a> {
+    pub(super) body: &'a Posed<'a>,
+    pub(super) margin: f32,
     floor: f32,
+    upright: f32,
+    pub(super) lap: Lap,
+    sits: f32,
 }
 
 impl Falling<'_> {
@@ -37,13 +43,31 @@ impl Falling<'_> {
         at
     }
 
+    fn hung(&self, rest: &Net, [hips, still]: [Mat4; 2]) -> Net {
+        let turned = |v: Vec3| {
+            let hung = still.transform_vector3(v);
+            let held = hips.transform_vector3(v) + Vec3::NEG_Y * (v.length() * 0.6);
+            held.lerp(hung, self.upright)
+        };
+        let fall = |strand: &[Vec3; ROWS + 1]| {
+            let mut at = hips.transform_point3(strand[0]);
+            let mut was = strand[0];
+            strand.map(|p| {
+                at = self.on(at, turned(p - was), (p - was).length());
+                was = p;
+                at
+            })
+        };
+        rest.iter().map(fall).collect()
+    }
+
     fn clear_of(&self, p: Vec3) -> Vec3 {
         let p = p + self.body.push(p, self.margin);
         p.with_y(p.y.max(self.floor))
     }
 }
 
-type Net = Vec<[Vec3; ROWS + 1]>;
+pub(super) type Net = Vec<[Vec3; ROWS + 1]>;
 
 impl Drape {
     fn net(&self, at: impl Fn(Vec3, usize) -> Vec3) -> Net {
@@ -58,7 +82,7 @@ impl Drape {
         (0..self.columns).map(strand).collect()
     }
 
-    fn beside(&self, column: usize, by: usize) -> usize {
+    pub(super) fn beside(&self, column: usize, by: usize) -> usize {
         if self.closed() {
             (column + by) % self.columns
         } else {
@@ -83,97 +107,77 @@ impl Drape {
         let still = frames.stand * doll.rest.stand.inverse();
         let upright = step(0.35, 0.95, hips.y_axis.y);
         let body = Posed::new(doll, lies_on(doll, self.collar()), &own);
+        let laps = if self.collar() {
+            0.0
+        } else {
+            body.sits(still, &own) * step(0.5, 0.8, upright)
+        };
+        let (margin, floor) = ((self.garment.lift() + 0.014) * unit, 0.024 * unit);
+        let low = step(0.86, 0.74, net_top(&rest, hips) / self.long.max(1e-3));
+        let sits = low * step(0.4, 0.6, upright);
+        let level = LIES * self.deep() * laps;
+        let rests = laps > 0.0 || sits > 0.0;
+        let beads = if rests { self.beads.as_slice() } else { &[] };
+        let bars = body.laps.iter().filter(|_| rests).copied();
         let falling = Falling {
             body: &body,
-            margin: (self.garment.lift() + 0.014) * unit,
-            floor: 0.024 * unit,
+            margin,
+            floor,
+            upright,
+            lap: Lap::new(beads, bars, [margin, floor + level], &own),
+            sits,
         };
-        let turned = |v: Vec3| {
-            let hung = still.transform_vector3(v);
-            let held = hips.transform_vector3(v) + Vec3::NEG_Y * (v.length() * 0.6);
-            held.lerp(hung, upright)
-        };
-        let fall = |strand: &[Vec3; ROWS + 1]| {
-            let mut at = hips.transform_point3(strand[0]);
-            let mut was = strand[0];
-            strand.map(|p| {
-                at = falling.on(at, turned(p - was), (p - was).length());
-                was = p;
-                at
-            })
-        };
-        let waist = net_top(&rest, hips);
-        let sits = upright > 0.5 && waist < self.long * 0.8;
-        let mut net: Net = rest.iter().map(fall).collect();
-        for _ in 0..rounds {
-            self.even(&mut net);
-            self.clear(&mut net, &body, falling.margin);
-            if sits {
-                self.over(&mut net, &body, falling.margin);
-            }
-            for (strand, was) in net.iter_mut().zip(&rest) {
-                held_to(strand, was);
-                self.lie(strand, falling.floor, upright);
-            }
+        let mut net = Net::new();
+        if laps < 1.0 {
+            net = falling.hung(&rest, [hips, still]);
+            self.settle(&mut net, &rest, &falling, rounds);
         }
-        self.clear(&mut net, &body, falling.margin);
-        for _ in 0..usize::from(sits) {
-            self.over(&mut net, &body, falling.margin);
-        }
-        for strand in &mut net {
-            self.lie(strand, falling.floor, upright);
+        if laps > 0.0 {
+            let tops = rest.iter().map(|strand| hips.transform_point3(strand[0]));
+            let laid = self.laid(tops, &rest, &falling, rounds);
+            if net.is_empty() {
+                net = laid;
+            } else {
+                for (p, on) in net.iter_mut().flatten().zip(laid.into_iter().flatten()) {
+                    *p = p.lerp(on, laps);
+                }
+            }
         }
         self.turned(&rest, &net, falling.floor)
     }
 
-    fn lie(&self, strand: &mut [Vec3; ROWS + 1], floor: f32, upright: f32) {
+    fn settle(&self, net: &mut Net, rest: &Net, falling: &Falling, rounds: u8) {
+        let (body, margin) = (falling.body, falling.margin);
+        for _ in 0..rounds {
+            self.even(net);
+            self.clear(net, body, margin);
+            self.over(net, &falling.lap, falling.sits);
+            for (strand, was) in net.iter_mut().zip(rest) {
+                held_to(strand, was);
+                self.lie(strand, falling);
+            }
+        }
+        self.clear(net, body, margin);
+        self.over(net, &falling.lap, falling.sits);
+        for strand in net {
+            self.lie(strand, falling);
+        }
+    }
+
+    fn lie(&self, strand: &mut [Vec3; ROWS + 1], falling: &Falling) {
         let mut above = strand[0];
-        let (high, least) = (strand[0].y, 0.04 * self.long * upright);
+        let (high, least) = (strand[0].y, 0.04 * self.long * falling.upright);
         for p in strand.iter_mut().skip(1) {
             let flat = 1.0 - (above - *p).normalize_or(Vec3::Y).y.abs();
-            if upright > 0.5 {
+            if falling.upright > 0.5 {
                 p.y = p.y.min(above.y + least).min(high - least);
             }
-            p.y = p.y.max(floor + self.deep() * flat);
+            p.y = p.y.max(falling.floor + self.deep() * flat);
             above = *p;
         }
     }
 
-    fn over(&self, net: &mut Net, body: &Posed, margin: f32) {
-        let old = net.clone();
-        let at = |column: usize, row: usize| {
-            let strand = old.get(column).and_then(|strand| strand.get(row));
-            strand.copied().unwrap_or_default()
-        };
-        for column in 0..self.columns {
-            let right = self.beside(column, 1);
-            for row in 1..=ROWS {
-                let here = at(column, row);
-                let square = [
-                    (column, row),
-                    (right, row),
-                    (column, row - 1),
-                    (right, row - 1),
-                ];
-                let middle = square
-                    .iter()
-                    .fold(Vec3::ZERO, |sum, &(c, r)| sum + at(c, r))
-                    * 0.25;
-                let edge = (here + at(right, row)) * 0.5;
-                let own = [(here, 1), (edge, 2), (middle, 4)];
-                for (p, corners) in own {
-                    let lift = body.lift(p, margin);
-                    for &(c, r) in square.iter().take(corners).filter(|(_, r)| *r > 0) {
-                        if let Some(q) = net.get_mut(c).and_then(|strand| strand.get_mut(r)) {
-                            q.y = q.y.max(at(c, r).y + lift);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fn clear(&self, net: &mut Net, body: &Posed, margin: f32) {
+    pub(super) fn clear(&self, net: &mut Net, body: &Posed, margin: f32) {
         let old = net.clone();
         let at = |column: usize, row: usize| {
             let strand = old.get(column).and_then(|strand| strand.get(row));

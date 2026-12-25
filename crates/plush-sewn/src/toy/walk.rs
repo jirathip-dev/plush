@@ -3,9 +3,10 @@ use plushspec::PlushRigPose;
 
 use crate::count::{finite, mix};
 use crate::pattern::Pattern;
-use plush_loom::{Ankle, BodyShape, Cue, Foot, Mark, Posture};
+use plush_loom::{Ankle, BodyShape, Cue, Foot, Mark, Posture, frame_mat4};
 
 const PLANTED: f32 = 0.6;
+const RAISED: f32 = 80.0;
 const TAU: f32 = std::f32::consts::TAU;
 
 /// How one build walks: long quick steps for a light toy, short rolling ones for a heavy wide one.
@@ -141,7 +142,7 @@ impl Stride {
     }
 }
 
-/// `base` sitting on a seat this high, its feet before it: on the ground under a chair, straight ahead on the floor.
+/// `base` sitting on a seat this high, or on the floor with its feet straight ahead and its paws on its lap.
 #[must_use]
 pub fn seated(shape: &BodyShape, base: &PlushRigPose, seat: f32) -> PlushRigPose {
     let seat = finite(seat, 0.0).max(0.0);
@@ -158,11 +159,11 @@ pub fn seated(shape: &BodyShape, base: &PlushRigPose, seat: f32) -> PlushRigPose
     let rise = ((waist * 0.62 - foot.y) / foot.z.max(1e-3))
         .clamp(0.05, 0.95)
         .asin();
+    let floor = seat < leg * 0.3;
     for (ankle, side) in low.ankles.iter_mut().zip([-1.0, 1.0]) {
         let heel = (foot.z * 0.5 - shape.foot.at.z) * rise.sin()
             + (foot.y * 0.5 - shape.foot.at.y) * rise.cos();
         let drop = (hip - ankle.at.y).clamp(0.0, leg * 0.75);
-        let floor = seat < leg * 0.3;
         ankle.at.y = if floor {
             heel.max(ankle.at.y)
         } else {
@@ -173,5 +174,37 @@ pub fn seated(shape: &BodyShape, base: &PlushRigPose, seat: f32) -> PlushRigPose
         ankle.at.x += side * leg * 0.16;
         ankle.pitch = if floor { -rise.to_degrees() } else { 0.0 };
     }
-    low.grounded(shape)
+    let pose = low.grounded(shape);
+    if floor { rested(shape, &pose) } else { pose }
+}
+
+fn rested(shape: &BodyShape, pose: &PlushRigPose) -> PlushRigPose {
+    let raised = |by: [f32; 2]| {
+        let mut own = pose.clone();
+        own.arm_l[0] -= by[0];
+        own.arm_r[0] -= by[1];
+        own
+    };
+    let tip = shape.foot.at + shape.foot.size * Vec3::new(0.0, 0.5, 0.5);
+    let shoes = shape.rig.skeleton(pose, 0.0, 0.0).shoe;
+    let tops = shoes.map(|shoe| frame_mat4(&shoe).transform_point3(tip).y);
+    let high = tops[0].max(tops[1]) + shape.paw.size.y * 0.5 + shape.foot.size.y * 0.3;
+    let low = |by: [f32; 2]| {
+        let paws = shape.rig.skeleton(&raised(by), 0.0, 0.0).paw;
+        paws.map(|[_, y, _]| y < high)
+    };
+    let (mut by, mut part) = ([0.0; 2], RAISED);
+    let under = low(by);
+    while part > 0.5 {
+        part *= 0.5;
+        let next = by.map(|by| by + part);
+        for ((by, next), low) in by.iter_mut().zip(next).zip(low(next)) {
+            *by = if low { next } else { *by };
+        }
+    }
+    let [left, right] = under;
+    raised([
+        if left { by[0] } else { 0.0 },
+        if right { by[1] } else { 0.0 },
+    ])
 }

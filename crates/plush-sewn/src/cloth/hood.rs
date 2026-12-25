@@ -2,6 +2,7 @@ use loom_render::Vec3;
 
 use super::cut::{Cut, Garment, Past};
 use crate::form::field::joined;
+use crate::form::solid::ellipsoid;
 use crate::form::tape::Fit;
 use crate::pattern::Bone;
 use crate::pattern::Form;
@@ -16,8 +17,12 @@ const CUT: Cut = Cut {
     shape,
     past: Some(past),
     keeps: Some(crease),
+    rim: Some(0.024),
+    mantle: Some(&[Bone::Hips, Bone::Arm]),
     ..Cut::PLAIN
 };
+
+const SOFT: f32 = 0.05;
 
 impl Garment {
     /// A hood over the head and shoulders, open round the face, with room for ears.
@@ -43,13 +48,18 @@ fn past(fit: &Fit, own: &Garment, p: Vec3) -> Past {
     let unit = fit.tape.unit;
     let q = fit.tape.head.transform_point3(p);
     let [middle, wide, high] = fit.tape.face;
-    let off = (q.x / wide).hypot((q.y - middle) / high);
-    let crown = (q.y - 0.19 * fit.tape.shape.head.skull.y).max(0.0);
-    let face = ((1.0 - off) * wide.min(high)).min(q.z - crown);
+    let off = ellipsoid(
+        Vec3::new(q.x, q.y - middle, 0.0),
+        Vec3::new(wide, high, 1.0),
+    );
+    let skull = fit.tape.shape.head.skull;
+    let back = 0.08 * skull.z;
+    let crown = (q.y - 0.19 * skull.y).max(back);
+    let face = joined(-off, q.z - crown, SOFT * unit);
     let eye = fit.tape.eye;
     let round = eye.z * 1.22 + 0.010 * unit - (q.x - eye.x).hypot(q.y - eye.y);
-    let eyes = round.min(q.z - 0.08 * fit.tape.shape.head.skull.z);
-    let face = -joined(-face, -eyes, 0.03 * unit);
+    let eyes = joined(round, q.z - back, SOFT * unit);
+    let face = -joined(-face, -eyes, SOFT * unit);
     let mantle = fit.off_head(p) - (0.08 + 0.14 * own.length) * unit;
     Past::open(face.max(mantle.min(-q.y)).max(fit.ears(p, 0.014)))
 }

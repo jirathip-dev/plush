@@ -10,6 +10,7 @@ mod hang;
 mod helm;
 mod hide;
 mod hood;
+mod lap;
 mod posed;
 mod robe;
 mod share;
@@ -18,6 +19,7 @@ mod skirt;
 mod tear;
 mod trousers;
 mod tunic;
+mod wing;
 mod woven;
 
 pub use cut::Garment;

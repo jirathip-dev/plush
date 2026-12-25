@@ -42,7 +42,7 @@ impl Piece {
     }
 }
 
-pub(super) fn ellipsoid(p: Vec3, half: Vec3) -> f32 {
+pub(crate) fn ellipsoid(p: Vec3, half: Vec3) -> f32 {
     let near = (p / half).length();
     let steep = (p / (half * half)).length();
     if steep < 1e-6 {

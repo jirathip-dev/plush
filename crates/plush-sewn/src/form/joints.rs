@@ -186,6 +186,16 @@ impl Frames {
         slot.copied().unwrap_or(Mat4::IDENTITY)
     }
 
+    pub(crate) fn lift_wing(&mut self, right: bool, by: f32) {
+        let wing = self.bone(Bone::Wing, right);
+        let turned = wing * Mat4::from_rotation_x(by) * wing.inverse();
+        for bone in [Bone::Wing, Bone::Tip] {
+            if let Some(slot) = self.at.get_mut(joint(bone, right)) {
+                *slot = turned * *slot;
+            }
+        }
+    }
+
     pub(crate) fn origin(&self, bone: Bone, right: bool) -> Vec3 {
         self.bone(bone, right).w_axis.truncate()
     }

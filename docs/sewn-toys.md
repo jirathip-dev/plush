@@ -52,7 +52,8 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   the body keeps its shape under as many as 255 on the back and 255 on the head. A far toy has typically 2 to 6
   thousand triangles. That is no limit: one in all of those has up to about 9 thousand, or 10 thousand with every
   garment in tatters. Either bends by `palette`; far away, `far_palette` settles the clothes once instead of three
-  times, at about half the cost.
+  times, at about two thirds of the cost. A seated toy's skirts are laid straight over its legs without settling, so
+  they cost less than a standing toy's, near or far.
 - **Thin limbs.** A piece thinner than the mesh can hold is sewn just thick enough to stay whole, so a slim toy keeps
   its arms and legs far away, a little stouter than close by.
 - **Long limbs.** A toy whose limbs or wings are many times longer than its body is baked on a coarser grid, close too,
@@ -65,12 +66,18 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   hidden under an edge that is torn, `eased` or lifted by a garment below it.
 - **Joints.** A toy has at most 256 joints and 149 of them hang cloth. Garments that hang share these, each with fewer
   folds the more there are. Past nine, the innermost do not hang and `sewn.unhung()` names them.
+- **Hoods** lie close at the face and on the shoulders of any head shape, and follow the chest and arms below the neck.
+- **Hanging cloth and a pose.** The cloth of a seated toy lies along its legs, and a garment as long as a robe reaches
+  the floor over its feet. Close poses give close cloth: it never leaps while a toy sits down, talks or leans on its
+  seat. Only its legs say that a toy sits, so a standing one's skirts keep hanging as it leans or bows.
+  Folded wings turn out until they clear the cloth and its trim.
 - **Patches.** A blob right of the middle has a mirrored twin; one left of it, at a negative x, is on the left alone.
 - **The host's own rigid pieces** go on `sewn.sockets(&pose)`: model a piece one metre wide and it spans the
   wearer's skull, trunk, arm or paw there.
 - **Walking.** `toy::Stride::of(&pattern)` fits step, lift, dip and waddle to the legs and `pattern.weight`.
   `stride.pose(&base, distance, amount)` keeps a planted foot still while the host moves the toy by `distance`.
-  `toy::seated(&shape, &base, seat)` sits it on a seat, or on the floor at 0.
+  `toy::seated(&shape, &base, seat)` sits it on a seat, or on the floor at 0 with its paws
+  on its lap.
 - **Poses** made for a shape take `pattern.shape()`.
 
 ## In a web browser

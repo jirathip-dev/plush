@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use loom_procgen::Sdf;
 use loom_render::{Skin, Vec3};
 
-use super::cut::Garment;
+use super::cut::{Cut, Garment};
 use crate::count::step;
 use crate::doll::{Doll, meshed};
 use crate::form::tape::Fit;
-use crate::form::weigh::{Weigher, rigid, skin};
+use crate::form::weigh::{Weigher, blended, rigid};
 use crate::needle::goods::{Finish, Goods};
 use crate::needle::kit::Kit;
 use crate::needle::sheet::{Line, Sheet, Tri};
@@ -36,25 +36,36 @@ impl Doll {
         garment: &Garment,
     ) -> impl Fn(Vec3, Vec3) -> Skin + 'a {
         let hangs = garment.cut.hung.is_some_and(|hung| !hung.collar);
-        let (stiff, on) = (garment.cut.stiff, garment.cut.on);
+        let Cut {
+            stiff,
+            on,
+            rim,
+            mantle,
+            ..
+        } = *garment.cut;
         let lift = garment.lift() * weigher.unit();
         move |p, normal| {
-            let under = p - normal * lift;
+            let deep = if rim.is_some() {
+                self.fit().away(p, on).clamp(0.0, lift)
+            } else {
+                lift
+            };
+            let under = p - normal * deep;
             let own = || {
-                let own = weigher.skin_on(under, on);
                 let fit = self.fit();
+                let own = weigher.skin_on(under, on);
+                let own = mantle.map_or(own, |mantle| {
+                    let off = fit.off_head(under) - fit.away(under, mantle);
+                    let free = step(-0.02, 0.05, off / fit.tape.unit);
+                    blended(own, weigher.skin_on(under, mantle), free)
+                });
                 let high = (p.y - fit.tape.waist) / fit.tape.unit;
                 let held =
                     step(0.12, 0.02, high) * step(0.06, 0.01, fit.armward(p) / fit.tape.unit);
                 if !hangs || held <= 0.0 {
                     return own;
                 }
-                let still = weigher.skin_on(under, &[Bone::Hips]);
-                let share = |skin: Skin, by: f32| {
-                    let pulls = skin.joints.into_iter().zip(skin.weights);
-                    pulls.map(move |(joint, weight)| (usize::from(joint), weight * by))
-                };
-                skin(share(own, 1.0 - held).chain(share(still, held)))
+                blended(own, weigher.skin_on(under, &[Bone::Hips]), held)
             };
             stiff.map_or_else(own, |bone| rigid(bone, p.x >= 0.0))
         }
