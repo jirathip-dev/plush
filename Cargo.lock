@@ -679,7 +679,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "loom-procgen"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=add1c556e1b2fa5e4798c8e4392b4343fedb6bcc#add1c556e1b2fa5e4798c8e4392b4343fedb6bcc"
+source = "git+https://github.com/jirathip-dev/loom?rev=2c9b64cef5794e04a1c41e2315af046cd2d437b0#2c9b64cef5794e04a1c41e2315af046cd2d437b0"
 dependencies = [
  "glam",
  "libm",
@@ -690,7 +690,7 @@ dependencies = [
 [[package]]
 name = "loom-render"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=add1c556e1b2fa5e4798c8e4392b4343fedb6bcc#add1c556e1b2fa5e4798c8e4392b4343fedb6bcc"
+source = "git+https://github.com/jirathip-dev/loom?rev=2c9b64cef5794e04a1c41e2315af046cd2d437b0#2c9b64cef5794e04a1c41e2315af046cd2d437b0"
 dependencies = [
  "bytemuck",
  "glam",
@@ -701,7 +701,7 @@ dependencies = [
 [[package]]
 name = "loom-streams"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=add1c556e1b2fa5e4798c8e4392b4343fedb6bcc#add1c556e1b2fa5e4798c8e4392b4343fedb6bcc"
+source = "git+https://github.com/jirathip-dev/loom?rev=2c9b64cef5794e04a1c41e2315af046cd2d437b0#2c9b64cef5794e04a1c41e2315af046cd2d437b0"
 dependencies = [
  "bevy_ecs",
  "rand_pcg",
