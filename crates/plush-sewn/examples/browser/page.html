@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Baking sewn toys</title>
+<pre></pre>
+<script type="module">
+  // page.html?rounds=5 bakes in the page, page.html?rounds=5&worker in a worker. The fastest round counts.
+  import { bake } from './bake.mjs'
+
+  const asked = new URLSearchParams(location.search)
+  const bytes = await (await fetch('browser.wasm')).arrayBuffer()
+
+  async function* aside(bytes) {
+    const worker = new Worker('worker.mjs', { type: 'module' })
+    const next = () => new Promise((done, fail) => {
+      worker.onmessage = ({ data }) => done(data)
+      worker.onerror = fail
+    })
+    let toy = next()
+    worker.postMessage(bytes)
+    for (let got = await toy; got; got = await toy) {
+      toy = next()
+      yield got
+    }
+    worker.terminate()
+  }
+
+  const best = new Map()
+  for (let round = 0; round < Number(asked.get('rounds') ?? 1); round++) {
+    for await (const { line, steps, whole } of asked.has('worker') ? aside(bytes) : bake(bytes)) {
+      const old = best.get(line) ?? { whole, steps }
+      best.set(line, {
+        whole: Math.min(old.whole, whole),
+        steps: steps.map((ms, i) => Math.min(ms, old.steps[i])),
+      })
+    }
+  }
+  const rows = [...best].map(([line, { whole, steps }]) => {
+    const longest = Math.max(...steps).toFixed(0)
+    return `${line}: ${whole.toFixed(0)} ms at one go, ${steps.length} steps, the longest ${longest} ms`
+  })
+  const text = [navigator.userAgent, ...rows].join('\n')
+  document.querySelector('pre').textContent = text
+  await fetch('done', { method: 'POST', body: text })
+</script>

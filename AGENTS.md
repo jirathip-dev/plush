@@ -49,6 +49,9 @@ Speed (`.gatekeeper/gates/bench.toml`) is a nightly gate for a quiet host, so a 
 runs `crates/plush-loom/tests/bench/speed.rs` at the base (`origin/main` by default, and in staging's nightly run) and at your
 checkout, and fails if any benchmark is over 10% slower. For this checkout's times alone, run `cargo bench -p plush-loom --bench speed`.
 
+Web (`.gatekeeper/gates/web.toml`) bakes the sewn test toys as wasm under `node` and compares their mesh counts with this host's.
+Run it alone with `.gatekeeper/web`. `rust-toolchain.toml` names the wasm target, so rustup fetches it.
+
 The libraries hold no doctests and set `doctest = false`, so no empty doc-test run is paid for. To add one, remove that
 line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` fails until you do.
 

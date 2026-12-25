@@ -1,0 +1,20 @@
+#!/bin/sh
+# Builds plush-sewn for wasm32-unknown-unknown and bakes the neutral toys there, bare and in plate, in node (#116).
+# Fails when a mesh has other counts than on this host, or when a bake in steps gives another toy than one at one go.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+out=${CARGO_TARGET_DIR:-$root/target}
+web=wasm32-unknown-unknown
+work=$out/web
+mkdir -p "$work"
+bake() { cargo build --quiet --locked --profile test -p plush-sewn --example browser "$@"; }
+desktop() { bake && "$out/debug/examples/browser" >"$work/desktop.txt"; }
+page=crates/plush-sewn/examples/browser/node.mjs
+bake --target "$web"
+desktop &
+node "$page" "$out/$web/debug/examples/browser.wasm" >"$work/web.txt"
+wait $! || { echo "gatekeeper web: the bake on this host failed" >&2; exit 1; }
+[ -s "$work/web.txt" ] || { echo "gatekeeper web: no toy was baked" >&2; exit 1; }
+diff "$work/desktop.txt" "$work/web.txt" || { echo "gatekeeper web: < is this host, > is wasm" >&2; exit 1; }
+echo "$(wc -l <"$work/web.txt" | tr -d ' ') toys bake the same in wasm"

@@ -1,0 +1,149 @@
+use loom_procgen::MeshData;
+use loom_render::Vec3;
+
+use super::side::Side;
+use super::{Outfit, Sewn};
+use crate::cloth::{Drape, Garment, ROWS, columns};
+use crate::count::float;
+use crate::doll::{COARSE, Cover, Doll};
+use crate::face::FACE;
+use crate::form::joints::BODY;
+use crate::hard::Prop;
+use crate::needle::goods::{Goods, SewnMesh};
+use crate::pattern::{Bone, Pattern};
+
+const MOST: usize = 256;
+
+#[derive(Clone, Debug)]
+pub(super) struct Sewing {
+    pub(super) doll: Doll,
+    pub(super) worn: Vec<Garment>,
+    drapes: Vec<Drape>,
+    props: Vec<Prop>,
+    unhung: Vec<Garment>,
+}
+
+impl Sewing {
+    pub(super) fn new(pattern: &Pattern, outfit: &Outfit) -> Self {
+        let mut worn: Vec<Garment> = Vec::new();
+        for garment in &outfit.garments {
+            worn.push(garment.cleaned().over(&worn));
+        }
+        let doll = Doll::new(&roomy(pattern, &worn));
+        let mut drapes: Vec<Drape> = Vec::new();
+        let shares = columns(&worn, (MOST - BODY - FACE) / ROWS);
+        for (garment, &share) in worn.iter().zip(&shares).filter(|(_, share)| **share > 0) {
+            let first = BODY + FACE + drapes.iter().map(Drape::joints).sum::<usize>();
+            drapes.extend(Drape::new(&doll, garment, share, first));
+        }
+        let given = outfit.garments.iter().zip(&shares);
+        let unhung = given.filter(|(garment, share)| garment.hangs() && **share == 0);
+        Self {
+            unhung: unhung.map(|(garment, _)| *garment).collect(),
+            doll,
+            worn,
+            drapes,
+            props: outfit.props.clone(),
+        }
+    }
+
+    pub(super) fn sides(&self) -> [Side; 2] {
+        let doll = &self.doll;
+        let coarse = doll.coarse(COARSE * doll.field.unit);
+        let cell = doll.fine_cell(&coarse) * (1.0 + 0.012 * float(self.worn.len()));
+        [
+            Side::new(true, cell),
+            Side::new(false, doll.far_cell(&coarse)),
+        ]
+    }
+
+    pub(super) fn at_once(self) -> Sewn {
+        let [near, mut far] = self.sides();
+        let aside = || near.clone().at_once(&self);
+        let (far, near) = beside(&[aside], || {
+            while far.step(&self) {}
+            far.meshes()
+        });
+        self.sewn(near.into_iter().flatten().collect(), far)
+    }
+
+    pub(super) fn sewn(self, near: Vec<SewnMesh>, far: Vec<SewnMesh>) -> Sewn {
+        Sewn {
+            near,
+            far,
+            unhung: self.unhung,
+            drapes: self.drapes,
+            doll: self.doll,
+        }
+    }
+
+    pub(super) fn body(
+        &self,
+        doll: &Doll,
+        mesh: MeshData,
+        near: bool,
+        tufts: usize,
+    ) -> (Goods, usize) {
+        let fit = doll.fit();
+        let hidden = |p: Vec3| {
+            let covered = self.worn.iter().any(|g| g.covers(&fit, p));
+            covered && !self.worn.iter().any(|g| g.keeps(&fit, p))
+        };
+        let fur = |p: Vec3| {
+            let pressed = self.worn.iter().map(|g| g.pressed(&fit, p));
+            let hung = self.drapes.iter().map(|drape| drape.pressed(p));
+            pressed.chain(hung).fold(1.0, f32::min)
+        };
+        let flat = |p: Vec3| {
+            let hung = self.drapes.iter().any(|drape| drape.shades(p));
+            hung || self.props.iter().any(|prop| prop.flattens(doll, p))
+        };
+        let cover = Cover {
+            hidden: &hidden,
+            fur: &fur,
+            flat: &flat,
+            tufts,
+        };
+        doll.sew(mesh, &cover, near)
+    }
+
+    pub(super) fn rest(&self, near: bool) -> Goods {
+        let mut goods = Goods::default();
+        for (i, drape) in self.drapes.iter().enumerate() {
+            let over = self.drapes.get(i + 1..).unwrap_or_default();
+            goods.join(drape.weave(&self.doll, over, near));
+        }
+        for prop in &self.props {
+            prop.sew(&self.doll, &mut goods, near);
+        }
+        let skin = self.doll.pattern.stuff.colour;
+        self.doll.mask.sew(&mut goods, skin, near);
+        goods
+    }
+}
+
+pub(super) fn beside<T: Default + Send, O>(
+    jobs: &[impl Fn() -> T + Sync],
+    own: impl FnOnce() -> O,
+) -> (O, Vec<T>) {
+    std::thread::scope(|scope| {
+        let start = |job| std::thread::Builder::new().spawn_scoped(scope, job).ok();
+        let started: Vec<_> = jobs.iter().map(|job| (job, start(job))).collect();
+        let own = own();
+        let done = started.into_iter().map(|(job, thread)| match thread {
+            Some(thread) => thread.join().unwrap_or_default(),
+            None => job(),
+        });
+        (own, done.collect())
+    })
+}
+
+fn roomy(pattern: &Pattern, worn: &[Garment]) -> Pattern {
+    let mut own = pattern.clone();
+    if worn.iter().any(|garment| garment.dresses(Bone::Hips)) {
+        let by = own.skull().x * 0.13;
+        own.wing += Vec3::new(by, 0.0, -by);
+        own.wing_out += 0.27;
+    }
+    own
+}

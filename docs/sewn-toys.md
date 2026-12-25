@@ -58,7 +58,7 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
 - **Long limbs.** A toy whose limbs or wings are many times longer than its body is baked on a coarser grid, close too,
   so that it still fits.
 - **Cost.** A bake takes 25 to 150 ms with optimised code and uses a thread a garment. It touches no device, so a host can
-  bake a party in parallel.
+  bake a party in parallel. A host with no threads gets the same toy, more slowly: see "In a web browser".
 - **Clothes** go on from the skin out: a later garment lies over an earlier one, stiff or soft. Skirts and capes hang
   outside whatever is cut close to the body. Sizes are shares of the wearer. The body and inner clothes are left out
   only where whole cloth lies over them, looking straight out and at a slant, past any tear. So the toy's inside stays
@@ -72,6 +72,52 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   `stride.pose(&base, distance, amount)` keeps a planted foot still while the host moves the toy by `distance`.
   `toy::seated(&shape, &base, seat)` sits it on a seat, or on the floor at 0.
 - **Poses** made for a shape take `pattern.shape()`.
+
+## In a web browser
+
+The crate builds for `wasm32-unknown-unknown`, where `Sewn::dressed` bakes on the caller's own thread: a page has no other
+to give. It would hold the page still for the whole bake, so take one of these ways:
+
+- **In steps.** `Baking` does one piece of the work a call and gives the same toy. Take a step a frame, or a few:
+
+  ```rust
+  let mut baking = Baking::new(&pattern, &outfit);
+  while baking.step() {
+      // Give the page its turn here: wait for the next frame or a timeout.
+  }
+  let sewn = baking.finish();
+  ```
+
+- **In a worker.** Run the wasm in a web worker and call `Sewn::dressed` there. A worker has its own memory, so the `Sewn`
+  stays in it: send the page the bytes of `meshes(near)` once, and of `palette` each frame.
+
+Times of the release build in headless Chrome 153 on an Apple silicon Mac mini on 2026-12-25, the fastest of 6 rounds. The Mac
+was busy with other work (a load of about 60), so an idle one is likely faster. "Dressed" is in the test outfit `plate`:
+seven garments and two props.
+
+| Toy | Bare, at one go | Longest of 9 steps | Dressed, at one go | Steps | Longest step |
+| --- | --- | --- | --- | --- | --- |
+| shaggy | 61 ms | 29 ms | 329 ms | 23 | 41 ms |
+| velvet | 81 ms | 40 ms | 312 ms | 23 | 37 ms |
+| knitted | 84 ms | 31 ms | 499 ms | 32 | 34 ms |
+| wide | 200 ms | 131 ms | 922 ms | 41 | 118 ms |
+| winged | 106 ms | 53 ms | 335 ms | 23 | 50 ms |
+| spiny | 77 ms | 32 ms | 707 ms | 32 | 54 ms |
+
+A worker takes about as long: 72 to 213 ms bare and 322 to 839 ms dressed. The dressed toys take more steps the more often
+the close mesh is baked again to fit its budget. The longest step is one that meshes
+or sews the whole body, which is not cut up further, so a host that must not miss a frame bakes in a worker.
+
+To measure again, on any browser of this host:
+
+```bash
+cargo build --release -p plush-sewn --example browser --target wasm32-unknown-unknown
+node crates/plush-sewn/examples/browser/serve.mjs target/wasm32-unknown-unknown/release/examples/browser.wasm
+# Open http://127.0.0.1:8116/page.html?rounds=6, or ?rounds=6&worker. The page and the terminal show the times.
+```
+
+The gate `local/web` (`.gatekeeper/web`) bakes the same toys in wasm under `node` and fails if a mesh has other counts than on
+the host. Drawing in a browser waits for `loom` to run through WebGPU.
 
 ## Where things live
 

@@ -1,0 +1,16 @@
+about = "plush-sewn builds for wasm32-unknown-unknown, and the neutral toys, bare and dressed, bake there with the same mesh counts as on this host (.gatekeeper/web)"
+fix = "the log names the toy: use no thread, clock or file in a bake, and no maths that a host rounds its own way; run .gatekeeper/web"
+budget_secs = 600
+setup = ["rust", "node"]
+paths = [
+  "crates/plush-sewn/**",
+  "crates/plush-loom/**",
+  "crates/plushspec/**",
+  "crates/plush-wgsl/**",
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  ".gatekeeper/web",
+  ".gatekeeper/gates/web.toml",
+]
+run = ".gatekeeper/web"

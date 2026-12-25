@@ -13,6 +13,7 @@ mod outfits;
 mod slim;
 mod solid;
 mod spines;
+mod steps;
 mod tears;
 mod toys;
 mod walks;

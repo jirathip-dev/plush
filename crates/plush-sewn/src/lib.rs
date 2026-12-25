@@ -14,4 +14,4 @@ pub use hard::Prop;
 pub use needle::goods::SewnMesh;
 pub use pattern::Pattern;
 pub use stuff::{Fabric, Fabrics, Stuff, dye};
-pub use toy::{Outfit, Sewn, Toy};
+pub use toy::{Baking, Outfit, Sewn, Toy};
