@@ -10,8 +10,8 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
-loom-procgen = { git = "https://github.com/jirathip-dev/loom", rev = "a77464a77470c33380906da0114510dd36cbfbd0", version = "0.0.0" }
-loom-render = { git = "https://github.com/jirathip-dev/loom", rev = "a77464a77470c33380906da0114510dd36cbfbd0", version = "0.0.0" }
+loom-procgen = { git = "https://github.com/jirathip-dev/loom", rev = "add1c556e1b2fa5e4798c8e4392b4343fedb6bcc", version = "0.0.0" }
+loom-render = { git = "https://github.com/jirathip-dev/loom", rev = "add1c556e1b2fa5e4798c8e4392b4343fedb6bcc", version = "0.0.0" }
 plush-loom = { path = "../plush-loom", version = "0.1.0" }
 plushspec = { workspace = true }
 
