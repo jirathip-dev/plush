@@ -46,7 +46,7 @@ for figure in toy.figures(&palette, instance, near) {
 characters of one pattern and outfit share both. `Toy::free` gives them back.
 
 - **Close and far.** `near` picks the close meshes with fibres, stitches and hems or the far ones, in one to three
-  meshes. The close body and cut clothes are baked coarser until the whole toy fits in 25 thousand triangles, and a
+  meshes. The close body, hair and cut clothes are baked coarser until the whole toy fits in 25 thousand triangles, and a
   toy in all twelve garments and four props does. Hanging cloth, props, stitches and the face do not get coarser, so
   only an outfit with many more of those can pass it. Spines and other loose pieces get simpler the more there are, so
   the body keeps its shape under as many as 255 on the back and 255 on the head. A far toy has typically 2 to 6
@@ -55,7 +55,8 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   times, at about two thirds of the cost. A seated toy's skirts are laid straight over its legs without settling, so
   they cost less than a standing toy's, near or far.
 - **Thin limbs.** A piece thinner than the mesh can hold is sewn just thick enough to stay whole, so a slim toy keeps
-  its arms and legs far away, a little stouter than close by.
+  its arms and legs far away, a little stouter than close by. A thin lock of hair is thickened too, and a
+  hollow that comes within its own `blend` of that lock is then left out; any other hollow stays.
 - **Long limbs.** A toy whose limbs or wings are many times longer than its body is baked on a coarser grid, close too,
   so that it still fits.
 - **Cost.** A bake takes 25 to 150 ms with optimised code and uses a thread a garment. It touches no device, so a host can
@@ -78,6 +79,16 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   `stride.pose(&base, distance, amount)` keeps a planted foot still while the host moves the toy by `distance`.
   `toy::seated(&shape, &base, seat)` sits it on a seat, or on the floor at 0 with its paws
   on its lap.
+- **Running, jumping, swimming.** `stride.run(&base, distance, amount)` is the run: feet leave the ground between
+  steps, land on `Stride::run_marks()` and never slide on it. `toy::airborne(&shape, &base, climb, amount)` takes
+  `climb` from 1, rising, to -1, falling. `toy::swimming(&shape, &base, [phase, speed], amount)` paddles, and swims as
+  `speed` nears 1. Every `amount` blends the move in from 0 to 1, so a host can fade one into the next.
+- **People.** `Fabric::VINYL` is smooth moulded skin, and `pattern.human(&Human::default())` gives a head a nose,
+  ears and painted eyes. `pattern.haired(Hair::short(stuff))` moulds hair over it in one piece; `Hair::bob`,
+  `Hair::swept`, `.bun(..)`, `.tail(..)` and `.with(locks)` give other cuts. A lock can be flat, paired or hollow like
+  any piece, but is always on the head and in the hair's own stuff. A helm or hood presses the hair down under it and a
+  tall hat sits on it, so none comes through; hair outside the hat's brim keeps its shape. A bun or tail that this
+  cuts off from the head is left out, even if it lies on the back.
 - **Poses** made for a shape take `pattern.shape()`.
 
 ## In a web browser

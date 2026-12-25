@@ -8,6 +8,7 @@ mod metal;
 mod palette;
 mod shaggy;
 mod velvet;
+mod vinyl;
 mod weave;
 
 pub use palette::Fabrics;

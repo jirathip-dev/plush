@@ -82,7 +82,7 @@ impl Sewing {
         doll: &Doll,
         mesh: MeshData,
         near: bool,
-        tufts: usize,
+        (tufts, coarser): (usize, f32),
     ) -> (Goods, usize) {
         let fit = doll.fit();
         let hidden = |p: Vec3| {
@@ -98,11 +98,23 @@ impl Sewing {
             let hung = self.drapes.iter().any(|drape| drape.shades(p));
             hung || self.props.iter().any(|prop| prop.flattens(doll, p))
         };
+        let press = |p: Vec3| {
+            let worn = self.worn.iter().filter(|g| g.dresses(Bone::Head));
+            worn.map(|g| g.squeezes(&fit, p)).fold(f32::MIN, f32::max)
+        };
+        let seats: Vec<_> = self.props.iter().filter_map(|p| p.sits(doll)).collect();
+        let sits = |p: Vec3| {
+            let sits = seats.iter().map(|seat| seat.squeezes(p));
+            sits.fold(f32::MIN, f32::max)
+        };
         let cover = Cover {
             hidden: &hidden,
             fur: &fur,
             flat: &flat,
+            press: &press,
+            sits: &sits,
             tufts,
+            coarser,
         };
         doll.sew(mesh, &cover, near)
     }
@@ -116,7 +128,7 @@ impl Sewing {
         for prop in &self.props {
             prop.sew(&self.doll, &mut goods, near);
         }
-        let skin = self.doll.pattern.stuff.colour;
+        let skin = self.doll.pattern.stuff;
         self.doll.mask.sew(&mut goods, skin, near);
         goods
     }

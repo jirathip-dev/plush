@@ -2,18 +2,10 @@ use loom_render::{Mat4, Vec3};
 
 use crate::count::{float, mirrored, noise};
 use crate::form::joints::Frames;
-use crate::form::solid::{ellipsoid, placed};
+use crate::form::solid::{Solid, ellipsoid, placed};
 use crate::pattern::{Area, Bone, Pattern, Piece};
 
 const FAR: f32 = 1e3;
-
-#[derive(Clone, Copy, Debug)]
-struct Solid {
-    piece: Piece,
-    into: Mat4,
-    middle: Vec3,
-    reach: f32,
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Field {
@@ -23,66 +15,32 @@ pub(crate) struct Field {
     pub(crate) unit: f32,
 }
 
-impl Solid {
-    fn new(piece: Piece, world: Mat4) -> Self {
-        let (middle, reach) = piece.form.reach();
-        Self {
-            piece,
-            into: world.inverse(),
-            middle: world.transform_point3(middle),
-            reach: reach * piece.flat.max(1.0),
-        }
-    }
-
-    fn stouter(&self, least: f32) -> Self {
-        let piece = self.piece.stouter(least);
-        if piece == self.piece {
-            return *self;
-        }
-        let world = self.into.inverse();
-        let down = Self::new(piece, world).along(Vec3::NEG_Y);
-        let sunk = (down - self.along(Vec3::NEG_Y).max(0.0)).max(0.0);
-        Self::new(piece, Mat4::from_translation(Vec3::Y * sunk) * world)
-    }
-
-    fn along(&self, dir: Vec3) -> f32 {
-        let world = self.into.inverse();
-        let own = world.transpose().transform_vector3(dir);
-        let own = own * Vec3::new(1.0, 1.0, self.piece.flat);
-        world.w_axis.truncate().dot(dir) + self.piece.form.along(own)
-    }
-
-    fn distance(&self, p: Vec3) -> f32 {
-        let q = self.into.transform_point3(p);
-        let form = self.piece.form;
-        let thin = self.piece.flat;
-        if (thin - 1.0).abs() < 1e-3 {
-            return form.distance(q);
-        }
-        let deep = |z: f32| form.distance(Vec3::new(q.x, q.y, z / thin));
-        let here = deep(q.z);
-        let h = 1e-3;
-        let rise = (deep(q.z + h) - here) / h;
-        let own = (rise * thin).clamp(-1.0, 1.0);
-        here / (1.0 - own * own + rise * rise).sqrt().max(0.2)
-    }
-
-    fn fold(&self, p: Vec3) -> Vec3 {
-        if self.piece.pair && p.x < 0.0 {
-            mirrored(p)
-        } else {
-            p
-        }
-    }
-
-    fn least(&self, p: Vec3) -> f32 {
-        (self.fold(p) - self.middle).length() - self.reach
-    }
-}
-
 pub(crate) fn joined(a: f32, b: f32, soft: f32) -> f32 {
     let h = (soft - (a - b).abs()).max(0.0) / soft.max(1e-5);
     a.min(b) - h * h * soft * 0.25
+}
+
+pub(crate) fn gathered<'a>(
+    d: f32,
+    solids: impl Iterator<Item = &'a Solid>,
+    p: Vec3,
+    more: f32,
+) -> f32 {
+    solids.fold(d, |d, solid| {
+        let soft = solid.piece.blend + more;
+        let own = || solid.distance(solid.fold(p));
+        if solid.piece.hollow {
+            if solid.least(p) < -d + soft {
+                -joined(-d, own(), soft)
+            } else {
+                d
+            }
+        } else if solid.least(p) < d + soft {
+            joined(d, own(), soft)
+        } else {
+            d
+        }
+    })
 }
 
 fn parts(solids: &[Solid]) -> Vec<(Bone, Vec<Solid>)> {
@@ -126,22 +84,8 @@ impl Field {
     }
 
     pub(crate) fn some(&self, p: Vec3, more: f32, keep: impl Fn(&Piece) -> bool) -> f32 {
-        let mut d = FAR;
-        for solid in &self.solids {
-            let piece = &solid.piece;
-            if !keep(piece) {
-                continue;
-            }
-            let soft = piece.blend + more;
-            if piece.hollow {
-                if solid.least(p) < -d + soft {
-                    d = -joined(-d, solid.distance(solid.fold(p)), soft);
-                }
-            } else if solid.least(p) < d + soft {
-                d = joined(d, solid.distance(solid.fold(p)), soft);
-            }
-        }
-        d
+        let kept = self.solids.iter().filter(|solid| keep(&solid.piece));
+        gathered(FAR, kept, p, more)
     }
 
     pub(crate) fn distance(&self, p: Vec3) -> f32 {
@@ -191,15 +135,8 @@ impl Field {
         let whole = |solid: &&Solid| !solid.piece.hollow && keep(&solid.piece);
         let solid = self.solids.iter().filter(whole);
         let [low, high] = solid.fold(start, |[low, high], solid| {
-            let around = |at: Vec3| [at - solid.reach, at + solid.reach];
-            let [a, b] = around(solid.middle);
-            let ([low, high], twin) = ([low.min(a), high.max(b)], mirrored(solid.middle));
-            if solid.piece.pair {
-                let [a, b] = around(twin);
-                [low.min(a), high.max(b)]
-            } else {
-                [low, high]
-            }
+            let [a, b] = solid.around();
+            [low.min(a), high.max(b)]
         });
         if low.cmple(high).all() {
             [low, high]

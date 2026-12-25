@@ -1,7 +1,7 @@
 use loom_render::Vec3;
 use plushspec::PlushRigPose;
 
-use crate::count::{finite, mix};
+use crate::count::{finite, mix, turned};
 use crate::pattern::Pattern;
 use plush_loom::{Ankle, BodyShape, Cue, Foot, Mark, Posture, frame_mat4};
 
@@ -12,8 +12,8 @@ const TAU: f32 = std::f32::consts::TAU;
 /// How one build walks: long quick steps for a light toy, short rolling ones for a heavy wide one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stride {
-    shape: BodyShape,
-    leg: f32,
+    pub(super) shape: BodyShape,
+    pub(super) leg: f32,
     /// The distance of one step.
     pub step: f32,
     /// How high a foot is lifted.
@@ -78,8 +78,8 @@ impl Stride {
     #[must_use]
     pub fn fraction(&self, distance: f32) -> f32 {
         let cycle = 2.0 * self.step;
-        if distance.is_finite() && cycle > 0.0 {
-            (distance / cycle).rem_euclid(1.0)
+        if cycle > 0.0 {
+            turned(distance / cycle)
         } else {
             0.0
         }

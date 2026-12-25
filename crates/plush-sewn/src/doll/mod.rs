@@ -1,4 +1,7 @@
+mod hair;
 mod loose;
+
+pub(crate) use hair::Shell;
 
 use loom_procgen::{Bake, BakeError, MeshData, Sdf};
 use loom_render::{Skin, Vec3};
@@ -98,7 +101,10 @@ pub(crate) struct Cover<'a> {
     pub(crate) hidden: &'a (dyn Fn(Vec3) -> bool + Sync),
     pub(crate) fur: &'a (dyn Fn(Vec3) -> f32 + Sync),
     pub(crate) flat: &'a (dyn Fn(Vec3) -> bool + Sync),
+    pub(crate) press: &'a (dyn Fn(Vec3) -> f32 + Sync),
+    pub(crate) sits: &'a (dyn Fn(Vec3) -> f32 + Sync),
     pub(crate) tufts: usize,
+    pub(crate) coarser: f32,
 }
 
 fn bare(sheet: &mut Sheet, cover: &Cover) {
@@ -189,6 +195,7 @@ impl Doll {
             skin: &skin,
         };
         goods.add(&sheet, &finish);
+        self.hair(&mut goods, cover, near);
         let cut = goods.triangles();
         self.tufts(&mut goods, cover, near);
         if near {

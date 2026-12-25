@@ -46,6 +46,10 @@ pub(crate) fn blend(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     Vec3::from(a).lerp(Vec3::from(b), t).to_array()
 }
 
+pub(crate) fn turned(turns: f32) -> f32 {
+    finite(turns, 0.0).rem_euclid(1.0)
+}
+
 pub(crate) fn mirrored(p: Vec3) -> Vec3 {
     p.with_x(-p.x)
 }

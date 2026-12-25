@@ -188,6 +188,7 @@ impl Build {
             wing: Vec3::new(own.torso.x * 0.44, own.torso.y * 0.30, -own.torso.z * 0.12),
             wing_fold: 0.3,
             wing_out: 0.18,
+            hair: None,
             weight: 0.5,
             rig,
         }

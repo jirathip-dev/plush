@@ -11,6 +11,7 @@ const MADE: Made = Made {
     name: "kite shield",
     sew: kite,
     flattens: None,
+    sits: None,
 };
 
 impl Prop {

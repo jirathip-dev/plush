@@ -1,6 +1,6 @@
 use loom_render::Vec3;
 
-use super::cut::{Garment, TUCK};
+use super::cut::{Garment, Past, TUCK};
 use crate::form::field::slope;
 use crate::form::tape::Fit;
 use crate::pattern::Piece;
@@ -9,10 +9,28 @@ const SHUT: f32 = 0.010;
 const SLANT: f32 = 0.5;
 const STEPS: usize = 12;
 const NEXT: f32 = 0.004;
+const UNDER: f32 = 0.008;
+const RIM: f32 = 0.02;
+const SPREAD: f32 = 1.5;
 
 impl Garment {
     pub(crate) fn covers(&self, fit: &Fit, p: Vec3) -> bool {
         self.presses(fit, p) && self.cloth(fit, p) < 0.0 && self.shuts(fit, p)
+    }
+
+    pub(crate) fn squeezes(&self, fit: &Fit, p: Vec3) -> f32 {
+        let unit = fit.tape.unit;
+        let past = |p: Vec3| self.past(fit, p).map_or(-1.0, Past::most);
+        let out = past(p) - RIM * unit;
+        let free = if out > 0.0 {
+            let h = NEXT * unit;
+            let rise = |by: Vec3| past(p + by * h) - past(p - by * h);
+            let steep = Vec3::new(rise(Vec3::X), rise(Vec3::Y), rise(Vec3::Z)).length() / (2.0 * h);
+            SPREAD * out / steep.max(1.0)
+        } else {
+            0.0
+        };
+        self.cloth(fit, p) + self.lining(unit) + UNDER * unit - free
     }
 
     pub(crate) fn keeps(&self, fit: &Fit, p: Vec3) -> bool {

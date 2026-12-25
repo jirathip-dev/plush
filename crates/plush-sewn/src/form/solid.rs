@@ -1,6 +1,96 @@
 use loom_render::{Mat4, Vec3};
 
+use crate::count::mirrored;
 use crate::pattern::{Form, Piece};
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Solid {
+    pub(super) piece: Piece,
+    pub(super) into: Mat4,
+    pub(super) middle: Vec3,
+    pub(super) reach: f32,
+}
+
+impl Solid {
+    pub(crate) fn new(piece: Piece, world: Mat4) -> Self {
+        let (middle, reach) = piece.form.reach();
+        Self {
+            piece,
+            into: world.inverse(),
+            middle: world.transform_point3(middle),
+            reach: reach * piece.flat.max(1.0),
+        }
+    }
+
+    pub(super) fn stouter(&self, least: f32) -> Self {
+        let piece = self.piece.stouter(least);
+        if piece == self.piece {
+            return *self;
+        }
+        let world = self.into.inverse();
+        let down = Self::new(piece, world).along(Vec3::NEG_Y);
+        let sunk = (down - self.along(Vec3::NEG_Y).max(0.0)).max(0.0);
+        Self::new(piece, Mat4::from_translation(Vec3::Y * sunk) * world)
+    }
+
+    pub(crate) fn grown(&self, least: f32) -> Option<Self> {
+        let own = Piece {
+            loose: false,
+            ..self.piece
+        };
+        let piece = own.stouter(least);
+        (piece != own).then(|| Self::new(piece, self.into.inverse()))
+    }
+
+    pub(crate) fn along(&self, dir: Vec3) -> f32 {
+        let world = self.into.inverse();
+        let own = world.transpose().transform_vector3(dir);
+        let own = own * Vec3::new(1.0, 1.0, self.piece.flat);
+        world.w_axis.truncate().dot(dir) + self.piece.form.along(own)
+    }
+
+    pub(super) fn distance(&self, p: Vec3) -> f32 {
+        let q = self.into.transform_point3(p);
+        let form = self.piece.form;
+        let thin = self.piece.flat;
+        if (thin - 1.0).abs() < 1e-3 {
+            return form.distance(q);
+        }
+        let deep = |z: f32| form.distance(Vec3::new(q.x, q.y, z / thin));
+        let here = deep(q.z);
+        let h = 1e-3;
+        let rise = (deep(q.z + h) - here) / h;
+        let own = (rise * thin).clamp(-1.0, 1.0);
+        here / (1.0 - own * own + rise * rise).sqrt().max(0.2)
+    }
+
+    pub(super) fn fold(&self, p: Vec3) -> Vec3 {
+        if self.piece.pair && p.x < 0.0 {
+            mirrored(p)
+        } else {
+            p
+        }
+    }
+
+    pub(super) fn least(&self, p: Vec3) -> f32 {
+        (self.fold(p) - self.middle).length() - self.reach
+    }
+
+    pub(crate) fn around(&self) -> [Vec3; 2] {
+        let round = |at: Vec3| [at - self.reach, at + self.reach];
+        let [low, high] = round(self.middle);
+        if self.piece.pair {
+            let [a, b] = round(mirrored(self.middle));
+            [low.min(a), high.max(b)]
+        } else {
+            [low, high]
+        }
+    }
+
+    pub(crate) const fn hollow(&self) -> bool {
+        self.piece.hollow
+    }
+}
 
 pub(crate) fn placed(piece: &Piece) -> Mat4 {
     let [x, y, z] = piece.turn.to_array().map(f32::to_radians);
@@ -98,7 +188,7 @@ impl Form {
         }
     }
 
-    fn sound(self) -> bool {
+    pub(crate) fn sound(self) -> bool {
         let finite = match self {
             Self::Ball(size) => size.is_finite(),
             Self::Bar { to, from, end } => to.is_finite() && from.is_finite() && end.is_finite(),

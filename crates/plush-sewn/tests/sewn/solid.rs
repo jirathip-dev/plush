@@ -36,6 +36,22 @@ impl Solid {
         solid
     }
 
+    /// The triangles whose every corner has a colour that `is` holds for, whatever mesh they are in.
+    pub fn dyed(meshes: &[SewnMesh], is: impl Fn([u8; 4]) -> bool) -> Self {
+        let mut meshes = meshes.to_vec();
+        for mesh in &mut meshes {
+            let own = |i: &u32| {
+                let slot = usize::try_from(*i).ok();
+                let vertex = slot.and_then(|slot| mesh.vertices.get(slot));
+                vertex.is_some_and(|vertex| is(vertex.colour))
+            };
+            let tris = mesh.indices.chunks(3).filter(|tri| tri.iter().all(own));
+            mesh.indices = tris.flatten().copied().collect();
+        }
+        let all = Self::of(&meshes, |_| true);
+        all.only(all.tris.clone())
+    }
+
     /// Its separate pieces, the one with the most triangles first.
     pub fn pieces(&self) -> Vec<Self> {
         let mut root: Vec<usize> = (0..self.at.len()).collect();

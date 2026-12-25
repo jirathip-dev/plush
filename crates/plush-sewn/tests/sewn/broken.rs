@@ -29,7 +29,8 @@ fn a_broken_pattern_still_gives_finite_meshes() {
     assert_eq!(unfinished(&pattern), 0);
 }
 
-fn broken(whole: Piece) -> Vec<Piece> {
+/// `whole` with each of its numbers in turn not finite.
+pub fn broken(whole: Piece) -> Vec<Piece> {
     let size = Vec3::splat(0.2);
     let (to, round) = (Vec3::Y * 0.2, 0.05);
     [f32::NAN, f32::INFINITY]

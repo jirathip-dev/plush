@@ -148,7 +148,7 @@ impl Doll {
             let corners = tri.corners.map(|corner| {
                 *inner.entry(corner).or_insert_with(|| {
                     let normal = sheet.facing(corner);
-                    let deep = garment.lift() * unit * 0.45;
+                    let deep = garment.lining(unit);
                     sheet.at.push(sheet.place(corner) - normal * deep);
                     sheet.normal.push(-normal);
                     sheet.shade.push(0.6);

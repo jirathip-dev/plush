@@ -14,6 +14,7 @@ const MADE: Made = Made {
     name: "pauldrons",
     sew: pauldrons,
     flattens: None,
+    sits: None,
 };
 
 impl Prop {

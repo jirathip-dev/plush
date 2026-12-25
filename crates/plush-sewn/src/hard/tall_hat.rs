@@ -1,8 +1,8 @@
 use loom_render::{Mat4, Vec3};
 
-use super::made::{Made, Prop};
+use super::made::{Made, Prop, Seat};
 use crate::count::{float, mix, step};
-use crate::doll::Doll;
+use crate::doll::{Doll, Shell};
 use crate::form::field::hit;
 use crate::form::joints::joint;
 use crate::form::weigh::skin;
@@ -18,6 +18,15 @@ const MADE: Made = Made {
         let (at, round) = crown(doll);
         (at, round * 1.45)
     }),
+    sits: Some(|doll, size| {
+        let up = tilt().transform_vector3(Vec3::Y);
+        let ((at, round), unit) = (crown(doll), doll.field.unit);
+        Seat {
+            at: at - up * 2.4 * THICK * unit,
+            up,
+            wide: round * FITS * brim(size) + CLEAR * unit,
+        }
+    }),
 };
 
 impl Prop {
@@ -29,14 +38,28 @@ impl Prop {
 }
 
 const BRIM: f32 = 1.62;
+const THICK: f32 = 0.012;
+const FITS: f32 = 1.10;
+const CLEAR: f32 = 0.02;
 const TILT: [f32; 2] = [-0.13, -0.05];
 
-fn high(doll: &Doll, x: f32, z: f32) -> f32 {
+fn brim(size: f32) -> f32 {
+    1.0 + (BRIM - 1.0) * size
+}
+
+fn tilt() -> Mat4 {
+    Mat4::from_rotation_x(TILT[0]) * Mat4::from_rotation_z(TILT[1])
+}
+
+fn high(doll: &Doll, hair: Option<&Shell>, [x, z]: [f32; 2]) -> f32 {
     let skull = doll.tape.shape.head.skull;
     let head = doll.field.frame(Bone::Head).w_axis.truncate();
     let from = head + Vec3::new(x, 2.0 * skull.y, z);
     let on = |piece: &Piece| piece.bone == Bone::Head && !piece.loose;
-    let at = hit(from, Vec3::NEG_Y, 2.0 * skull.y, |p| doll.field.from(p, on));
+    let at = hit(from, Vec3::NEG_Y, 2.0 * skull.y, |p| {
+        let bare = doll.field.from(p, on);
+        hair.map_or(bare, |hair| bare.min(hair.off_cap(p)))
+    });
     at.map_or(head.y - skull.y, |at| at.y)
 }
 
@@ -60,16 +83,15 @@ fn crown(doll: &Doll) -> (Vec3, f32) {
         round
     };
     let round = round.max(half.x * 0.2);
-    let (front, back) = (
-        high(doll, 0.0, round * 0.85),
-        high(doll, 0.0, -round * 0.95),
-    );
+    let hair = doll.shell();
+    let high = |x: f32, z: f32| high(doll, hair.as_ref(), [x, z]);
+    let (front, back) = (high(0.0, round * 0.85), high(0.0, -round * 0.95));
     let set = front
-        .min(high(doll, round, 0.0))
+        .min(high(round, 0.0))
         .max(back * 0.5 + front * 0.5 - half.y * 0.2);
     let clear = |share: f32| {
         let z = share * round * BRIM;
-        high(doll, 0.0, z) - z * TILT[0].tan().abs() + 0.022 * doll.field.unit
+        high(0.0, z) - z * TILT[0].tan().abs() + 0.022 * doll.field.unit
     };
     let rests = [-1.0, -0.75, 0.75, 1.0].map(clear);
     (
@@ -81,13 +103,12 @@ fn crown(doll: &Doll) -> (Vec3, f32) {
 fn hat(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
     let (at, round) = crown(doll);
     let own = skin([(joint(Bone::Head, false), 1.0)]);
-    let tilt = Mat4::from_rotation_x(TILT[0]) * Mat4::from_rotation_z(TILT[1]);
-    let turned = |v: Vec3| tilt.transform_vector3(v);
+    let turned = |v: Vec3| tilt().transform_vector3(v);
     let mut spot = Spot::on(at, turned(Vec3::Y), own);
     (spot.aside, spot.ahead) = (turned(Vec3::X), turned(Vec3::Z));
     let hat = Hat {
         spot,
-        round: round * 1.10,
+        round: round * FITS,
         tall: doll.tape.shape.head.skull.y * 1.05 * size,
         near,
     };
@@ -96,7 +117,7 @@ fn hat(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
         stuff: prop.stuff,
         nap: 1.0,
     };
-    hat.brim(&mut kit, 1.0 + (BRIM - 1.0) * size, 0.012 * doll.field.unit);
+    hat.brim(&mut kit, brim(size), THICK * doll.field.unit);
     hat.cone(&mut kit);
     kit.stuff = prop.trim;
     hat.band(&mut kit);

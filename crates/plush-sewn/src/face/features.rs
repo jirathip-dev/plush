@@ -22,7 +22,7 @@ fn head() -> (usize, f32) {
 }
 
 impl Mask {
-    pub(crate) fn sew(&self, goods: &mut Goods, skin_colour: [f32; 3], near: bool) {
+    pub(crate) fn sew(&self, goods: &mut Goods, body: Stuff, near: bool) {
         let seeing = self.marks.eye.size > 0.0;
         for right in [false, true] {
             let eye = mirrored_anchor(self.eye, right);
@@ -30,7 +30,11 @@ impl Mask {
                 self.eye(goods, eye, right, near);
             }
             if near && seeing {
-                let lid = self.marks.eye.lid.unwrap_or(skin_colour);
+                let smooth = body.fabric == Fabric::VINYL;
+                let lid = Stuff {
+                    fabric: if smooth { body.fabric } else { Fabric::FELT },
+                    colour: self.marks.eye.lid.unwrap_or(body.colour),
+                };
                 self.lids(goods, eye, right, lid);
             }
             self.brow(goods, right, near);
@@ -90,6 +94,7 @@ impl Mask {
                 kit.lathe(&spot, &dome(round, round * self.depth(), rings), sides);
             }
             EyeKind::Button => button(&mut kit, &spot, round, near),
+            EyeKind::Painted => self.painted(&mut kit, eye, own, near),
         }
         if near && mark.kind == EyeKind::Bead {
             let [aside, up, out] = axes(eye);
@@ -106,12 +111,35 @@ impl Mask {
         }
     }
 
-    fn lids(&self, goods: &mut Goods, eye: Anchor, right: bool, colour: [f32; 3]) {
+    fn painted(&self, kit: &mut Kit, eye: Anchor, own: Skin, near: bool) {
+        let round = self.marks.eye.size * 0.5;
+        let [aside, up, _] = axes(eye);
+        let dark = Vec3::from(kit.stuff.colour);
+        let (rings, sides) = if near { (6, 20) } else { (3, 8) };
+        let high = round * self.depth();
+        let mut oval = |x: f32, y: f32, size: f32, lift: f32, colour: Vec3| {
+            let at = eye.at + aside * (x * round * self.narrow()) + up * (y * round);
+            let mut spot = Spot::on(at + eye.out * (lift * high), eye.out, own);
+            spot.wide = [self.narrow(), 1.0];
+            kit.stuff.colour = colour.to_array();
+            kit.lathe(&spot, &dome(round * size, high, rings), sides);
+        };
+        oval(0.0, 0.0, 1.0, 0.0, dark);
+        if near {
+            let light = dark * 5.0 + Vec3::new(0.030, 0.018, 0.012);
+            oval(0.0, -0.28, 0.62, 0.14, light);
+            oval(0.0, 0.02, 0.50, 0.24, dark * 0.6);
+            oval(-0.30, 0.42, 0.27, 0.10, Vec3::new(0.94, 0.95, 1.0));
+            oval(0.28, -0.38, 0.13, 0.30, light * 1.6 + Vec3::splat(0.12));
+        }
+    }
+
+    fn lids(&self, goods: &mut Goods, eye: Anchor, right: bool, stuff: Stuff) {
         let round = self.marks.eye.size * 0.5 * LID;
         let [aside, up, out] = axes(eye);
         let place = |dir: Vec3| {
             eye.at
-                + aside * (dir.x * round)
+                + aside * (dir.x * round * self.narrow())
                 + up * (dir.y * round)
                 + out * (dir.z * round * self.depth())
         };
@@ -119,7 +147,7 @@ impl Mask {
             let own = alone(which, right);
             let mut kit = Kit {
                 goods: &mut *goods,
-                stuff: Fabric::FELT.dyed(colour),
+                stuff,
                 nap: 0.0,
             };
             let row = |ring: usize| -> Vec<(Vec3, Vec3)> {

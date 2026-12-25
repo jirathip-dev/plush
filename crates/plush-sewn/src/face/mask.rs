@@ -233,6 +233,14 @@ impl Mask {
         match self.marks.eye.kind {
             crate::pattern::EyeKind::Bead => 0.82,
             crate::pattern::EyeKind::Button => 0.42,
+            crate::pattern::EyeKind::Painted => 0.22,
+        }
+    }
+
+    pub(crate) fn narrow(&self) -> f32 {
+        match self.marks.eye.kind {
+            crate::pattern::EyeKind::Painted => 0.74,
+            _ => 1.0,
         }
     }
 }

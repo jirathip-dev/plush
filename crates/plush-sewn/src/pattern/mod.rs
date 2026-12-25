@@ -2,6 +2,8 @@ mod beak;
 mod bone;
 mod build;
 mod ears;
+mod hair;
+mod human;
 mod marks;
 mod patch;
 mod piece;
@@ -15,6 +17,8 @@ pub use beak::Beak;
 pub use bone::Bone;
 pub use build::Build;
 pub use ears::Ears;
+pub use hair::Hair;
+pub use human::Human;
 pub use marks::{BlushMark, BrowMark, EyeKind, EyeMark, FaceMarks, MouthMark, NoseMark};
 pub use patch::{Area, Edge, Patch};
 pub use piece::{Form, Piece};
@@ -48,6 +52,7 @@ pub struct Pattern {
     pub wing_fold: f32,
     /// How far folded wings stand off the body, in radians.
     pub wing_out: f32,
+    pub hair: Option<Hair>,
     /// How heavy the toy walks: 0 hops, 1 plods.
     pub weight: f32,
 }

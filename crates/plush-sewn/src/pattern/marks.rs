@@ -14,6 +14,7 @@ pub enum EyeKind {
     #[default]
     Bead,
     Button,
+    Painted,
 }
 
 /// The right eye; the left one mirrors it. Places are on the head bone, seen from the front.

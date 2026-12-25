@@ -22,12 +22,29 @@ pub struct Prop {
 }
 
 type Ball = fn(&Doll) -> (Vec3, f32);
+type Sits = fn(&Doll, f32) -> Seat;
 
 #[derive(Debug)]
 pub(super) struct Made {
     pub(super) name: &'static str,
     pub(super) sew: fn(&Doll, &mut Goods, &Prop, f32, bool),
     pub(super) flattens: Option<Ball>,
+    pub(super) sits: Option<Sits>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Seat {
+    pub(super) at: Vec3,
+    pub(super) up: Vec3,
+    pub(super) wide: f32,
+}
+
+impl Seat {
+    pub(crate) fn squeezes(&self, p: Vec3) -> f32 {
+        let off = p - self.at;
+        let high = off.dot(self.up);
+        high.min(self.wide - (off - self.up * high).length())
+    }
 }
 
 impl PartialEq for Prop {
@@ -54,8 +71,15 @@ impl Prop {
     }
 
     pub(crate) fn sew(&self, doll: &Doll, goods: &mut Goods, near: bool) {
-        let size = finite(self.size, 1.0).clamp(0.2, 4.0);
-        (self.made.sew)(doll, goods, self, size, near);
+        (self.made.sew)(doll, goods, self, self.whole_size(), near);
+    }
+
+    fn whole_size(&self) -> f32 {
+        finite(self.size, 1.0).clamp(0.2, 4.0)
+    }
+
+    pub(crate) fn sits(&self, doll: &Doll) -> Option<Seat> {
+        self.made.sits.map(|sits| sits(doll, self.whole_size()))
     }
 
     pub(crate) fn flattens(&self, doll: &Doll, p: Vec3) -> bool {

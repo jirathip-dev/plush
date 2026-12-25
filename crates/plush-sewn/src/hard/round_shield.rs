@@ -9,6 +9,7 @@ const MADE: Made = Made {
     name: "round shield",
     sew: round_shield,
     flattens: None,
+    sits: None,
 };
 
 impl Prop {

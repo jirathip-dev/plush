@@ -190,6 +190,14 @@ impl Garment {
         self.cut.lift * self.ease
     }
 
+    pub(super) fn lining(&self, unit: f32) -> f32 {
+        if self.cut.lined {
+            self.lift() * unit * 0.45
+        } else {
+            0.0
+        }
+    }
+
     pub(crate) const fn hangs(&self) -> bool {
         self.cut.hung.is_some()
     }

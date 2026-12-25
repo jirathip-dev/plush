@@ -15,7 +15,7 @@ use std::time::Instant;
 
 use loom_render::{Instance, Mat4, Vec3};
 use plush_loom::{Activity, Expression, Look, Reaction, Talk, activity_pose};
-use plush_sewn::toy::{Stride, seated};
+use plush_sewn::toy::{Stride, airborne, seated, swimming};
 use plush_sewn::{Fabrics, Outfit, Pattern, Sewn, SewnMesh, Toy, pattern};
 use plushspec::PlushRigPose;
 use stage::{Failed, Stage};
@@ -30,6 +30,24 @@ struct Shown {
     sewn: Sewn,
     wide: f32,
     toy: Toy,
+}
+
+fn quick(pattern: &Pattern) -> Vec<(PlushRigPose, Look, f32)> {
+    let (shape, stride) = (pattern.shape(), Stride::of(pattern));
+    let base = activity_pose(Activity::Idle, Expression::Neutral, 0.0);
+    let ran = |part: f32| stride.run(&base, stride.leap() * part, 1.0);
+    let poses = [
+        (ran(0.30), 0.9),
+        (ran(0.75), 0.9),
+        (ran(1.10), 0.4),
+        (airborne(&shape, &base, 0.9, 1.0), 0.7),
+        (airborne(&shape, &base, -0.8, 1.0), 0.3),
+        (swimming(&shape, &base, [0.2, 1.0], 1.0), 0.9),
+    ];
+    let shown = poses.into_iter();
+    shown
+        .map(|(pose, turn)| (pose, Look::default(), turn))
+        .collect()
 }
 
 impl Shop {
@@ -101,7 +119,7 @@ impl Shop {
         (wave.arm_r, wave.elbow_r) = ([-160.0, 34.0], 18.0);
         let mut speech = face(Expression::Neutral);
         speech.face = Talk::Explain.face(speech.face, 0.3);
-        let shots = [
+        let calm = vec![
             (
                 stride.pose(&base, stride.step * 0.02, 1.0),
                 face(Expression::Neutral),
@@ -121,6 +139,11 @@ impl Shop {
             (wave, face(Expression::Happy), 0.2),
             (Talk::Explain.sample(&base, 0.3), speech, -0.3),
         ];
+        let shots = if name.ends_with("quick") {
+            quick(pattern)
+        } else {
+            calm
+        };
         let tall = shown.sewn.height();
         let mut scene = self.stage.scene(
             Vec3::new(0.0, 3.2, 7.2) * tall,
@@ -263,6 +286,12 @@ fn main() -> Result<(), Failed> {
         let word = format!("{name}-bare-moves");
         if wants(&word) {
             let shown = shop.sew(name, &pattern, &Outfit::default());
+            shop.moves(&word, &shown, &pattern)?;
+        }
+        let word = format!("{name}-quick");
+        if wants(&word) {
+            let farmer = outfits::all().pop().map_or_default(|(_, outfit)| outfit);
+            let shown = shop.sew(name, &pattern, &farmer);
             shop.moves(&word, &shown, &pattern)?;
         }
         let word = format!("{name}-face");

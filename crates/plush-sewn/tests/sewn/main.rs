@@ -10,9 +10,13 @@ mod garments;
 mod hats;
 mod layers;
 mod leans;
+mod locks;
 mod marks;
+mod moves;
 mod near;
 mod outfits;
+mod people;
+mod plaits;
 mod slim;
 mod solid;
 mod spines;
@@ -23,7 +27,7 @@ mod walks;
 
 use plush_loom::{Activity, Expression, Gesture, Look, Reaction, Talk, activity_pose};
 use plush_sewn::Pattern;
-use plush_sewn::toy::{Stride, seated};
+use plush_sewn::toy::{Stride, airborne, seated, swimming};
 use plushspec::PlushRigPose;
 
 fn idle() -> PlushRigPose {
@@ -58,6 +62,14 @@ fn motions(pattern: &Pattern) -> Vec<(String, PlushRigPose)> {
         let pose = stride.pose(&base, stride.step * part, 1.0);
         all.push((format!("walk {part}"), pose));
     }
+    for part in [0.2, 0.75, 1.2] {
+        let pose = stride.run(&base, stride.leap() * part, 1.0);
+        all.push((format!("run {part}"), pose));
+    }
+    for climb in [0.9, 0.0, -0.9] {
+        all.push((format!("jump {climb}"), airborne(&shape, &base, climb, 1.0)));
+    }
+    all.push(("swim".to_owned(), swimming(&shape, &base, [0.2, 1.0], 1.0)));
     for seat in [0.0, 0.4] {
         all.push((format!("seat {seat}"), seated(&shape, &base, seat)));
     }

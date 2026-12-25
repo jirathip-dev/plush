@@ -1,13 +1,16 @@
 mod baking;
 mod draw;
+mod leave;
 mod mount;
 mod outfit;
+mod run;
 mod sewing;
 mod side;
 mod walk;
 
 pub use baking::Baking;
 pub use draw::Toy;
+pub use leave::{airborne, swimming};
 pub use outfit::Outfit;
 pub use walk::{Stride, seated};
 
@@ -57,10 +60,10 @@ impl Sewn {
         if near { &self.near } else { &self.far }
     }
 
-    /// How tall the bare toy stands, to the top of its ears or whatever stands higher.
+    /// How tall the bare toy stands, to the top of its ears, its hair or whatever stands higher.
     #[must_use]
     pub fn height(&self) -> f32 {
-        self.doll.field.top()
+        self.doll.top()
     }
 
     /// How high its eyes stand.

@@ -16,6 +16,7 @@ const TUFTS: [usize; 2] = [11_000, 4_000];
 pub(super) struct Side {
     near: bool,
     cell: f32,
+    coarser: f32,
     power: f32,
     refits: usize,
     last: Option<(f32, f32)>,
@@ -41,6 +42,7 @@ impl Side {
         Self {
             near,
             cell,
+            coarser: 1.0,
             power: 0.62,
             refits: if near { REFITS } else { 0 },
             last: None,
@@ -64,7 +66,7 @@ impl Side {
                 Todo::Body(doll, mesh)
             }
             Todo::Body(doll, mesh) => {
-                (self.goods, self.sewn_on) = sewing.body(&doll, mesh, self.near, self.tufts());
+                (self.goods, self.sewn_on) = sewing.body(&doll, mesh, self.near, self.share());
                 self.cut_from(sewing, doll, 0)
             }
             Todo::Cut(doll, slot) => {
@@ -101,7 +103,7 @@ impl Side {
         let doll = &sewing.doll.stout(cell);
         let cut = |slot| move || doll.cut_out(&sewing.worn, slot, cell, near);
         let cuts: Vec<_> = (0..sewing.worn.len()).map(cut).collect();
-        let body = || sewing.body(doll, self.skin(doll), near, self.tufts());
+        let body = || sewing.body(doll, self.skin(doll), near, self.share());
         let ((goods, sewn_on), cuts) = beside(&cuts, body);
         (self.goods, self.sewn_on) = (goods, sewn_on);
         for cut in cuts {
@@ -148,6 +150,10 @@ impl Side {
         }
     }
 
+    fn share(&self) -> (usize, f32) {
+        (self.tufts(), self.coarser)
+    }
+
     fn refit(&mut self) -> Todo {
         let (all, most) = (float(self.goods.triangles()), self.most());
         if self.refits == 0 || all <= most {
@@ -164,6 +170,7 @@ impl Side {
         let cut = (all - fixed).max(room);
         let coarser = (cut / room).powf(self.power).max(1.02);
         self.cell *= coarser;
+        self.coarser *= coarser;
         self.last = Some((coarser, cut));
         Todo::Mesh
     }
