@@ -146,7 +146,7 @@ fn small() -> Pattern {
 }
 
 #[test]
-fn a_toy_in_every_garment_and_prop_keeps_within_its_budget() {
+fn a_toy_wearing_and_holding_everything_keeps_within_its_budget() {
     std::thread::scope(|scope| {
         for (name, pattern) in toys::all().into_iter().chain([("small", small())]) {
             scope.spawn(move || {

@@ -67,3 +67,46 @@ fn a_property_outside_a_property_module_is_seen() {
     ];
     assert_eq!(missed_by_the_gate(&files), wanted);
 }
+
+fn run_twice(files: &[(PathBuf, String)]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (path, text) in files {
+        let mut test = false;
+        for line in text.lines().map(str::trim_start) {
+            let module = line.strip_prefix("mod ");
+            let module = module.filter(|name| !name.starts_with("property_"));
+            let name = module.or(line.strip_prefix("fn ").filter(|_| test));
+            let name = name.and_then(|rest| rest.split(['(', ';', ' ']).next());
+            if let Some(name) = name.filter(|name| name.contains("prop")) {
+                found.push(format!("{}: {name}", path.display()));
+            }
+            test = line.starts_with("#[") && (test || line.starts_with("#[test]"));
+        }
+    }
+    found
+}
+
+#[test]
+fn no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
+    let mut files = Vec::new();
+    for path in rust_files(&repo_root().join("crates/plush-sewn"))? {
+        let text = fs::read_to_string(&path)?;
+        files.push((path, text));
+    }
+    assert!(files.iter().any(|(_, text)| text.contains("#[test]")));
+    let twice = run_twice(&files);
+    assert!(
+        twice.is_empty(),
+        "sewn tests bake whole toys, and `rust/proptest` runs each test with `prop` in its path again: rename these\n{}",
+        twice.join("\n")
+    );
+    Ok(())
+}
+
+#[test]
+fn a_test_that_would_run_twice_is_seen() {
+    let text = "mod props;\nmod property_fit;\n#[test]\n#[ignore]\nfn a_prop_fits() {\n}\nfn prop() {}\n#[test]\nfn a_hat_fits() {}";
+    let files = [(PathBuf::from("tests/all.rs"), text.to_string())];
+    let wanted = ["tests/all.rs: props", "tests/all.rs: a_prop_fits"];
+    assert_eq!(run_twice(&files), wanted);
+}

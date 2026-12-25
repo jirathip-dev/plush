@@ -17,6 +17,7 @@ cap_secs = 10000
 
 [budgets]
 "rust/mutants" = 10800
+"rust/test" = 600
 
 [tests]
 soak = ["crates/plush-loom/tests/bench/speed.rs"]

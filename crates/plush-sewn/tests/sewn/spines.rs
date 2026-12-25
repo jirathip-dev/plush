@@ -44,7 +44,7 @@ fn many_spines_get_simpler_and_leave_the_body_as_it_is() {
 }
 
 #[test]
-fn a_toy_with_many_spines_in_every_garment_and_prop_keeps_within_its_budget() {
+fn a_toy_with_many_spines_wearing_and_holding_everything_keeps_within_its_budget() {
     for count in [[140, 70], [255, 255]] {
         let toy = Sewn::dressed(&spiny(count, 0.046), &everything(0.0));
         let near: usize = toy.meshes(true).iter().map(SewnMesh::triangles).sum();
