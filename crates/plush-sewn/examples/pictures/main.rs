@@ -70,7 +70,7 @@ impl Shop {
         look: &Look,
     ) -> Result<(), Failed> {
         let palette = shown.sewn.palette(pose, look);
-        let tall = shown.sewn.height();
+        let tall = shown.sewn.height().max(top(&shown.sewn) / 1.12);
         let mut scene = self.stage.scene(
             Vec3::new(0.0, 0.8, 4.2) * tall,
             Vec3::new(0.0, 0.48, 0.0) * tall,
@@ -222,6 +222,12 @@ impl Shop {
         self.stage
             .shoot(&scene, &self.out.join(format!("{name}.bmp")))
     }
+}
+
+fn top(sewn: &Sewn) -> f32 {
+    let meshes = sewn.meshes(true);
+    let ends = meshes.iter().flat_map(|m| &m.vertices).map(|v| v.at[1]);
+    ends.fold(0.0, f32::max)
 }
 
 fn head_width(pattern: &Pattern) -> f32 {
