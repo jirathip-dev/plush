@@ -10,6 +10,7 @@ const WEAVE: Weave = Weave {
         curl: 1.0,
         lean: 0.45,
         density: 3_500.0,
+        wool: 0.0,
     }),
     relief: [0.055, 0.42],
     height,

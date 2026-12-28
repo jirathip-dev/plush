@@ -16,6 +16,8 @@ pub struct Pile {
     pub curl: f32,
     pub lean: f32,
     pub density: f32,
+    /// Metres across one lock of wool, whose fibres coil together; 0 for fur without locks.
+    pub wool: f32,
 }
 
 /// How a fabric takes light.
@@ -110,6 +112,7 @@ impl Fabric {
             width: pile.width * unit * thick,
             curl: pile.curl,
             lean: pile.lean,
+            wool: pile.wool * unit,
             density: pile.density * few / (unit * unit),
             seed: 7,
         })
@@ -165,4 +168,40 @@ pub(super) fn tiles(fabric: Fabric) -> bool {
         .all(|t| near(height(t, 0.0), height(t, 1.0)) && near(height(0.0, t), height(1.0, t)));
     let all = || along().flat_map(|u| along().map(move |v| height(u, v)));
     seamless && all().all(|h| (0.0..=1.0).contains(&h)) && !near(all().fold(1.0, f32::min), 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WOOLLY: Weave = Weave {
+        name: "woolly",
+        pile: Some(Pile {
+            length: 0.02,
+            width: 0.002,
+            curl: 0.8,
+            lean: 0.5,
+            density: 9_000.0,
+            wool: 0.012,
+        }),
+        far: true,
+        ..*Fabric::FELT.weave()
+    };
+
+    #[test]
+    fn a_lock_of_wool_grows_with_its_toy_and_is_as_wide_from_afar() {
+        let fabric = Fabric::new(&WOOLLY);
+        let lock = |unit, near| fabric.coat(unit, near).map(|coat| coat.wool);
+        assert_eq!(lock(1.0, true), Some(0.012));
+        assert_eq!(lock(2.0, true), Some(0.024));
+        assert_eq!(lock(2.0, false), Some(0.024));
+    }
+
+    #[test]
+    fn the_fabrics_here_stay_without_locks() {
+        for fabric in [Fabric::FELT, Fabric::KNIT, Fabric::SHAGGY, Fabric::VELVET] {
+            let coat = fabric.coat(1.5, true).map(|coat| coat.wool);
+            assert_eq!(coat, Some(0.0), "{}", fabric.weave().name);
+        }
+    }
 }
