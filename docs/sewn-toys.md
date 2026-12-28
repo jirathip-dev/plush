@@ -97,6 +97,38 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   or nearly touch, and no other. A tall hat rests on a block head however round its corners are.
 - **Poses** made for a shape take `pattern.shape()`.
 
+## Wool, for the screen and for a film
+
+A `Wool` is one recipe: how long, thick, curled and tufted it is, its stray hairs, the short coat under its locks and
+its seed. `Fabric::LAMBSWOOL` has fine curls that stay apart, and `Fabric::BOILED` is short and felted. Two levels grow
+from a recipe, and the host picks one:
+
+| Level | Call | What it is |
+| --- | --- | --- |
+| app | `sewn.meshes(true)`, as for any fabric | a live coat: about one flat fibre for every fifteen of the film's |
+| film | `sewn.fibres(share)` | every fibre, round and curved, in the rest pose as plain data for a path tracer |
+
+- **Not for close shots.** The app level is made for whole toys. In extreme close-up its hairs show as flat ribbons with
+  skin between them, so a shot that near takes the film level.
+- **The same toy.** Both sit on the same skin with the same seed, in the same tufts, whose locks lean the same way, and
+  in the same colours. A film's fibres do not bend with a pose yet.
+- **The same again.** One recipe and seed give the same fibres, bit for bit, on one platform.
+- **Clear of hard parts.** `clear` is how far a wool's fibres keep off the nose and off anything hard sewn on the toy,
+  such as an eye, a button or metal. No fibre comes nearer than `clear` or three quarters of its root's own distance,
+  whichever is less. So a short nap goes up to the part's edge, the coat grows longer evenly from there, and a fibre is
+  never shorter for a root farther off. `Pile::clear` does so for any live fabric, and 0 leaves it as it grows. A film's
+  round fibre keeps to this with its whole thickness. A live one is held to it by its average length, so a long one can come
+  a little closer. Close by and far away, a coat keeps clear of the nose and eyes as they are drawn at that distance, and
+  `sewn.surface(near)` is as tall as that coat.
+- **How much a film holds.** `fibres` gives `TooMany` and grows nothing if a film would hold over `MOST_FIBRES`, about four
+  million fibres and a gigabyte. A bare toy at its recipe's own density takes about a third of that. Ask for a smaller
+  `share`, or grow a very large skin as several `Pelt`s.
+- **A wool of the host's own** is a `Wool { clear: 0.02, ..Wool::LAMBSWOOL }` in a `Weave`, whose `pile` is `wool.pile()`.
+  A number out of its range counts as the nearest in it, and one that is no number as 0. In `tint` one that is not finite
+  counts as 1, and in `density` as 0. This is done before the recipe is scaled to the toy, so both levels get the same one.
+  A wool without length or width grows nothing. Stray hairs or a short coat without length grow as locks.
+- **Any other skin** in the rest pose grows both levels as a `Pelt`.
+
 ## Faces
 
 One performance works on any toy: a `plush_loom::Face` in the `Look` sets the same controls everywhere, and each toy
@@ -187,7 +219,8 @@ let met = touch(&nose.pose(place, &palette)?, &friend, reach, Level::Exact)?;
 - **Fibres.** A place lies on the skin and leaves loose fibres out. `touch` tells both apart: `met.skin` is between the skins,
   `met.tips` between the ends of the fibres, or `None` if both are bare. The ends are those of middling fibres. A toy of
   several fabrics is taken to a twentieth of its longest pile, and pile shorter than that is left out. Cloth on
-  which no fibre grows, as with a `density` of 0, counts as bare.
+  which no fibre grows, as with a `density` of 0, counts as bare. Round a hard part, fibres
+  with a `clear` count as short as they are drawn.
 - **Skins that cross.** A toy's skin has open edges, at a hem or under a sewn-on nose, so loom takes it for a sheet with no
   inside. The gap falls to 0 as two skins meet and stays there while they cross; it does not go below. Compare it with a
   tenth of a millimetre and not with 0, as rounding leaves it a trace above. To see how far one place has gone past another, use
@@ -268,9 +301,10 @@ Arrows run one way, and nothing below knows what is above it.
 | Folder | Job |
 | --- | --- |
 | `pattern/` | plain data: the build, the pieces on it, patches, face marks |
-| `stuff/` | the fabrics, one a file |
+| `stuff/` | the fabrics, one a file, and the recipe of a wool |
 | `form/` | the pattern as a surface with joints and pulls |
 | `needle/` | cutting, yarn direction, thread, small lathed parts |
+| `fleece/` | growing a fabric's fibres, live or for a film |
 | `face/`, `doll/` | the bare body and its face |
 | `cloth/` | the garments, one a file, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |

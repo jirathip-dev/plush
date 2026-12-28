@@ -1,7 +1,7 @@
 use loom_procgen::MeshData;
 use loom_render::Vec3;
 
-use super::side::Side;
+use super::side::{Level, Side};
 use super::{Outfit, Sewn};
 use crate::cloth::{Drape, Garment, ROWS, columns};
 use crate::count::float;
@@ -63,14 +63,14 @@ impl Sewing {
         let aside = || near.clone().at_once(&self);
         let (far, near) = beside(&[aside], || {
             while far.step(&self) {}
-            far.meshes()
+            far.done()
         });
-        self.sewn(near.into_iter().flatten().collect(), far)
+        self.sewn(near.into_iter().next().unwrap_or_default(), far)
     }
 
-    pub(super) fn sewn(self, near: Vec<SewnMesh>, far: Vec<SewnMesh>) -> Sewn {
+    pub(super) fn sewn(self, near: Level, far: Level) -> Sewn {
         Sewn {
-            jaw: chews(&near, &self.doll),
+            jaw: chews(&near.meshes, &self.doll),
             near,
             far,
             unhung: self.unhung,

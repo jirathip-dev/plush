@@ -3,6 +3,7 @@ use super::weave::{Fabric, Shine, Weave, grain};
 const WEAVE: Weave = Weave {
     name: "cloth",
     pile: None,
+    wool: None,
     relief: [0.022, 0.74],
     height,
     gauge: None,

@@ -38,7 +38,7 @@ impl Baking {
         while self.step() {}
         let begun = self.begun.map(|begun| *begun);
         let (sewing, [near, far]) = begun.unwrap_or_else(|| begin(&self.pattern, &self.outfit));
-        sewing.sewn(near.meshes(), far.meshes())
+        sewing.sewn(near.done(), far.done())
     }
 }
 

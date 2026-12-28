@@ -1,8 +1,10 @@
+mod boiled;
 mod cloth;
 mod corduroy;
 mod felt;
 mod gloss;
 mod knit;
+mod lambswool;
 mod leather;
 mod metal;
 mod palette;
@@ -11,7 +13,9 @@ mod tin;
 mod velvet;
 mod vinyl;
 mod weave;
+mod wool;
 
 pub use palette::Fabrics;
 pub(crate) use weave::TILE;
 pub use weave::{Fabric, Pile, Shine, Stuff, Weave, dye};
+pub use wool::Wool;

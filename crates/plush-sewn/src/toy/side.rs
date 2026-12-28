@@ -5,6 +5,7 @@ use loom_procgen::MeshData;
 use super::sewing::{Sewing, beside};
 use crate::count::{float, whole};
 use crate::doll::Doll;
+use crate::fleece::Hard;
 use crate::needle::goods::{Goods, SewnMesh};
 use crate::stuff::{Fabric, Shine};
 
@@ -24,7 +25,13 @@ pub(super) struct Side {
     rest: Goods,
     goods: Goods,
     sewn_on: usize,
-    meshes: Vec<SewnMesh>,
+    done: Level,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Level {
+    pub(super) meshes: Vec<SewnMesh>,
+    pub(super) hard: Hard,
 }
 
 #[derive(Clone, Debug)]
@@ -50,7 +57,7 @@ impl Side {
             rest: Goods::default(),
             goods: Goods::default(),
             sewn_on: 0,
-            meshes: Vec::new(),
+            done: Level::default(),
         }
     }
 
@@ -84,18 +91,18 @@ impl Side {
         true
     }
 
-    pub(super) fn at_once(mut self, sewing: &Sewing) -> Vec<SewnMesh> {
+    pub(super) fn at_once(mut self, sewing: &Sewing) -> Level {
         loop {
             if matches!(self.todo, Todo::Mesh) {
                 self.todo = self.round(sewing);
             } else if !self.step(sewing) {
-                return self.meshes;
+                return self.done;
             }
         }
     }
 
-    pub(super) fn meshes(self) -> Vec<SewnMesh> {
-        self.meshes
+    pub(super) fn done(self) -> Level {
+        self.done
     }
 
     fn round(&mut self, sewing: &Sewing) -> Todo {
@@ -178,10 +185,12 @@ impl Side {
     fn finish(&mut self, sewing: &Sewing) {
         let mut goods = std::mem::take(&mut self.goods);
         goods.join(std::mem::take(&mut self.rest));
+        let hard = hard(&goods, &sewing.doll, self.near);
         if !self.near {
             goods = plain(goods, sewing.doll.pattern.stuff.fabric);
         }
-        self.meshes = finished(goods, sewing.doll.field.unit, self.near);
+        let meshes = finished(goods, &hard, sewing.doll.field.unit, self.near);
+        self.done = Level { meshes, hard };
     }
 }
 
@@ -208,17 +217,31 @@ fn plain(goods: Goods, body: Fabric) -> Goods {
     out
 }
 
-fn finished(goods: Goods, unit: f32, near: bool) -> Vec<SewnMesh> {
+fn hard(goods: &Goods, doll: &Doll, near: bool) -> Hard {
+    if !goods.by.keys().any(|fabric| fabric.keeps_clear()) {
+        return Hard::default();
+    }
+    let mut nose = Goods::default();
+    doll.mask.sew_nose(&mut nose, near);
+    let firm = |mesh: &&SewnMesh| matches!(mesh.fabric.weave().shine, Shine::Hard { .. });
+    let mut tris: Vec<_> = goods
+        .by
+        .values()
+        .filter(firm)
+        .flat_map(SewnMesh::faces)
+        .collect();
+    tris.extend(nose.by.values().flat_map(SewnMesh::faces));
+    Hard::new(&tris)
+}
+
+fn finished(goods: Goods, hard: &Hard, unit: f32, near: bool) -> Vec<SewnMesh> {
     let meshes = goods
         .by
         .into_values()
         .filter(|mesh| !mesh.indices.is_empty());
     meshes
         .map(|mut mesh| {
-            mesh.coat = mesh.fabric.coat(unit, near).map(|coat| {
-                let roots = coat.roots(&mesh.vertices, &mesh.indices, &mesh.fur);
-                (coat, roots)
-            });
+            mesh.coat = mesh.pelt(hard, unit).coat(mesh.fabric, near);
             mesh
         })
         .collect()

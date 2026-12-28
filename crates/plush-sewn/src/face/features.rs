@@ -17,7 +17,7 @@ fn alone(which: Part, right: bool) -> Skin {
     skin([(part(which, right), 1.0)])
 }
 
-fn head() -> (usize, f32) {
+pub(super) fn head() -> (usize, f32) {
     (joint(Bone::Head, false), 1.0)
 }
 
@@ -40,22 +40,7 @@ impl Mask {
             }
             self.brow(goods, right, near);
         }
-        if let Some((nose, mark)) = self.nose.zip(self.marks.nose) {
-            let mut kit = Kit {
-                goods,
-                stuff: mark.stuff,
-                nap: 0.0,
-            };
-            let half = mark.size * 0.5;
-            let mut spot = Spot::on(
-                nose.at - nose.out * (half.z * 0.15),
-                nose.out,
-                skin([head()]),
-            );
-            spot.wide = [half.x / half.z, half.y / half.z];
-            let (rings, sides) = if near { (7, 16) } else { (3, 8) };
-            kit.lathe(&spot, &dome(half.z, half.z, rings), sides);
-        }
+        self.sew_nose(goods, near);
         if let Some((lips, mark)) = self.lips.as_ref().zip(self.marks.mouth) {
             mouth(goods, lips, &mark, near);
         }
@@ -237,7 +222,7 @@ impl Mask {
     }
 }
 
-fn dome(round: f32, high: f32, rings: usize) -> Vec<[f32; 2]> {
+pub(super) fn dome(round: f32, high: f32, rings: usize) -> Vec<[f32; 2]> {
     let ring = |i: usize| {
         let turn = float(i) / float(rings) * std::f32::consts::PI * 0.62;
         [round * turn.sin(), high * turn.cos()]

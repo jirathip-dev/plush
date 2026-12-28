@@ -184,6 +184,7 @@ const BALD: Weave = Weave {
         curl: 0.7,
         lean: 0.6,
         density: 0.0,
+        clear: 0.0,
         wool: 0.0,
     }),
     far: true,

@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 use loom_procgen::{Pixels, height_normal_map};
 use loom_render::Coat;
 
+use super::wool::Wool;
 use crate::count::{chance, float, mix, whole};
 
 const SIZE: u32 = 128;
@@ -18,6 +19,8 @@ pub struct Pile {
     pub density: f32,
     /// Metres across one lock of wool, whose fibres coil together; 0 for fur without locks.
     pub wool: f32,
+    /// Metres that a middling fibre keeps off a hard part sewn on the fabric, or three quarters of its root's own distance if that is less; 0 leaves them as they grow.
+    pub clear: f32,
 }
 
 /// How a fabric takes light.
@@ -41,6 +44,8 @@ pub struct Weave {
     /// Tells it from every other fabric.
     pub name: &'static str,
     pub pile: Option<Pile>,
+    /// The recipe of a wool that a film can grow too. Its `pile` is then `Wool::pile`.
+    pub wool: Option<Wool>,
     /// How strong its relief is, and how dark its deepest points lie.
     pub relief: [f32; 2],
     /// The relief's height at a place in one tile, 0 to 1. It must meet itself at the tile's edges.
@@ -114,8 +119,13 @@ impl Fabric {
             lean: pile.lean,
             wool: pile.wool * unit,
             density: pile.density * few / (unit * unit),
-            seed: 7,
+            seed: self.0.wool.map_or(7, |wool| wool.seed),
         })
+    }
+
+    pub(crate) fn keeps_clear(self) -> bool {
+        let pile = self.0.pile.is_some_and(|pile| pile.clear > 0.0);
+        pile || self.0.wool.is_some_and(|wool| wool.clear > 0.0)
     }
 
     /// Its tileable relief: a normal and how deep it lies.
@@ -183,6 +193,7 @@ mod tests {
             lean: 0.5,
             density: 9_000.0,
             wool: 0.012,
+            clear: 0.0,
         }),
         far: true,
         ..*Fabric::FELT.weave()

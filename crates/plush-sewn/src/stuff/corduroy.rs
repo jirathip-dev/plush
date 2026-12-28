@@ -5,6 +5,7 @@ use super::weave::{Fabric, Shine, TILE, Weave, grain};
 const WEAVE: Weave = Weave {
     name: "corduroy",
     pile: None,
+    wool: None,
     relief: [0.075, 0.45],
     height,
     gauge: Some(0.030),

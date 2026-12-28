@@ -3,11 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use loom_render::{Coat, Skin, Spot, Touchable, Vec3, Vertex};
 
 use super::limb::Limb;
+use super::pile::standing;
 use super::probe::{Met, across, beside, met, nearest};
 use super::{Place, Probe, Sewn};
 use crate::count::{index, slot};
 use crate::form::joints::Frames;
-use crate::needle::goods::{Goods, SewnMesh};
+use crate::needle::goods::Goods;
 
 /// A toy's whole skin as it is drawn, clothes, shoes and props too, and the named places on it. Made once from a finished toy, for loom to find where it touches anything in any pose.
 #[derive(Clone, Debug)]
@@ -59,7 +60,7 @@ impl Sewn {
             vertices: Vec::new(),
             skins: Vec::new(),
             indices: Vec::new(),
-            fibres: fibres(meshes),
+            fibres: standing(self.level(near), self.doll.field.unit),
             rest: self.doll.rest.clone(),
             held: Vec::new(),
             named: BTreeMap::new(),
@@ -237,21 +238,6 @@ fn joined(vertices: &mut [Vertex], skins: &[Skin]) {
             vertex.normal = sum.normalize_or(own).to_array();
         }
     }
-}
-
-fn fibres(meshes: &[SewnMesh]) -> Option<(Coat, Vec<f32>)> {
-    let tall = |mesh: &SewnMesh| {
-        let grown = mesh.coat.as_ref().filter(|(_, roots)| !roots.is_empty());
-        grown.map_or(0.0, |(coat, _)| coat.tall())
-    };
-    let coats = meshes.iter().filter(|mesh| tall(mesh) > 0.0);
-    let longest = coats.max_by(|a, b| tall(a).total_cmp(&tall(b)))?;
-    let (coat, _) = longest.coat.as_ref()?;
-    let grown = meshes.iter().flat_map(|mesh| {
-        let share = tall(mesh) / tall(longest);
-        mesh.fur.iter().map(move |fur| fur * share)
-    });
-    Some((*coat, grown.collect()))
 }
 
 #[cfg(test)]

@@ -168,6 +168,7 @@ fn a_patch_too_short_to_grow_touches_with_its_skin_alone() {
             curl: 0.7,
             lean: 0.6,
             density: 20_000.0,
+            clear: 0.0,
             wool: 0.0,
         }),
         far: true,

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use loom_render::{Coat, Root, Skin, Vec3, Vertex};
 
 use crate::count::{blend, index, slot, step};
+use crate::fleece::{Hard, Pelt};
 use crate::needle::chart::Chart;
 use crate::needle::sheet::{Sheet, Tri};
 use crate::stuff::{Fabric, Stuff};
@@ -55,6 +56,24 @@ impl SewnMesh {
     #[must_use]
     pub fn triangles(&self) -> usize {
         self.indices.len() / 3
+    }
+
+    pub(crate) fn faces(&self) -> impl Iterator<Item = [Vec3; 3]> {
+        let (faces, _) = self.indices.as_chunks::<3>();
+        faces.iter().map(|corners| {
+            let vertices = corners.map(|corner| self.vertices.get(slot(corner)));
+            vertices.map(|vertex| vertex.map_or(Vec3::ZERO, |vertex| vertex.at.into()))
+        })
+    }
+
+    pub(crate) fn pelt<'a>(&'a self, hard: &'a Hard, unit: f32) -> Pelt<'a> {
+        Pelt {
+            vertices: &self.vertices,
+            indices: &self.indices,
+            fur: &self.fur,
+            hard,
+            unit,
+        }
     }
 }
 

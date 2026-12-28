@@ -5,6 +5,7 @@ mod leave;
 mod limb;
 mod mount;
 mod outfit;
+mod pile;
 mod place;
 mod probe;
 mod run;
@@ -28,18 +29,20 @@ use plushspec::PlushRigPose;
 
 use crate::cloth::{Drape, Garment};
 use crate::doll::Doll;
+use crate::fleece::{Fibres, TooMany};
 use crate::form::joints::{BODY, Frames, joint};
 use crate::hard::Prop;
 use crate::needle::goods::SewnMesh;
 use crate::pattern::{Bone, Pattern};
 use plush_loom::{Control, Face, Look};
 use sewing::Sewing;
+use side::Level;
 
 /// A finished toy: skinned meshes for close by and for far away, and all it takes to pose them.
 #[derive(Clone, Debug)]
 pub struct Sewn {
-    near: Vec<SewnMesh>,
-    far: Vec<SewnMesh>,
+    near: Level,
+    far: Level,
     drapes: Vec<Drape>,
     props: Vec<Prop>,
     unhung: Vec<Garment>,
@@ -69,7 +72,25 @@ impl Sewn {
     /// The meshes to draw close by, or far away, one a fabric. Both bend by the same palette.
     #[must_use]
     pub fn meshes(&self, near: bool) -> &[SewnMesh] {
+        &self.level(near).meshes
+    }
+
+    fn level(&self, near: bool) -> &Level {
         if near { &self.near } else { &self.far }
+    }
+
+    /// Every fibre of the toy's wools in the rest pose, for a film: one set a wool, at a `share` of its recipe's density. [`Sewn::meshes`] holds the live coats of the same tufts. If the whole toy would take over [`crate::fleece::MOST_FIBRES`] none is grown.
+    pub fn fibres(&self, share: f32) -> Result<Vec<Fibres>, TooMany> {
+        let Level { meshes, hard } = &self.near;
+        let wools = meshes.iter().filter_map(|mesh| {
+            let wool = mesh.fabric.weave().wool?;
+            Some((mesh.pelt(hard, self.doll.field.unit), wool))
+        });
+        let wools: Vec<_> = wools.collect();
+        let wanted = wools.iter().map(|(pelt, wool)| pelt.wanted(wool, share));
+        TooMany::check(wanted.sum())?;
+        let grown = wools.iter().map(|(pelt, wool)| pelt.fibres(wool, share));
+        grown.collect()
     }
 
     /// How tall the bare toy stands, to the top of its ears, its hair or whatever stands higher.
