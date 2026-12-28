@@ -27,7 +27,7 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
 - `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
-- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
+- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), holds the face controls (`face.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
 - `crates/plush-sewn/` — Toys sewn as one skin with fitted clothes, drawn by the loom engine; the host's guide is `docs/sewn-toys.md`
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
@@ -78,9 +78,15 @@ a figure is down, and hide or redraw its back layer: worn pieces do not lift the
 
 `plush_loom::Talk` has `Greet`, `Explain`, `Refuse`, `Agree`, `Plead`, `Laugh` and `Think`, layered over a
 standing pose with `talk.sample(&base, progress)`. `talk.face(face, progress)` blends a `Face` into the
-gesture's expression and back; `Expression::face()` gives a preset as a `Face`, and `Face::toward` blends
-two. Pass the face in the `Look` given to `BodyShape::articulate`. Baked figures read the pose's `eyes`
-label, which switches at once.
+gesture's expression and back, and leaves its gaze and blinks to the host. Pass the face in the `Look` given to
+`BodyShape::articulate` or `Sewn::palette`. Baked figures read the pose's `eyes` label, which switches at once.
+
+A `Face` is a setting of the controls every figure shares: `gaze`, `blink`, `wide`, `squint`, `raise`, `knit`, `open` and
+`smile`. All are 0 at rest, and all but `gaze` and `open` take each side alone (`Sides`). `Expression::face()` gives a
+set face as such a setting, and `Face::toward` blends any two. `Gaze::at(point, &place)` looks at a point of the world
+with both eyes, and `gaze.followed(&rig, &pose, amount)` turns the head after them: raise `amount` late and the eyes lead.
+Reactions move the body alone and leave the face to the host. The part-based figure draws no gaze and no smile; a sewn
+toy shows every control its face has (`docs/sewn-toys.md`).
 
 ## Timing marks
 

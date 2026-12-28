@@ -7,12 +7,13 @@ use crate::cloth::{Drape, Garment, ROWS, columns};
 use crate::count::float;
 use crate::doll::{COARSE, Cover, Doll};
 use crate::face::FACE;
-use crate::form::joints::BODY;
+use crate::form::joints::{BODY, JAW, Link, RUNGS};
 use crate::hard::Prop;
 use crate::needle::goods::{Goods, SewnMesh};
 use crate::pattern::{Bone, Pattern};
 
 const MOST: usize = 256;
+const SEEN: f32 = 1e-3;
 
 #[derive(Clone, Debug)]
 pub(super) struct Sewing {
@@ -69,6 +70,7 @@ impl Sewing {
 
     pub(super) fn sewn(self, near: Vec<SewnMesh>, far: Vec<SewnMesh>) -> Sewn {
         Sewn {
+            jaw: chews(&near, &self.doll),
             near,
             far,
             unhung: self.unhung,
@@ -139,6 +141,25 @@ impl Sewing {
         self.doll.mask.sew(&mut goods, skin, near);
         goods
     }
+}
+
+fn chews(meshes: &[SewnMesh], doll: &Doll) -> bool {
+    let pivot = doll.rest.origin(Bone::Jaw, false);
+    let least = SEEN * doll.top() / JAW;
+    let turn = |joint: u8| {
+        let own = |rung: &usize| Link::Jaw.rung(false, *rung) == usize::from(joint);
+        let rung = (1..=RUNGS).find(own).unwrap_or(0);
+        float(rung) / float(RUNGS)
+    };
+    let mut corners = meshes
+        .iter()
+        .flat_map(|mesh| mesh.vertices.iter().zip(&mesh.skins));
+    corners.any(|(vertex, skin)| {
+        let pulls = skin.joints.into_iter().zip(skin.weights);
+        let share: f32 = pulls.map(|(joint, weight)| turn(joint) * weight).sum();
+        let off = Vec3::from(vertex.at) - pivot;
+        share > 0.0 && share * off.with_x(0.0).length() > least
+    })
 }
 
 pub(super) fn beside<T: Default + Send, O>(

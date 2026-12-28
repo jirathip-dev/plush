@@ -2,6 +2,7 @@ mod articulated;
 mod blend;
 mod cache;
 mod expression;
+mod face;
 mod field;
 mod footing;
 mod gear;
@@ -24,7 +25,8 @@ pub use articulated::{
 };
 pub use blend::PoseBlender;
 pub use cache::BakeCache;
-pub use expression::{Activity, Expression, Face, activity_pose};
+pub use expression::{Activity, Expression, activity_pose};
+pub use face::{Control, Face, Gaze, Sides};
 pub use field::{Figure, Neck};
 pub use footing::{FootedWalker, SurfaceQuery};
 pub use gear::{Gear, Tone, WornPart};

@@ -1,7 +1,7 @@
-use loom_render::Vec3;
+use loom_render::{Mat4, Vec3};
 use plush_loom::{
-    Activity, BodyShape, Expression, Idle, Look, PartSlot, Quadruped, Species, activity_pose,
-    articulate, standard_rig,
+    Activity, ArticulatedFrame, BodyShape, Expression, Face, Idle, Look, PartSlot, Quadruped,
+    Sides, Species, activity_pose, articulate, standard_rig,
 };
 
 use crate::articulation::{ACTIVITIES, EXPRESSIONS, still};
@@ -98,4 +98,63 @@ fn a_quadruped_keeps_planted_paws_still_and_stands_without_moving_them() {
     }
     let bad = rig.walking(f32::NAN, f32::NAN, still(0.0));
     assert_eq!(bad.feet, rest);
+}
+
+fn gaps(frame: &ArticulatedFrame) -> Vec<f32> {
+    let of = |slot| frame.parts.iter().filter(move |part| part.slot == slot);
+    let mut skull = of(PartSlot::Head);
+    let skull = skull.next().map_or(Mat4::NAN, |part| {
+        part.local * Mat4::from_scale(part.size * 0.5)
+    });
+    let skull = skull.inverse();
+    let brows = of(PartSlot::Brow).map(|brow| {
+        let on = |i: u8| f32::from(i) / 8.0 - 0.5;
+        let back = (0..=8).flat_map(|i| (0..=8).map(move |j| Vec3::new(on(i), on(j), -0.5)));
+        let deep = back.map(|at| {
+            let p = brow.local.transform_point3(at * brow.size);
+            skull.transform_point3(p).length() - 1.0
+        });
+        deep.fold(f32::MAX, f32::min)
+    });
+    brows.collect()
+}
+
+fn browed(at: Vec3) -> BodyShape {
+    let mut shape = BodyShape::standard();
+    shape.head.brow.at = at;
+    shape
+}
+
+#[test]
+fn a_brow_stays_on_every_skull_however_raise_and_knit_are_set() {
+    let pose = activity_pose(Activity::Idle, Expression::Neutral, 0.0);
+    let four = Quadruped::default();
+    let mut faces: Vec<Face> = EXPRESSIONS.iter().map(|own| own.face()).collect();
+    let amounts = [-1.0, -0.5, 0.0, 0.5, 1.0];
+    faces.extend(amounts.iter().flat_map(|raise| {
+        amounts.map(|knit| Face {
+            raise: Sides::both(*raise),
+            knit: Sides::both(knit),
+            ..Face::default()
+        })
+    }));
+    let mut shapes = Species::ALL.map(Species::shape).to_vec();
+    shapes.push(browed(Vec3::new(0.18, 0.24, 0.31)));
+    shapes.push(browed(Vec3::new(0.10, 0.32, 0.25)));
+    for face in faces {
+        let look = Look {
+            face,
+            ..Look::default()
+        };
+        let mut frames = vec![four.articulate(&four.standing(Idle::default()), &look)];
+        frames.extend(shapes.iter().map(|shape| shape.articulate(&pose, &look)));
+        for (i, frame) in frames.iter().enumerate() {
+            let own = gaps(frame);
+            assert_eq!(own.len(), 2);
+            assert!(
+                own.iter().all(|gap| (-0.12..0.0).contains(gap)),
+                "figure {i}: {own:?}, {face:?}"
+            );
+        }
+    }
 }

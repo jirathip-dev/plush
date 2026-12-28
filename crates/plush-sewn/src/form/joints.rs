@@ -10,7 +10,7 @@ pub(crate) const RUNGS: usize = 4;
 const LINKS: usize = 19;
 pub(crate) const BODY: usize = BONES + LINKS * (RUNGS - 1);
 
-const JAW: f32 = 0.42;
+pub(crate) const JAW: f32 = 0.42;
 const DRAWN: f32 = 0.38;
 pub(crate) const JAW_REST: f32 = 0.0;
 const WING_REST: f32 = 0.62;
@@ -123,7 +123,7 @@ impl Frames {
         };
         set(Bone::Hips, false, hips);
         set(Bone::Head, false, head);
-        let open = JAW * finite(look.face.mouth, 0.0).clamp(0.0, 1.3);
+        let open = JAW * pattern.face.reach.answer(look).open;
         let jaw = Mat4::from_translation(pattern.jaw) * Mat4::from_rotation_x(open);
         set(Bone::Jaw, false, head * jaw);
         let tail = Mat4::from_translation(Vec3::from(rig.tail_root))
@@ -177,7 +177,7 @@ impl Frames {
             wing_spread: WING_REST,
             ..Look::default()
         };
-        look.face.mouth = JAW_REST;
+        look.face.open = JAW_REST;
         Self::of(pattern, &pose, &look)
     }
 

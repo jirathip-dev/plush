@@ -1,7 +1,7 @@
 use loom_render::{Skin, Vec3};
 
 use crate::count::float;
-use crate::face::mask::{Anchor, Mask, Part, axes, mirrored_anchor, part};
+use crate::face::mask::{Anchor, DISC, Mask, Part, axes, mirrored_anchor, part};
 use crate::face::mouth::mouth;
 use crate::form::joints::joint;
 use crate::form::weigh::skin;
@@ -72,10 +72,14 @@ impl Mask {
                 stuff,
                 nap: 0.0,
             };
-            let spot = Spot::on(eye.at, eye.out, own);
+            let skin = match mark.kind {
+                EyeKind::Painted => skin([head()]),
+                _ => alone(Part::Behind, right),
+            };
+            let spot = Spot::on(self.disc(eye), eye.out, skin);
             let wide = round * size;
             let rim = [
-                [0.0, 0.34],
+                [0.0, DISC],
                 [0.55, 0.32],
                 [0.86, 0.24],
                 [0.98, 0.10],
@@ -95,7 +99,7 @@ impl Mask {
                 kit.lathe(&spot, &dome(round, round * self.depth(), rings), sides);
             }
             EyeKind::Button => button(&mut kit, &spot, round, near),
-            EyeKind::Painted => self.painted(&mut kit, eye, own, near),
+            EyeKind::Painted => self.painted(&mut kit, eye, right, near),
         }
         if near && mark.kind == EyeKind::Bead {
             let [aside, up, out] = axes(eye);
@@ -112,26 +116,38 @@ impl Mask {
         }
     }
 
-    fn painted(&self, kit: &mut Kit, eye: Anchor, own: Skin, near: bool) {
+    fn painted(&self, kit: &mut Kit, eye: Anchor, right: bool, near: bool) {
         let round = self.marks.eye.size * 0.5;
         let [aside, up, _] = axes(eye);
         let dark = Vec3::from(kit.stuff.colour);
         let (rings, sides) = if near { (6, 20) } else { (3, 8) };
         let high = round * self.depth();
-        let mut oval = |x: f32, y: f32, size: f32, lift: f32, colour: Vec3| {
+        let mut oval = |which: Part, [x, y]: [f32; 2], size: f32, lift: f32, colour: Vec3| {
             let at = eye.at + aside * (x * round * self.narrow()) + up * (y * round);
-            let mut spot = Spot::on(at + eye.out * (lift * high), eye.out, own);
+            let mut spot = Spot::on(at + eye.out * (lift * high), eye.out, alone(which, right));
             spot.wide = [self.narrow(), 1.0];
             kit.stuff.colour = colour.to_array();
             kit.lathe(&spot, &dome(round * size, high, rings), sides);
         };
-        oval(0.0, 0.0, 1.0, 0.0, dark);
+        oval(Part::Behind, [0.0, 0.0], 1.0, 0.0, dark);
         if near {
             let light = dark * 5.0 + Vec3::new(0.030, 0.018, 0.012);
-            oval(0.0, -0.28, 0.62, 0.14, light);
-            oval(0.0, 0.02, 0.50, 0.24, dark * 0.6);
-            oval(-0.30, 0.42, 0.27, 0.10, Vec3::new(0.94, 0.95, 1.0));
-            oval(0.28, -0.38, 0.13, 0.30, light * 1.6 + Vec3::splat(0.12));
+            oval(Part::Eye, [0.0, -0.28], 0.62, 0.14, light);
+            oval(Part::Eye, [0.0, 0.02], 0.50, 0.24, dark * 0.6);
+            oval(
+                Part::Eye,
+                [-0.30, 0.42],
+                0.27,
+                0.10,
+                Vec3::new(0.94, 0.95, 1.0),
+            );
+            oval(
+                Part::Eye,
+                [0.28, -0.38],
+                0.13,
+                0.30,
+                light * 1.6 + Vec3::splat(0.12),
+            );
         }
     }
 

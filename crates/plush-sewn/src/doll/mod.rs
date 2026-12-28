@@ -119,7 +119,9 @@ impl Doll {
         let pattern = &pattern.cleaned();
         let rest = Frames::rest(pattern);
         let field = Field::new(pattern, &rest);
-        let mask = Mask::new(&pattern.face, &field);
+        let shell = Shell::of(pattern, &field);
+        let hair = |p: Vec3| shell.as_ref().map_or(f32::MAX, |shell| shell.distance(p));
+        let mask = Mask::new(&pattern.face, &field, pattern.stuff.fabric, hair);
         Self {
             charts: charts(&field),
             tape: Tape::new(pattern, &field),

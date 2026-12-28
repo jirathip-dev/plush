@@ -22,7 +22,7 @@ use crate::doll::Doll;
 use crate::form::joints::{BODY, Frames, joint};
 use crate::needle::goods::SewnMesh;
 use crate::pattern::{Bone, Pattern};
-use plush_loom::Look;
+use plush_loom::{Control, Face, Look};
 use sewing::Sewing;
 
 /// A finished toy: skinned meshes for close by and for far away, and all it takes to pose them.
@@ -32,6 +32,7 @@ pub struct Sewn {
     far: Vec<SewnMesh>,
     drapes: Vec<Drape>,
     unhung: Vec<Garment>,
+    jaw: bool,
     pub(crate) doll: Doll,
 }
 
@@ -72,6 +73,27 @@ impl Sewn {
         self.doll.mask.eye.at.y
     }
 
+    /// Whether this toy's own stitches can show `control` close by. One they cannot show does nothing.
+    #[must_use]
+    pub fn shows(&self, control: Control) -> bool {
+        let face = &self.doll.pattern.face;
+        let has = match control {
+            Control::Gaze | Control::Blink | Control::Wide | Control::Squint => face.eye.size > 0.0,
+            Control::Raise | Control::Knit => face.brow.is_some(),
+            Control::Open => self.jaw || face.mouth.is_some_and(|mouth| mouth.open > 0.0),
+            Control::Smile => face.mouth.is_some(),
+        };
+        has && face.reach.to(control) > 0.0
+    }
+
+    /// The controls that `face` moves and this toy cannot show.
+    #[must_use]
+    pub fn unshown(&self, face: &Face) -> Vec<Control> {
+        face.moved()
+            .filter(|control| !self.shows(*control))
+            .collect()
+    }
+
     /// The joints' motions from the rest pose to `pose`, for every mesh of this toy.
     #[must_use]
     pub fn palette(&self, pose: &PlushRigPose, look: &Look) -> Vec<Mat4> {
@@ -95,7 +117,12 @@ impl Sewn {
         }
         let head = palette.get(joint(Bone::Head, false)).copied();
         palette.truncate(BODY);
-        palette.extend(self.doll.mask.palette(head.unwrap_or(Mat4::IDENTITY), look));
+        let face = self.doll.pattern.face.reach.answer(look);
+        palette.extend(
+            self.doll
+                .mask
+                .palette(head.unwrap_or(Mat4::IDENTITY), &face),
+        );
         palette.extend(hung.into_iter().flat_map(|(_, joints)| joints));
         palette
     }

@@ -145,6 +145,7 @@ pub(super) fn push_head(
     shape: &HeadShape,
     look: &Look,
 ) {
+    let face = look.face.sound();
     let skull = Lump {
         at: Vec3::ZERO,
         size: shape.skull,
@@ -153,12 +154,12 @@ pub(super) fn push_head(
     push(parts, PartSlot::Snout, head, shape.snout);
     push(parts, PartSlot::Nose, head, shape.nose);
     let mut mouth = shape.mouth;
-    mouth.size *= look.face.mouth;
+    mouth.size *= face.open;
     push(parts, PartSlot::Mouth, head, mouth);
-    let mut eye = shape.eye;
-    let open = look.face.eye * (1.0 - 0.88 * look.idle.blink.clamp(0.0, 1.0));
-    eye.size.y *= open.max(0.14);
-    for side in [-1.0_f32, 1.0] {
+    for right in [false, true] {
+        let side = if right { 1.0 } else { -1.0 };
+        let mut eye = shape.eye;
+        eye.size.y *= face.eye_height(right, look.idle.blink).max(0.14);
         let turned = |lump: Lump, turn: f32| {
             head * Mat4::from_translation(mirrored(lump.at, side))
                 * Mat4::from_rotation_z(side * turn)
@@ -173,8 +174,10 @@ pub(super) fn push_head(
         push(parts, PartSlot::EarOuter, ear_bone, on(ear));
         push(parts, PartSlot::EarInner, ear_bone, shape.ear_inner);
         push(parts, PartSlot::Eye, turned(eye, 0.0), on(eye));
-        let brow_bone = turned(shape.brow, look.face.brow);
-        push(parts, PartSlot::Brow, brow_bone, on(shape.brow));
+        let turn = face.brow_turn(right);
+        let brow = shape.posed_brow(face.brow_lift(right), turn);
+        let brow_bone = turned(brow, turn);
+        push(parts, PartSlot::Brow, brow_bone, on(brow));
         push(
             parts,
             PartSlot::Cheek,

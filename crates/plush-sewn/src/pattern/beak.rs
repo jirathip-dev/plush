@@ -5,7 +5,7 @@ use super::piece::Piece;
 use super::{Pattern, on_skull};
 use crate::stuff::Stuff;
 
-/// A beak whose lower half opens with the face's `mouth`.
+/// A beak whose lower half opens with the face's `open` control.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Beak {
     /// Width at the root, height and length.

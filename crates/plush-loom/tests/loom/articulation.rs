@@ -13,7 +13,7 @@ pub const ACTIVITIES: [Activity; 7] = [
     Activity::Rest,
     Activity::Sleep,
 ];
-pub const EXPRESSIONS: [Expression; 7] = [
+pub const EXPRESSIONS: [Expression; 10] = [
     Expression::Neutral,
     Expression::Focused,
     Expression::Happy,
@@ -21,6 +21,9 @@ pub const EXPRESSIONS: [Expression; 7] = [
     Expression::Tired,
     Expression::Strain,
     Expression::Sleepy,
+    Expression::Sad,
+    Expression::Angry,
+    Expression::Surprised,
 ];
 pub fn still(blink: f32) -> Idle {
     Idle {
@@ -93,7 +96,7 @@ fn eyes_follow_the_expression_and_the_blink() {
         let face = frame(Activity::Idle, expression, 0.0);
         assert_eq!(
             slots(&face, PartSlot::Mouth).len(),
-            usize::from(expression.face_shape().2)
+            usize::from(expression.face().open > 0.0)
         );
     }
 }

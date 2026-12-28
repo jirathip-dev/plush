@@ -1,6 +1,18 @@
-use plush_loom::{Activity, BodyShape, Expression, Look, Talk, activity_pose};
+use loom_render::Vec3;
+use plush_loom::{Activity, BodyShape, Expression, Face, Gaze, Look, Sides, Talk, activity_pose};
 
 use crate::gesture::assert_continuous;
+
+fn channels(face: &Face) -> [f32; 6] {
+    [
+        face.wide.right,
+        face.squint.right,
+        face.raise.right,
+        face.knit.right,
+        face.open,
+        face.smile.right,
+    ]
+}
 
 #[test]
 fn talk_starts_and_ends_at_the_callers_pose_and_keeps_the_figure_standing() {
@@ -27,11 +39,7 @@ fn talk_starts_and_ends_at_the_callers_pose_and_keeps_the_figure_standing() {
             }
             prior = Some((frame.tool_socket, frame.hat_socket));
             let now = talk.face(start, t);
-            for (a, b) in [
-                (now.eye, face.eye),
-                (now.brow, face.brow),
-                (now.mouth, face.mouth),
-            ] {
+            for (a, b) in channels(&now).into_iter().zip(channels(&face)) {
                 assert!(
                     a.is_finite() && (a - b).abs() < 0.12,
                     "{talk:?} face jumps at {t}"
@@ -60,4 +68,24 @@ fn each_gesture_reads_differently_in_body_and_face() {
     };
     assert!(nods(Talk::Agree, |head| head[0]) >= 5);
     assert!(nods(Talk::Refuse, |head| head[1]) >= 5);
+}
+
+#[test]
+fn a_talking_figure_keeps_looking_where_the_host_says() {
+    let start = Face {
+        gaze: Gaze {
+            at: Vec3::new(1.0, 0.4, 2.0),
+            pull: 0.8,
+        },
+        blink: Sides::both(0.3),
+        ..Expression::Tired.face()
+    };
+    for talk in Talk::ALL {
+        for t in [0.1, 0.42, 0.95] {
+            let now = talk.face(start, t);
+            assert!(now.gaze.at.distance(start.gaze.at) < 1e-5, "{talk:?}");
+            assert!((now.gaze.pull - 0.8).abs() < 1e-5, "{talk:?}");
+            assert!((now.blink.left - 0.3).abs() < 1e-5, "{talk:?}");
+        }
+    }
 }

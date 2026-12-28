@@ -6,11 +6,11 @@ use loom_render::{Mat4, Vec3};
 
 use super::{Cover, Doll, STOUT, fitting, meshed};
 use crate::count::{finite, index, mix, slot, step};
-use crate::form::field::{gathered, joined};
+use crate::form::field::{Field, gathered, joined};
 use crate::form::solid::{Solid, placed};
 use crate::form::weigh;
 use crate::needle::goods::{Corner, Goods};
-use crate::pattern::{Bone, Form, Hair, Piece};
+use crate::pattern::{Bone, Form, Hair, Pattern, Piece};
 
 const LOCKS: f32 = 15.0;
 
@@ -33,6 +33,12 @@ fn both(a: f32, b: f32, soft: f32) -> f32 {
 }
 
 impl Shell {
+    pub(super) fn of(pattern: &Pattern, field: &Field) -> Option<Self> {
+        let head = field.frame(Bone::Head).inverse();
+        let hair = pattern.hair.as_ref();
+        hair.map(|hair| Self::new(hair, pattern.skull(), head))
+    }
+
     fn new(hair: &Hair, skull: Vec3, head: Mat4) -> Self {
         let whole = hair.locks.iter().filter(|piece| piece.sound());
         let lock = |piece: &Piece| Solid::new(*piece, placed(piece));
@@ -193,9 +199,7 @@ fn severed(
 
 impl Doll {
     pub(crate) fn shell(&self) -> Option<Shell> {
-        let head = self.field.frame(Bone::Head).inverse();
-        let hair = self.pattern.hair.as_ref();
-        hair.map(|hair| Shell::new(hair, self.pattern.skull(), head))
+        Shell::of(&self.pattern, &self.field)
     }
 
     pub(crate) fn top(&self) -> f32 {

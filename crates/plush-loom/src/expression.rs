@@ -3,12 +3,14 @@ use std::sync::LazyLock;
 
 use plushspec::{PlushRigPose, cycle, pose_library};
 
+use crate::{Face, Sides};
+
 static LIBRARY: LazyLock<BTreeMap<String, PlushRigPose>> = LazyLock::new(|| {
     let json = include_str!("../../../spec/fixtures/neutral-poses.poses.json");
     pose_library(json).unwrap_or_default()
 });
 
-/// Facial expression presets mapped onto plush rig channels.
+/// Set faces: each a portrait pose and a setting of the [`Face`] controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Expression {
     #[default]
@@ -19,6 +21,9 @@ pub enum Expression {
     Tired,
     Strain,
     Sleepy,
+    Sad,
+    Angry,
+    Surprised,
 }
 
 impl Expression {
@@ -31,64 +36,85 @@ impl Expression {
             Self::Tired => "expression.tired",
             Self::Strain => "expression.strain",
             Self::Sleepy => "expression.sleepy",
+            Self::Sad => "expression.sad",
+            Self::Angry => "expression.angry",
+            Self::Surprised => "expression.surprised",
         };
         LIBRARY.get(name).cloned().unwrap_or_default()
     }
 
-    /// The preset as blendable channels.
+    /// The preset as a setting of the face's controls.
     #[must_use]
     pub fn face(self) -> Face {
-        let (eye, brow, open) = self.face_shape();
-        Face {
-            eye,
-            brow,
-            mouth: if open { 1.0 } else { 0.0 },
-        }
-    }
-
-    /// Vertical eye scale and brow tilt in radians for articulated face rendering.
-    #[must_use]
-    pub const fn face_shape(self) -> (f32, f32, bool) {
+        let both = Sides::both;
+        let rest = Face::default();
         match self {
-            Self::Neutral => (1.0, 0.0, false),
-            Self::Focused => (0.68, -0.22, false),
-            Self::Happy => (0.52, 0.18, true),
-            Self::Alert => (1.28, 0.24, true),
-            Self::Tired => (0.58, 0.16, false),
-            Self::Strain => (0.45, -0.34, true),
-            Self::Sleepy => (0.22, 0.12, false),
+            Self::Neutral => rest,
+            Self::Focused => Face {
+                wide: both(-0.32),
+                knit: both(0.366_667),
+                ..rest
+            },
+            Self::Happy => Face {
+                squint: both(0.48),
+                raise: both(0.3),
+                open: 1.0,
+                smile: both(0.5),
+                ..rest
+            },
+            Self::Alert => Face {
+                wide: both(0.466_667),
+                raise: both(0.4),
+                open: 1.0,
+                smile: both(0.5),
+                ..rest
+            },
+            Self::Tired => Face {
+                wide: both(-0.42),
+                raise: both(0.266_667),
+                ..rest
+            },
+            Self::Strain => Face {
+                wide: both(-0.55),
+                knit: both(0.566_667),
+                open: 1.0,
+                ..rest
+            },
+            Self::Sleepy => Face {
+                wide: both(-0.78),
+                raise: both(0.2),
+                ..rest
+            },
+            Self::Sad | Self::Angry | Self::Surprised => self.mood(),
         }
     }
-}
 
-/// Continuous face channels: eye height, brow tilt in radians, and mouth size with 0 shut.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Face {
-    pub eye: f32,
-    pub brow: f32,
-    pub mouth: f32,
-}
-
-impl Default for Face {
-    fn default() -> Self {
-        Expression::Neutral.face()
-    }
-}
-
-impl Face {
-    /// The face `t` of the way to `to`. Time outside [0, 1] clamps and invalid time stays here.
-    #[must_use]
-    pub fn toward(self, to: Self, t: f32) -> Self {
-        let t = if t.is_finite() {
-            t.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let mix = |a: f32, b: f32| a + (b - a) * t;
-        Self {
-            eye: mix(self.eye, to.eye),
-            brow: mix(self.brow, to.brow),
-            mouth: mix(self.mouth, to.mouth),
+    fn mood(self) -> Face {
+        let both = Sides::both;
+        let rest = Face::default();
+        match self {
+            Self::Sad => Face {
+                wide: both(-0.22),
+                raise: both(0.1),
+                knit: both(-0.6),
+                smile: both(-0.9),
+                ..rest
+            },
+            Self::Angry => Face {
+                wide: both(-0.24),
+                squint: both(0.2),
+                knit: both(0.55),
+                smile: both(-0.75),
+                ..rest
+            },
+            Self::Surprised => Face {
+                wide: both(0.9),
+                raise: both(0.8),
+                open: 0.7,
+                smile: both(-0.45),
+                ..rest
+            },
+            _ => rest,
         }
     }
 }

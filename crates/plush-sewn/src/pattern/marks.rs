@@ -1,5 +1,6 @@
 use loom_render::{Vec2, Vec3};
 
+use super::reach::Reach;
 use crate::stuff::{Fabric, Stuff, dye};
 
 const LEAST: f32 = 1e-4;
@@ -51,7 +52,7 @@ pub struct NoseMark {
     pub stuff: Stuff,
 }
 
-/// A stitched mouth that opens with the face's `mouth` channel.
+/// A stitched mouth that opens with the face's `open` control.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MouthMark {
     pub at: Vec2,
@@ -84,6 +85,8 @@ pub struct FaceMarks {
     pub nose: Option<NoseMark>,
     pub mouth: Option<MouthMark>,
     pub blush: Option<BlushMark>,
+    /// How far these stitches answer the face's controls.
+    pub reach: Reach,
 }
 
 impl EyeMark {
@@ -129,6 +132,7 @@ impl FaceMarks {
             blush: self
                 .blush
                 .filter(|blush| blush.at.is_finite() && sized(&blush.size.to_array())),
+            reach: self.reach.sound(),
         }
     }
 
@@ -174,6 +178,7 @@ impl FaceMarks {
                 size: at(0.20, 0.14),
                 colour: dye(0x00e0_7f78),
             }),
+            reach: Reach::default(),
         }
     }
 }

@@ -1,8 +1,10 @@
-use loom_render::{Mat4, Vec3};
+use loom_render::{Mat4, Vec2, Vec3};
 use plushspec::rig::{PlushRigPose, PlushRigSpec};
 
 use super::{ArticulatedFrame, standard};
 use crate::{Face, Idle};
+
+const FRONT: f32 = 0.2;
 
 /// One rounded piece: its centre on its bone and its full size. A zero size draws nothing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -61,6 +63,33 @@ impl Default for Look {
             ear_bounce: 0.0,
             wing_spread: 0.0,
         }
+    }
+}
+
+impl HeadShape {
+    pub(super) fn posed_brow(&self, lift: f32, turn: f32) -> Lump {
+        let half = self.skull * 0.5;
+        let aside = self.brow.at.x / half.x;
+        let crown = half.y * (1.0 - aside * aside - FRONT).max(0.0).sqrt();
+        let mut brow = self.brow;
+        let set = brow.at.y;
+        brow.at.y = (set + self.skull.y * lift).min(crown.max(set));
+        let back = self.under(brow, turn) - self.under(self.brow, 0.0);
+        if back.is_finite() {
+            brow.at.z += back;
+        }
+        brow
+    }
+
+    fn under(&self, brow: Lump, turn: f32) -> f32 {
+        let half = self.skull * 0.5;
+        let corners = [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)];
+        let deep = corners.map(|(x, y)| {
+            let corner = Vec2::from_angle(turn).rotate(Vec2::new(x, y) * brow.size.truncate());
+            let on = (brow.at.truncate() + corner) / half.truncate();
+            half.z * (1.0 - on.length_squared()).max(0.0).sqrt()
+        });
+        deep.into_iter().fold(0.0, f32::max)
     }
 }
 

@@ -72,7 +72,7 @@ impl Solid {
         all
     }
 
-    fn only(&self, tris: Vec<[usize; 3]>) -> Self {
+    pub fn only(&self, tris: Vec<[usize; 3]>) -> Self {
         let mut solid = Self::default();
         let mut known = BTreeMap::new();
         for tri in tris {

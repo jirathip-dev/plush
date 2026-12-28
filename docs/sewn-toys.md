@@ -65,7 +65,7 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   outside whatever is cut close to the body. Sizes are shares of the wearer. The body and inner clothes are left out
   only where whole cloth lies over them, looking straight out and at a slant, past any tear. So the toy's inside stays
   hidden under an edge that is torn, `eased` or lifted by a garment below it.
-- **Joints.** A toy has at most 256 joints and 149 of them hang cloth. Garments that hang share these, each with fewer
+- **Joints.** A toy has at most 256 joints and 147 of them hang cloth. Garments that hang share these, each with fewer
   folds the more there are. Past nine, the innermost do not hang and `sewn.unhung()` names them.
 - **Hoods** lie close at the face and on the shoulders of any head shape, and follow the chest and arms below the neck.
 - **Hanging cloth and a pose.** The cloth of a seated toy lies along its legs, and a garment as long as a robe reaches
@@ -96,6 +96,48 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   `Form::Pin` is a stem with a knob anywhere else. A hood, helm or tall hat leaves out any antenna or pin it would meet
   or nearly touch, and no other. A tall hat rests on a block head however round its corners are.
 - **Poses** made for a shape take `pattern.shape()`.
+
+## Faces
+
+One performance works on any toy: a `plush_loom::Face` in the `Look` sets the same controls everywhere, and each toy
+answers in its own stitches.
+
+```rust
+use plush_loom::{Expression, Face, Gaze, Look, Sides};
+
+let gaze = Gaze::at(point_in_the_world, &toy_place);
+let face = Face {
+    blink: Sides { left: 0.0, right: 1.0 },
+    ..Expression::Happy.face()
+};
+let look = Look { face: face.looking(gaze), ..Look::default() };
+let pose = gaze.followed(&pattern.rig, &pose, late);
+let palette = sewn.palette(&pose, &look);
+```
+
+| Control | Values | What moves |
+| --- | --- | --- |
+| `gaze` | a point, and a pull from 0 to 1 | both eyes: beads and buttons slide and tip on the cloth or their felt disc, painted eyes move their iris |
+| `blink` | 0 open, 0.5 half, 1 shut | both lids, which meet over the eye when it is shut |
+| `wide` | -1 shut to 1 staring | the upper lid, and the eye's size |
+| `squint` | 0 to 1 | the lower lid |
+| `raise` | -1 to 1 | the brow, down or up the forehead |
+| `knit` | -1 worried to 1 scowling | the brow's tilt |
+| `open` | 0 to 1, a laugh up to 1.3 | the mouth, or a beak |
+| `smile` | -1 to 1; a set face uses half | the mouth's corners |
+
+- **How far.** `pattern.face.reach` says how far a toy's stitches answer. `Reach::default()` shows the set faces as drawn,
+  `Reach::of(0.5)` is a shy toy and `Reach::of(1.3)` a bright one; its fields set each kind of control alone, and 0 never
+  answers. A brow stops where the forehead turns away or the hair begins, however `raise` and
+  `knit` are set, so one sewn close to either climbs and tilts less. A corner of the mouth stops where the thread
+  would leave the cloth.
+- **What it cannot show.** A control without its stitches does nothing: no brows, no `raise`. `sewn.unshown(&face)` names
+  each such control that a face uses, and `sewn.shows(control)` answers for one.
+- **Smooth.** `face.toward(other, t)` blends any two faces. A gaze fades in and out by its pull, and goes smoothly through
+  the middle when the point passes behind the head.
+- **Eyes lead.** The eyes look at the point whatever the head does. Turn the head with `gaze.followed(..)` and let its
+  amount grow later than the gaze's pull; the eyes come back to the middle as it arrives.
+- **Far away** a toy has no lids, and a painted eye no iris.
 
 ## In a web browser
 
@@ -174,5 +216,6 @@ rigid piece is a value that carries its own shape and rules, and no list of kind
 ## Looking at them
 
 `SEWN_OUT=<folder> cargo run -p plush-sewn --example pictures -- <words>` draws the test patterns offscreen: turned
-around bare and in each outfit, their faces, a set of motions, and all together. Words pick pictures by name, and the
-word `cost` measures what a group costs to draw and pose, part by part.
+around bare and in each outfit, their faces, a set of motions, and all together. Words pick pictures by name:
+`robot-acts` is one toy through the face controls, once as it is and once shy. The word `cost` measures what a group
+costs to draw and pose, part by part.

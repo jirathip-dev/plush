@@ -24,6 +24,9 @@
   "expression.tired": {"view": 0, "lean": 5, "head": [12, 6, 6], "eyes": "sleepy"},
   "expression.strain": {"view": 0, "lean": 7, "head": [9, -5, -6], "eyes": "strain"},
   "expression.sleepy": {"view": 0, "lean": 4, "head": [15, 0, 12], "eyes": "sleepy"},
+  "expression.sad": {"view": 0, "lean": 4, "head": [14, 0, 6], "eyes": "sleepy"},
+  "expression.angry": {"view": 0, "lean": 7, "head": [8, 0, 0], "eyes": "narrow"},
+  "expression.surprised": {"view": 0, "lean": -5, "head": [-7, 0, 0], "eyes": "wide", "mouth": true},
   "rest": {
     "label": "Rest",
     "lie": true,

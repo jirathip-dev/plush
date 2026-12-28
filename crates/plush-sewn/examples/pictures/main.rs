@@ -3,6 +3,7 @@
     reason = "the example reports each picture and its cost"
 )]
 
+mod acts;
 mod cost;
 #[path = "../../tests/sewn/outfits/mod.rs"]
 mod outfits;
@@ -298,6 +299,10 @@ fn main() -> Result<(), Failed> {
         if wants(&word) {
             let shown = shop.sew(name, &pattern, &Outfit::default());
             shop.faces(&word, &shown)?;
+        }
+        let word = format!("{name}-acts");
+        if wants(&word) {
+            shop.acts(&word, &pattern)?;
         }
         for (wears, outfit) in outfits::all() {
             let word = format!("{name}-{wears}-moves");

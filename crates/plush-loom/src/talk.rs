@@ -3,7 +3,7 @@ use std::f32::consts::TAU;
 use plushspec::PlushRigPose;
 
 use crate::gesture::{ease, swing};
-use crate::{Expression, Face};
+use crate::{Expression, Face, Sides};
 
 const RISE: f32 = 0.22;
 
@@ -44,7 +44,7 @@ impl Talk {
         pose
     }
 
-    /// Blends `face` smoothly into the gesture's expression and back again.
+    /// Blends `face` smoothly into the gesture's expression and back again. Its gaze and blinks stay the host's.
     #[must_use]
     pub fn face(self, face: Face, progress: f32) -> Face {
         if !(progress > 0.0 && progress < 1.0) {
@@ -54,25 +54,32 @@ impl Talk {
         let told = match self {
             Self::Greet | Self::Agree => Expression::Happy.face(),
             Self::Explain => Face {
-                mouth: syllable(6.0),
+                open: syllable(6.0),
                 ..Face::default()
             },
             Self::Refuse => Expression::Focused.face(),
             Self::Plead => Face {
-                eye: 1.18,
-                brow: -0.34,
-                mouth: 0.5 * syllable(3.0),
+                wide: Sides::both(0.3),
+                knit: Sides::both(-0.566_667),
+                open: 0.5 * syllable(3.0),
+                smile: Sides::both(-0.5),
+                ..Face::default()
             },
             Self::Laugh => Face {
-                eye: 0.34,
-                mouth: 0.8 + 0.5 * syllable(5.0),
+                squint: Sides::both(0.66),
+                open: 0.8 + 0.5 * syllable(5.0),
                 ..Expression::Happy.face()
             },
             Self::Think => Face {
-                eye: 0.8,
-                brow: -0.14,
-                mouth: 0.0,
+                wide: Sides::both(-0.2),
+                knit: Sides::both(0.184_095),
+                ..Face::default()
             },
+        };
+        let told = Face {
+            gaze: face.gaze,
+            blink: face.blink,
+            ..told
         };
         face.toward(told, envelope(progress))
     }
