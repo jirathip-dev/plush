@@ -6,6 +6,7 @@ use crate::form::joints::{Link, RUNGS, joint};
 use crate::pattern::{Bone, Pattern};
 
 const REACH: f32 = 0.12;
+pub(crate) const ANKLE: f32 = 0.05;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Weigher<'a> {
@@ -107,11 +108,10 @@ impl<'a> Weigher<'a> {
     }
 
     pub(crate) fn skin_on(&self, at: Vec3, worn: &[Bone]) -> Skin {
-        let right = at.x >= 0.0;
         let p = at.with_x(at.x.abs());
         let from = |bones: &[Bone]| {
             let own = |bone| bones.contains(&bone);
-            self.field.from(p, |piece| own(piece.bone) && !piece.loose)
+            self.field.from(at, |piece| own(piece.bone) && !piece.loose)
         };
         let unit = self.field.unit;
         let trunk = from(&[Bone::Hips]);
@@ -147,16 +147,17 @@ impl<'a> Weigher<'a> {
         shares.sort_by(|a, b| b.2.total_cmp(&a.2));
         let [(first, most, own), (second, less, other), ..] = shares;
         let share = other / (own + other).max(1e-9);
-        let mut pulls = self.limb(first, right, p, most, 1.0 - share);
+        let mut pulls = self.limb(first, at, most, 1.0 - share);
         if share > 0.01 {
-            pulls.extend(self.limb(second, right, p, less, share));
+            pulls.extend(self.limb(second, at, less, share));
         }
         skin(pulls)
     }
 
-    fn limb(&self, root: Link, right: bool, p: Vec3, t: f32, share: f32) -> Vec<Pull> {
+    fn limb(&self, root: Link, at: Vec3, t: f32, share: f32) -> Vec<Pull> {
+        let (right, p) = (at.x >= 0.0, at.with_x(at.x.abs()));
         let seam = |bone: Bone, reach: f32| {
-            let d = self.field.seam(p, |own| own == bone);
+            let d = self.field.seam(at, |own| own == bone);
             step(reach, -reach, d / self.field.unit)
         };
         let [elbow, knee, tip] = &self.joints;
@@ -173,7 +174,7 @@ impl<'a> Weigher<'a> {
             Link::Wing => vec![(tip.link, tip.share(p))],
             Link::Hip => vec![
                 (knee.link, knee.share(p)),
-                (Link::Ankle, seam(Bone::Foot, 0.05)),
+                (Link::Ankle, seam(Bone::Foot, ANKLE)),
             ],
             _ => Vec::new(),
         };

@@ -99,6 +99,23 @@ pub(crate) fn joint(bone: Bone, right: bool) -> usize {
     first + usize::from(right && bone.paired())
 }
 
+pub(crate) fn bone_of(slot: usize) -> Option<(Bone, bool)> {
+    let sides = |bone: Bone| [false, true].map(|right| (bone, right && bone.paired()));
+    let mut bones = Bone::ALL.into_iter().flat_map(sides);
+    bones
+        .find(|(bone, right)| joint(*bone, *right) == slot)
+        .or_else(|| {
+            let steps = (1..RUNGS).flat_map(|rung| Link::ALL.map(|link| (link, rung)));
+            let mut steps = steps.flat_map(|(link, rung)| {
+                let (parent, child) = link.ends();
+                let near = if rung * 2 < RUNGS { parent } else { child };
+                [false, true].map(|right| (link.rung(right, rung), near, right))
+            });
+            let (_, bone, right) = steps.find(|(own, ..)| *own == slot)?;
+            Some((bone, right && bone.paired()))
+        })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Frames {
     at: Vec<Mat4>,

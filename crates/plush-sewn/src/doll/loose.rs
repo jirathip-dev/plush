@@ -124,21 +124,29 @@ impl Doll {
         }
     }
 
+    pub(crate) fn sinks(&self, piece: &Piece, right: bool) -> bool {
+        let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
+        let (up, high) = upright(piece.form);
+        let top = world.w_axis.truncate() + turned(&world, up) * high;
+        self.field.distance(if right { top } else { mirrored(top) }) < 0.0
+    }
+
     fn shown(&self, cover: &Cover) -> Vec<(&Piece, Spot)> {
         let whole = |piece: &&Piece| piece.loose && !piece.hollow && piece.sound();
         let weigher = Weigher::new(&self.field, &self.pattern);
         let mut shown = Vec::new();
         for piece in self.pattern.pieces.iter().filter(whole) {
             let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
-            let (up, high) = upright(piece.form);
+            let (up, _) = upright(piece.form);
             let sides: &[bool] = if piece.pair { &[true, false] } else { &[true] };
             for &right in sides {
                 let own = |v: Vec3| if right { v } else { mirrored(v) };
                 let (at, up) = (own(world.w_axis.truncate()), own(turned(&world, up)));
                 let skin = (0..6).fold(at, |p, _| p + up * (-self.field.distance(p)).max(0.0));
-                let sunk = self.field.distance(at + up * high) < 0.0;
                 let covered = (cover.hidden)(skin) || (cover.flat)(skin);
-                if sunk || covered || pierces(cover, piece.form, |v| own(world.transform_point3(v)))
+                if self.sinks(piece, right)
+                    || covered
+                    || pierces(cover, piece.form, |v| own(world.transform_point3(v)))
                 {
                     continue;
                 }

@@ -49,7 +49,7 @@ impl Solid {
         world.w_axis.truncate().dot(dir) + self.piece.form.along(own)
     }
 
-    pub(super) fn distance(&self, p: Vec3) -> f32 {
+    pub(crate) fn distance(&self, p: Vec3) -> f32 {
         let q = self.into.transform_point3(p);
         let form = self.piece.form;
         let thin = self.piece.flat;
@@ -87,6 +87,10 @@ impl Solid {
         }
     }
 
+    pub(crate) const fn middle(&self) -> Vec3 {
+        self.middle
+    }
+
     pub(crate) const fn hollow(&self) -> bool {
         self.piece.hollow
     }
@@ -119,6 +123,7 @@ impl Piece {
             let [from, end] = ends.map(|round| round.max(least));
             ([from, end], self.flat.max(least / from.max(end)))
         };
+        let kept = |to: Vec3, flat: f32| to * Vec3::new(1.0, 1.0, self.flat / flat);
         let (form, flat) = match self.form {
             Form::Ball(own) if own.min_element() > 0.0 => (Form::Ball(own.max(size)), self.flat),
             Form::Block { size: own, round } if own.min_element() > 0.0 => {
@@ -127,10 +132,12 @@ impl Piece {
             }
             Form::Bar { to, from, end } if from.max(end) > 0.0 => {
                 let ([from, end], flat) = thick([from, end]);
+                let to = kept(to, flat);
                 (Form::Bar { to, from, end }, flat)
             }
             Form::Pin { to, from, end } if from.max(end) > 0.0 => {
                 let ([from, end], flat) = thick([from, end]);
+                let to = kept(to, flat);
                 (Form::Pin { to, from, end }, flat)
             }
             form => (form, self.flat),

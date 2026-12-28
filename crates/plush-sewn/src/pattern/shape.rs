@@ -57,7 +57,7 @@ fn around(piece: &Piece) -> Around {
 }
 
 impl Pattern {
-    fn lump(&self, keep: impl Fn(&Piece) -> bool) -> Lump {
+    pub(crate) fn lump(&self, keep: impl Fn(&Piece) -> bool) -> Lump {
         let whole = |piece: &&Piece| !piece.hollow && piece.sound() && keep(piece);
         let boxes = self.pieces.iter().filter(whole).map(around);
         let all = boxes.reduce(|a, b| Around {

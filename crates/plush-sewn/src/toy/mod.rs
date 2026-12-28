@@ -1,17 +1,26 @@
 mod baking;
 mod draw;
+mod half;
 mod leave;
+mod limb;
 mod mount;
 mod outfit;
+mod place;
+mod probe;
 mod run;
 mod sewing;
 mod side;
+mod surface;
+mod tip;
 mod walk;
 
 pub use baking::Baking;
 pub use draw::Toy;
 pub use leave::{airborne, swimming};
 pub use outfit::Outfit;
+pub use place::Place;
+pub use probe::Probe;
+pub use surface::Surface;
 pub use walk::{Stride, seated};
 
 use loom_render::Mat4;
@@ -20,6 +29,7 @@ use plushspec::PlushRigPose;
 use crate::cloth::{Drape, Garment};
 use crate::doll::Doll;
 use crate::form::joints::{BODY, Frames, joint};
+use crate::hard::Prop;
 use crate::needle::goods::SewnMesh;
 use crate::pattern::{Bone, Pattern};
 use plush_loom::{Control, Face, Look};
@@ -31,6 +41,7 @@ pub struct Sewn {
     near: Vec<SewnMesh>,
     far: Vec<SewnMesh>,
     drapes: Vec<Drape>,
+    props: Vec<Prop>,
     unhung: Vec<Garment>,
     jaw: bool,
     pub(crate) doll: Doll,

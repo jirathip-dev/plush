@@ -75,6 +75,7 @@ impl Sewing {
             far,
             unhung: self.unhung,
             drapes: self.drapes,
+            props: self.props,
             doll: self.doll,
         }
     }

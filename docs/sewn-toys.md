@@ -139,6 +139,82 @@ let palette = sewn.palette(&pose, &look);
   amount grow later than the gaze's pull; the eyes come back to the middle as it arrives.
 - **Far away** a toy has no lids, and a painted eye no iris.
 
+## Touching
+
+`sewn.surface(near)` is all of a finished toy's skin, with its clothes, shoes and props, and the named places on it. loom
+finds where it touches anything else: another toy, a mesh, the ground, a hard shape.
+
+```rust
+use loom_render::{Level, Vec3, touch};
+use plush_sewn::pattern::Bone;
+use plush_sewn::{Place, Probe};
+
+// Once, beside the upload.
+let toe = Probe::new(Bone::Foot, Vec3::ZERO, Vec3::Z);
+let surface = sewn.surface(true).marked("left toe", toe.left());
+let skin = surface.touchable();
+let tip = surface.named(Place::Nose)?; // None for a toy without a nose.
+let nose = surface.around(Place::Nose, 0.1)?;
+
+// Every frame: the palette the toy is drawn with, and its place in the world.
+let posed = skin.pose(place, &palette)?;
+let end = posed.at(tip)?; // end.at and end.faces, in the world.
+let met = touch(&nose.pose(place, &palette)?, &friend, reach, Level::Exact)?;
+```
+
+- **Places.** `Place::ALL` lists them: nose, cheeks, palms, soles, belly, back, ears and tail tip. Each is found from the
+  pattern on the finished skin, so it follows a change of proportions, pattern, clothes or shoes. A toy without that part
+  does not have the place, and `named` gives `None`: a robot has no nose, and a toy with no foot sewn on has no sole. A part
+  that is all inside the body does not count, nor does it move the place of a part that shows, and each side goes by its own
+  pieces: a foot with `pair` off is no left sole. An ear that folds or a tail that curls is named at the end of its last piece
+  and not at the bend; an end buried in the body is the nearest skin of that ear or tail. A beak or snout without a nose counts
+  as one, and a toy with no blush has its cheeks where the blush would be. A belly, back or other side that something hides is
+  the nearest skin around it on that same side, or not there if none is left: a belly under a low head is never the back. Left
+  and right are those of `arm_l` and `arm_r`.
+- **A place of the host's own** is a `Probe`: a bone, a point under the skin in that bone's space, as for a `Piece`, and a
+  way out. It finds the outermost skin or clothing of that limb there: the toe of a shoe, a sewn-on button. It names no joint.
+  Each `Bone::Ear` is a limb of its own: a probe of one stops at neither the scalp nor the other ear, and one of the head at
+  neither ear.
+  Props are part of the surface but no probe stops at one, so a shield is not taken for the palm behind it.
+- **A patch.** `around(place, radius)` is only the skin near a place and of its limb. Use it to ask whether the *nose* touches,
+  as with whole toys the knees may be nearer. `radius` is in metres on the toy at rest, and the place itself is in the patch
+  however small it is. What is held is not: a palm behind a shield does not touch what only the shield meets.
+- **Space.** What `pose` takes is the toy's place in the world, so points, directions and gaps are in the world, in metres.
+  With `Mat4::IDENTITY` they are in the toy's own space, the one its `palette` and `sockets` are in. A direction is one long
+  and points out of the toy.
+- **The final palette.** `pose` takes the palette as the host draws it, with whatever the host changed in it.
+  `skin.drawn(&scene, instance, &palette)` takes loom's own sway into account too.
+- **Fibres.** A place lies on the skin and leaves loose fibres out. `touch` tells both apart: `met.skin` is between the skins,
+  `met.tips` between the ends of the fibres, or `None` if both are bare. The ends are those of middling fibres. A toy of
+  several fabrics is taken to a twentieth of its longest pile, and pile shorter than that is left out. Cloth on
+  which no fibre grows, as with a `density` of 0, counts as bare.
+- **Skins that cross.** A toy's skin has open edges, at a hem or under a sewn-on nose, so loom takes it for a sheet with no
+  inside. The gap falls to 0 as two skins meet and stays there while they cross; it does not go below. Compare it with a
+  tenth of a millimetre and not with 0, as rounding leaves it a trace above. To see how far one place has gone past another, use
+  `(theirs.at - mine.at).dot(mine.faces)`.
+- **A host's own rigid piece** on a socket is not in the surface. Make it a `Touchable::mesh` and pose it at that socket.
+
+| | Film | Live |
+| --- | --- | --- |
+| Surface | `surface(true)`: the close mesh, to the last bits of an `f32` | `surface(false)`: the far mesh |
+| Level | `Level::Exact` | `Level::LIVE`, within 5 mm more |
+| A place is off the close mesh by | nothing | less than 3% of the toy's height, most often under 1%; under 5% for a side that is hidden |
+| `touchable()`, once | 11 to 60 ms | 2 to 11 ms |
+| A pose of the whole toy | 0.6 to 2.1 ms | 0.1 to 0.5 ms |
+| A pose of a patch | under 0.03 ms | under 0.01 ms |
+| `touch` of two whole toys | up to 2 ms | up to 0.5 ms |
+
+Distances are of the test toys, bare and in every test outfit. Times are of the release build on an Apple silicon Mac mini, which was busy, on 2026-12-28, the fastest of several runs. Nothing is baked
+again for a pose and nothing is read back from the GPU.
+
+**The sound of a touch.** Ask for the gap once a frame. The touch lies between the last frame over a tenth of a millimetre and
+the first one under it; a film can halve that step a few times, as any time can be posed. Use `tips` for the first brush of fur
+and `skin` for the bump. How fast the gap closed just before tells how loud it is, and `posed.after(&before, seconds)` gives
+each place its own speed in `moves`. A touch ends when the gap is over that tenth again. Which sound to play is the host's.
+
+`cargo run -p plush-sewn --example contact` prints it all for a standing toy and a seated one: the distance between their noses
+through approach, touch and parting, then between a furry foot and a boot, and the time of each sound.
+
 ## In a web browser
 
 The crate builds for `wasm32-unknown-unknown`, where `Sewn::dressed` bakes on the caller's own thread: a page has no other
@@ -198,7 +274,7 @@ Arrows run one way, and nothing below knows what is above it.
 | `face/`, `doll/` | the bare body and its face |
 | `cloth/` | the garments, one a file, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |
-| `toy/` | baking, posing, drawing, walking |
+| `toy/` | baking, posing, drawing, walking, touching |
 
 ## Adding one
 
