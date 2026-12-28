@@ -248,6 +248,77 @@ each place its own speed in `moves`. A touch ends when the gap is over that tent
 `cargo run -p plush-sewn --example contact` prints it all for a standing toy and a seated one: the distance between their noses
 through approach, touch and parting, then between a furry foot and a boot, and the time of each sound.
 
+## Meeting
+
+The author sets a rough pose and the time; `sewn.finished(..)` bends the last little way, so that a palm is really on a leaf.
+
+```rust
+use plush_sewn::{Place, When};
+
+// Once: the close surface, for a live game too.
+let surface = sewn.surface(true);
+let palm = surface.contact(Place::RightPalm)?; // None for a toy without one.
+
+// Every frame: where the other place is now, from loom or from anywhere else.
+let leaf = leaf.pose(leaf_place, &[])?.at(middle)?;
+let when = When::new(2.0, 1.5, 0.4); // Arrives at 2 s, holds for 1.5 s, with 0.4 s to come and to let go.
+let done = sewn.finished(&pose, &look, place, &[palm.meets(leaf.at, when)], seconds);
+let palette = sewn.palette(&done.pose, &look);
+```
+
+- **What meets.** Any named place of the toy, or a `Probe` of the host's own under `marked`, comes to any point of the world:
+  the `at` of a posed loom spot on another toy, a mesh or the ground, or a plain point. Ask for several at once, each with its own time,
+  such as two hands on one tool. Turn the tool, and give each hand its own place on it every frame.
+- **Who bends.** A small bend that gets there, shared by the arm or leg, the body and the head. The body leans, and the hips
+  of a standing toy sink a little over feet that stay: the `sole` keeps its place on the ground, also when a place on the torso right
+  by a hip is asked for. Only a place on the leg itself lifts its foot. A leg set aside turns its foot
+  as the knee bends, so the hips stop where a foot would turn on its sole by about 3 degrees, and a toy with its legs apart sinks less.
+  One that sits, on a seat of any height and with its feet ahead or tucked under it, or lies does not sink: its legs tell, with the feet
+  well ahead or the hips below three quarters of a leg over an ankle. A deep crouch counts as sitting too. A leg within about a tenth of a
+  degree of straight, or bent backwards, may keep the hips where they are. A joint that no meeting
+  needs keeps the author's bits, and only angles and the height of the hips change, so nothing stretches.
+- **Limits.** Elbows and knees do not bend backwards, and every other joint has a range too. A joint that the author has bent
+  past it may stay there, but goes no further. One with a broken number, or of a leg without length, stays as it is.
+- **Out of reach.** The toy goes as near as its joints let it. `done.met` tells for each meeting, in the order asked, where the place is `at`
+  in the world, and its `gap` in metres. While `amount` is 1, a gap over a tenth of a millimetre means that it cannot reach: bring the
+  toy nearer, or change the rough pose. Do not leave a goal so far off. When it lies on the far side of a joint, both ends of that joint's range may
+  be as near, and a small move of the goal then swings the toy from one to the other.
+- **Several at once.** Places that some pose brings together may be missed on the straight way there, as two on the body and head often are.
+  Then the toy tries other leans, rolls, turns and tail bends, and takes the pose nearest to where it was stuck of those that meet. That may be another pose than the one you had in mind.
+- **Goals that move.** The toy comes to a goal in many small steps, each the least bend from the one before, so a goal that moves a little
+  moves the toy a little. It bends somewhat more than the very least, which would swing the toy from one side to the other. Two limits are left.
+  With the body leaning as far as it goes, the toy may move a hundred times as far as the goal. And two poses far apart may both meet a goal, mostly where
+  a tail points nearly along the line that the body rolls about: as the goal passes there, the toy swings from one to the other. On 870 random
+  paths that a pose can follow, for four toys with up to three places held, the toy swung over 4 mm like this 61 times, all but twice with a tail tip.
+  In a film, look at a held tail tip whose goal moves.
+- **One after another.** When a second place comes while the first is held, the toy goes from the one pose to the other along poses that keep
+  the first where it is. Pass both meetings from the first frame to the last, each with its own `When`: a place that is alone at first then
+  settles on the side that the other will need, if its own least bend has no way there. Where there is no way at all without
+  letting go, the held place slips a little instead of a jump, and its `gap` tells. A goal or a rough pose that moves until two places can no longer both be met
+  may still swing the toy to another pose.
+- **Hanging cloth.** A place on a skirt, a cape or a wing under one is brought there by the body, as the cloth really falls in each pose tried.
+  Legs do not push it while the feet stand. Cloth folds, so a few goals that a pose could reach are missed by a little more than a tenth of a
+  millimetre: 1 of 120 random ones on a gown, by 0.14 mm. More than one pose may bring a hem to the same point.
+- **Timing.** Before `start` and after `end` the pose is the author's own, bit for bit. Between, the bend is laid over the author's
+  motion of that moment, so the rough pose may go on moving and the clock is never changed. Set the four times of a `When` alone for an uneven
+  ease; a `start` after `arrive` or an `end` before `leave` eases nothing, and the pose stays the author's own outside the two.
+  A `leave` before `arrive` never meets, and nor does a hold below 0, however small.
+  Set `end: f32::INFINITY` alone to never let go, or `start: f32::NEG_INFINITY` to be there from the first.
+- **Live and in film.** Nothing is kept between two calls: one moment has one pose, at any frame rate and in any order. Take the
+  `contact` from `surface(true)` in both, as the far surface has its places a little off.
+- **What it leaves to the author.** Only the two places meet. The rough pose decides which way the palm faces, and the toy does not look out for
+  what is between it and the goal. A place lies on the skin, so fur goes into what it meets: to touch with the tips, give a point
+  that far off along the `faces` of the other place.
+- **Cost.** 0.4 ms of one core a frame for one place, 0.5 ms for two, 0.9 ms for one with the legs apart, and 2.5 ms for two that are out of reach.
+  While a meeting eases it may take twice that. Places that are met only on another way, or that are out of reach by less than a tenth of an
+  arm, take 5 to 15 ms. Two meetings that overlap at different times take about 2.5 ms from the start of the first to the end of the last, and up to 20 ms
+  where the way is hard to find, as for a tail tip and an ear; three take about 12 ms.
+  A place on hanging cloth lets the cloth settle for every try: 2 to 7 ms for a small move of a hem, and about 100 ms for a hard or an
+  unreachable one, and 30 to 200 ms with a hand that comes at another time, which is for film and not for a live game. The release build on the same Mac mini, the fastest of several runs, on 2026-12-28.
+
+`SEWN_OUT=<folder> cargo run -p plush-sewn --example pictures -- meets` draws two of them as posed and as finished: a furry toy's palm
+under a leaf, and both hands of a tin robot on one tool.
+
 ## In a web browser
 
 The crate builds for `wasm32-unknown-unknown`, where `Sewn::dressed` bakes on the caller's own thread: a page has no other
@@ -308,7 +379,7 @@ Arrows run one way, and nothing below knows what is above it.
 | `face/`, `doll/` | the bare body and its face |
 | `cloth/` | the garments, one a file, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |
-| `toy/` | baking, posing, drawing, walking, touching |
+| `toy/` | baking, posing, drawing, walking, touching, meeting |
 
 ## Adding one
 

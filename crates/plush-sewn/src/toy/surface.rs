@@ -14,8 +14,8 @@ use crate::needle::goods::Goods;
 #[derive(Clone, Debug)]
 pub struct Surface {
     vertices: Vec<Vertex>,
-    skins: Vec<Skin>,
-    indices: Vec<u32>,
+    pub(super) skins: Vec<Skin>,
+    pub(super) indices: Vec<u32>,
     fibres: Option<(Coat, Vec<f32>)>,
     rest: Frames,
     held: Vec<bool>,
@@ -108,6 +108,11 @@ impl Surface {
         self.named.get(name.as_ref()).map(|named| named.spot)
     }
 
+    pub(super) fn owned(&self, name: impl AsRef<str>) -> Option<(Spot, Limb)> {
+        let named = self.named.get(name.as_ref())?;
+        Some((named.spot, named.limb))
+    }
+
     /// Every named place this toy has, in the order of their names.
     pub fn names(&self) -> impl Iterator<Item = (&str, Spot)> {
         let all = self.named.iter();
@@ -138,7 +143,7 @@ impl Surface {
         vertex.map_or(Vec3::NAN, |vertex| vertex.at.into())
     }
 
-    fn corners(&self, tri: &[u32; 3]) -> [Vec3; 3] {
+    pub(super) fn corners(&self, tri: &[u32; 3]) -> [Vec3; 3] {
         tri.map(|corner| self.at(corner))
     }
 

@@ -2,11 +2,14 @@ use loom_render::{Vec2, Vec3};
 
 use super::Probe;
 use super::half::{bulk, exposed, half, shown, sideways};
+use super::probe::met;
 use super::tip::{end, sewn_to, tip};
+use crate::count::slot as slot_of;
 use crate::doll::Doll;
 use crate::form::field::hit;
 use crate::form::solid::{Solid, placed};
 use crate::form::weigh::ANKLE;
+use crate::needle::goods::SewnMesh;
 use crate::pattern::{Bone, Form, Pattern, Piece};
 
 const PROUD: f32 = 1.02;
@@ -150,6 +153,40 @@ fn sole(doll: &Doll) -> Probe {
     let [.., last] = BALL;
     let share = BALL.into_iter().find(follows).unwrap_or(last);
     Probe::new(Bone::Foot, ahead(share), Vec3::NEG_Y)
+}
+
+pub(super) fn soles(doll: &Doll, drawn: &[SewnMesh]) -> [Vec3; 2] {
+    let mut soles = [Vec3::ZERO; 2];
+    for (place, probe, _) in Place::probes(doll) {
+        let slot = match place {
+            Place::LeftSole => &mut soles[0],
+            Place::RightSole => &mut soles[1],
+            _ => continue,
+        };
+        let Some([from, way]) = probe.ray(&doll.rest) else {
+            continue;
+        };
+        let limb = probe.limb();
+        let on = |mesh: &SewnMesh| {
+            let (tris, _) = mesh.indices.as_chunks::<3>();
+            let far = tris.iter().filter_map(|tri| {
+                let at = |corner: u32| {
+                    mesh.vertices
+                        .get(slot_of(corner))
+                        .map(|own| Vec3::from(own.at))
+                };
+                let [a, b, c] = tri.map(at);
+                let (far, _) = met([a?, b?, c?], [from, way])?;
+                let skin = mesh.skins.get(slot_of(tri[0]))?;
+                limb.has(usize::from(skin.joints[0])).then_some(far)
+            });
+            far.fold(0.0, f32::max)
+        };
+        let far = drawn.iter().map(on).fold(0.0, f32::max);
+        let foot = doll.rest.bone(Bone::Foot, place == Place::RightSole);
+        *slot = foot.inverse().transform_point3(from + way * far);
+    }
+    soles
 }
 
 fn side_ear(doll: &Doll) -> Option<Probe> {

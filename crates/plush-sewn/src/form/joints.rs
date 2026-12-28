@@ -31,7 +31,7 @@ pub(crate) enum Link {
 }
 
 impl Link {
-    const ALL: [Self; 11] = [
+    pub(super) const ALL: [Self; 11] = [
         Self::Neck,
         Self::Jaw,
         Self::Tail,
@@ -45,7 +45,7 @@ impl Link {
         Self::Tip,
     ];
 
-    const fn ends(self) -> (Bone, Bone) {
+    pub(super) const fn ends(self) -> (Bone, Bone) {
         match self {
             Self::Neck => (Bone::Hips, Bone::Head),
             Self::Jaw => (Bone::Head, Bone::Jaw),
@@ -230,25 +230,31 @@ impl Frames {
             for &right in sides {
                 let own = |slot: usize| palette.get(slot).copied().unwrap_or(Mat4::IDENTITY);
                 let ends = [own(joint(parent, right)), own(joint(child, right))];
-                let raised = if link == Link::Shoulder {
-                    let down = -self.bone(Bone::Arm, right).y_axis.truncate();
-                    step(
-                        0.1,
-                        0.9,
-                        down.dot(self.bone(Bone::Hips, false).y_axis.truncate()),
-                    )
-                } else {
-                    0.0
-                };
-                let steps: [Mat4; RUNGS - 1] = std::array::from_fn(|rung| {
-                    let t = float(rung + 1) / float(RUNGS);
-                    let drawn = 1.0 - DRAWN * raised * 4.0 * t * (1.0 - t);
-                    between(ends, rest.origin(child, right), t, drawn)
-                });
+                let steps: [Mat4; RUNGS - 1] =
+                    std::array::from_fn(|rung| self.between(rest, (link, right), ends, rung + 1));
                 palette.extend(steps);
             }
         }
         palette
+    }
+
+    pub(super) fn between(
+        &self,
+        rest: &Self,
+        (link, right): (Link, bool),
+        ends: [Mat4; 2],
+        rung: usize,
+    ) -> Mat4 {
+        let raised = if link == Link::Shoulder {
+            let down = -self.bone(Bone::Arm, right).y_axis.truncate();
+            let hips = self.bone(Bone::Hips, false).y_axis.truncate();
+            step(0.1, 0.9, down.dot(hips))
+        } else {
+            0.0
+        };
+        let t = float(rung) / float(RUNGS);
+        let drawn = 1.0 - DRAWN * raised * 4.0 * t * (1.0 - t);
+        between(ends, rest.origin(link.ends().1, right), t, drawn)
     }
 }
 

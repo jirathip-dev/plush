@@ -1,5 +1,10 @@
+mod again;
 mod baking;
+mod bend;
+mod contact;
 mod draw;
+mod ease;
+mod finish;
 mod half;
 mod leave;
 mod limb;
@@ -7,16 +12,23 @@ mod mount;
 mod outfit;
 mod pile;
 mod place;
+mod poser;
 mod probe;
 mod run;
+mod search;
+mod settle;
 mod sewing;
 mod side;
+mod stand;
 mod surface;
 mod tip;
 mod walk;
+mod way;
 
 pub use baking::Baking;
+pub use contact::{Contact, Meeting, When};
 pub use draw::Toy;
+pub use finish::{Finished, Met};
 pub use leave::{airborne, swimming};
 pub use outfit::Outfit;
 pub use place::Place;
@@ -24,7 +36,7 @@ pub use probe::Probe;
 pub use surface::Surface;
 pub use walk::{Stride, seated};
 
-use loom_render::Mat4;
+use loom_render::{Mat4, Vec3};
 use plushspec::PlushRigPose;
 
 use crate::cloth::{Drape, Garment};
@@ -47,6 +59,7 @@ pub struct Sewn {
     props: Vec<Prop>,
     unhung: Vec<Garment>,
     jaw: bool,
+    soles: [Vec3; 2],
     pub(crate) doll: Doll,
 }
 

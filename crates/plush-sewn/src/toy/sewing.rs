@@ -1,6 +1,7 @@
 use loom_procgen::MeshData;
 use loom_render::Vec3;
 
+use super::place::soles;
 use super::side::{Level, Side};
 use super::{Outfit, Sewn};
 use crate::cloth::{Drape, Garment, ROWS, columns};
@@ -71,6 +72,7 @@ impl Sewing {
     pub(super) fn sewn(self, near: Level, far: Level) -> Sewn {
         Sewn {
             jaw: chews(&near.meshes, &self.doll),
+            soles: soles(&self.doll, &near.meshes),
             near,
             far,
             unhung: self.unhung,
