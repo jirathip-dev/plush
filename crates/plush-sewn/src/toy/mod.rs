@@ -2,24 +2,34 @@ mod again;
 mod baking;
 mod bend;
 mod contact;
+mod cut;
+mod dent;
 mod draw;
 mod ease;
 mod finish;
+mod fit;
+mod follow;
 mod half;
+mod hull;
+mod late;
 mod leave;
 mod limb;
+mod marks;
 mod mount;
 mod outfit;
+mod patches;
 mod pile;
 mod place;
 mod poser;
 mod probe;
+mod record;
 mod run;
 mod search;
 mod settle;
 mod sewing;
 mod side;
 mod stand;
+mod stiff;
 mod surface;
 mod tip;
 mod walk;
@@ -29,19 +39,24 @@ pub use baking::Baking;
 pub use contact::{Contact, Meeting, When};
 pub use draw::Toy;
 pub use finish::{Finished, Met};
+pub use follow::{Bent, Follower};
+pub use late::Loose;
 pub use leave::{airborne, swimming};
+pub use marks::{Marks, worn};
 pub use outfit::Outfit;
+pub use patches::Patches;
 pub use place::Place;
 pub use probe::Probe;
+pub use record::Recorder;
 pub use surface::Surface;
 pub use walk::{Stride, seated};
 
 use loom_render::{Mat4, Vec3};
-use plushspec::PlushRigPose;
+use plushspec::{PlushRigPose, SoftLate};
 
 use crate::cloth::{Drape, Garment};
 use crate::doll::Doll;
-use crate::fleece::{Fibres, TooMany};
+use crate::fleece::{Fibres, Lay, TooMany};
 use crate::form::joints::{BODY, Frames, joint};
 use crate::hard::Prop;
 use crate::needle::goods::SewnMesh;
@@ -94,15 +109,25 @@ impl Sewn {
 
     /// Every fibre of the toy's wools in the rest pose, for a film: one set a wool, at a `share` of its recipe's density. [`Sewn::meshes`] holds the live coats of the same tufts. If the whole toy would take over [`crate::fleece::MOST_FIBRES`] none is grown.
     pub fn fibres(&self, share: f32) -> Result<Vec<Fibres>, TooMany> {
-        let Level { meshes, hard } = &self.near;
-        let wools = meshes.iter().filter_map(|mesh| {
+        self.film(true, share, |_| None)
+    }
+
+    fn film<'a>(
+        &self,
+        near: bool,
+        share: f32,
+        lay: impl Fn(usize) -> Option<Lay<'a>>,
+    ) -> Result<Vec<Fibres>, TooMany> {
+        let Level { meshes, hard } = self.level(near);
+        let wools = meshes.iter().enumerate().filter_map(|(i, mesh)| {
             let wool = mesh.fabric.weave().wool?;
-            Some((mesh.pelt(hard, self.doll.field.unit), wool))
+            Some((i, mesh.pelt(hard, self.doll.field.unit), wool))
         });
         let wools: Vec<_> = wools.collect();
-        let wanted = wools.iter().map(|(pelt, wool)| pelt.wanted(wool, share));
+        let wanted = wools.iter().map(|(_, pelt, wool)| pelt.wanted(wool, share));
         TooMany::check(wanted.sum())?;
-        let grown = wools.iter().map(|(pelt, wool)| pelt.fibres(wool, share));
+        let grown = wools.iter();
+        let grown = grown.map(|(i, pelt, wool)| pelt.film(wool, share, lay(*i).as_ref()));
         grown.collect()
     }
 
@@ -142,17 +167,18 @@ impl Sewn {
     /// The joints' motions from the rest pose to `pose`, for every mesh of this toy.
     #[must_use]
     pub fn palette(&self, pose: &PlushRigPose, look: &Look) -> Vec<Mat4> {
-        self.posed(pose, look, 3)
+        self.posed(pose, look, &SoftLate::default(), 3)
     }
 
     /// As [`Sewn::palette`] for a toy far away: standing, its clothes settle once and not three times, at about two thirds of the cost.
     #[must_use]
     pub fn far_palette(&self, pose: &PlushRigPose, look: &Look) -> Vec<Mat4> {
-        self.posed(pose, look, 1)
+        self.posed(pose, look, &SoftLate::default(), 1)
     }
 
-    fn posed(&self, pose: &PlushRigPose, look: &Look, rounds: u8) -> Vec<Mat4> {
+    fn posed(&self, pose: &PlushRigPose, look: &Look, late: &SoftLate, rounds: u8) -> Vec<Mat4> {
         let mut frames = Frames::of(&self.doll.pattern, pose, look);
+        late::turned(&mut frames, late);
         let mut palette = frames.palette(&self.doll.rest);
         let drapes = self.drapes.iter();
         let hung = drapes.map(|own| (own, own.hang(&self.doll, &frames, &palette, rounds)));

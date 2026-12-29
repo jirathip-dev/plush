@@ -36,29 +36,31 @@ fn pauldrons(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool)
     for right in [false, true] {
         let own = |v: Vec3| if right { v } else { mirrored(v) };
         let bent = |rung| skin([(Link::Shoulder.rung(right, rung), 1.0)]);
-        for (layer, rung_at) in [(1_u8, 3_usize), (0, 2)] {
-            let step_out = f32::from(layer);
-            let round = round * (1.0 - 0.10 * step_out);
-            let at = root + down * (round * (0.05 + 0.52 * step_out));
-            let up = up.lerp(down.with_y(0.0) + Vec3::Y * 0.5, 0.35 * step_out);
-            let spot = Spot::on(own(at), own(up), bent(rung_at));
-            let ring = |i: usize| {
-                let turn = float(i) / float(rings) * std::f32::consts::FRAC_PI_2 * 1.02;
-                [round * turn.sin(), round * 0.78 * turn.cos()]
-            };
-            let mut rows: Vec<[f32; 2]> = (0..=rings).map(ring).collect();
-            rows.push([round * 0.86, -round * 0.02]);
-            let mut kit = Kit {
-                goods: &mut *goods,
-                stuff: prop.stuff,
-                nap: 0.0,
-            };
-            kit.lathe(&spot, &rows, sides);
-            if near {
-                kit.stuff = prop.trim;
-                kit.tube(&rim(&spot, round, 0.010 * unit, 20), 4, true);
+        goods.stiff(|goods| {
+            for (layer, rung_at) in [(1_u8, 3_usize), (0, 2)] {
+                let step_out = f32::from(layer);
+                let round = round * (1.0 - 0.10 * step_out);
+                let at = root + down * (round * (0.05 + 0.52 * step_out));
+                let up = up.lerp(down.with_y(0.0) + Vec3::Y * 0.5, 0.35 * step_out);
+                let spot = Spot::on(own(at), own(up), bent(rung_at));
+                let ring = |i: usize| {
+                    let turn = float(i) / float(rings) * std::f32::consts::FRAC_PI_2 * 1.02;
+                    [round * turn.sin(), round * 0.78 * turn.cos()]
+                };
+                let mut rows: Vec<[f32; 2]> = (0..=rings).map(ring).collect();
+                rows.push([round * 0.86, -round * 0.02]);
+                let mut kit = Kit {
+                    goods: &mut *goods,
+                    stuff: prop.stuff,
+                    nap: 0.0,
+                };
+                kit.lathe(&spot, &rows, sides);
+                if near {
+                    kit.stuff = prop.trim;
+                    kit.tube(&rim(&spot, round, 0.010 * unit, 20), 4, true);
+                }
             }
-        }
+        });
     }
 }
 

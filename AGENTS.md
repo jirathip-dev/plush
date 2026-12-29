@@ -19,7 +19,7 @@ the adapter and the sewn toys. See `README.md` for goals and non-goals, and `doc
 Other paths:
 
 - `spec/MATH.md`, `spec/BODY.md` — the maths reference and the body language.
-- `spec/schemas/` (also `schema/`) — JSON Schemas for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json`, and single primitives.
+- `spec/schemas/` (also `schema/`) — JSON Schemas for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json`, `.motion.json`, and single primitives.
 - `spec/fixtures/` (also `fixtures/`) — neutral test plush, scenes and conformance fixtures; older versions under `v1/`, `v2/`.
 - `crates/plushspec/src/convert/` — steps that convert older schema versions.
 - `.gatekeeper/` — the gate runner and its laws; `.drover/` — repo rules and the architecture check (`arch.toml`).

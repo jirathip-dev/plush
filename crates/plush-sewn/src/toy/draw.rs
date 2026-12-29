@@ -5,10 +5,19 @@ use crate::stuff::Fabrics;
 use crate::toy::Sewn;
 
 #[derive(Clone, Copy, Debug)]
-struct Drawn {
-    mesh: MeshId,
-    material: MaterialId,
-    coat: Option<CoatId>,
+pub(super) struct Drawn {
+    pub(super) mesh: MeshId,
+    pub(super) material: MaterialId,
+    pub(super) coat: Option<CoatId>,
+}
+
+impl Drawn {
+    pub(super) fn free(self, device: &mut Device) {
+        device.free(self.mesh);
+        if let Some(coat) = self.coat {
+            device.free_coat(coat);
+        }
+    }
 }
 
 /// A sewn toy on a device. Many characters of one pattern and outfit share it.
@@ -47,8 +56,7 @@ impl Toy {
         at: Instance,
         near: bool,
     ) -> impl Iterator<Item = Figure> + 'a {
-        let drawn = if near { &self.near } else { &self.far };
-        drawn.iter().map(move |drawn| Figure {
+        self.drawn(near).iter().map(move |drawn| Figure {
             mesh: drawn.mesh,
             material: drawn.material,
             at,
@@ -57,13 +65,14 @@ impl Toy {
         })
     }
 
+    pub(super) fn drawn(&self, near: bool) -> &[Drawn] {
+        if near { &self.near } else { &self.far }
+    }
+
     /// Gives the toy's meshes and coats back to the device.
     pub fn free(self, device: &mut Device) {
         for drawn in self.near.into_iter().chain(self.far) {
-            device.free(drawn.mesh);
-            if let Some(coat) = drawn.coat {
-                device.free_coat(coat);
-            }
+            drawn.free(device);
         }
     }
 }

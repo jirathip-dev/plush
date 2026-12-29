@@ -203,6 +203,12 @@ impl Frames {
         slot.copied().unwrap_or(Mat4::IDENTITY)
     }
 
+    pub(crate) fn turn(&mut self, bone: Bone, right: bool, by: Mat4) {
+        if let Some(slot) = self.at.get_mut(joint(bone, right)) {
+            *slot *= by;
+        }
+    }
+
     pub(crate) fn lift_wing(&mut self, right: bool, by: f32) {
         let wing = self.bone(Bone::Wing, right);
         let turned = wing * Mat4::from_rotation_x(by) * wing.inverse();

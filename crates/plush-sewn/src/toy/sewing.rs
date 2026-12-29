@@ -138,7 +138,7 @@ impl Sewing {
             goods.join(drape.weave(&self.doll, over, near));
         }
         for prop in &self.props {
-            prop.sew(&self.doll, &mut goods, near);
+            goods.stiff(|goods| prop.sew(&self.doll, goods, near));
         }
         let skin = self.doll.pattern.stuff;
         self.doll.mask.sew(&mut goods, skin, near);

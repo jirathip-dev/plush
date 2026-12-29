@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/motion.schema.json",
+  "title": "SoftMotion",
+  "description": "A soft thing's saved motion, schema v1 (BODY.md §7): what a simulation made of it, frame by frame, told of the thing at rest. Each frame is whole by itself. Every number fits in 32 bits. A reader also refuses what no schema can tell: a place of the grid twice in one frame, a turn that is not one long, and a grid step written with a point or an exponent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "seconds",
+    "grain",
+    "frames"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string"
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 1e-45,
+      "maximum": 3.4028235e38
+    },
+    "grain": {
+      "type": "number",
+      "minimum": 1e-45,
+      "maximum": 3.4028235e38
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/frame"
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -3.4028235e38,
+        "maximum": 3.4028235e38
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "turn": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "on",
+              "by"
+            ],
+            "properties": {
+              "on": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "by": {
+                "$ref": "#/$defs/vec3"
+              }
+            }
+          }
+        },
+        "late": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ear_l": {
+              "$ref": "#/$defs/turn"
+            },
+            "ear_r": {
+              "$ref": "#/$defs/turn"
+            },
+            "tail": {
+              "$ref": "#/$defs/turn"
+            }
+          }
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "radius"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/vec3"
+              },
+              "radius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3.4028235e38
+              },
+              "pressed": {
+                "$ref": "#/$defs/share"
+              },
+              "wet": {
+                "$ref": "#/$defs/share"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -77,6 +77,7 @@ x86_64-unknown-linux-gnu = "0c3e4b319c380b1040a3919752c93dbe2826221c82b6d2270199
 "crates/plushspec/src/convert/mod.rs" = "public converter of older plush, outfit and scene files, for Rust hosts and the converter command"
 "crates/plushspec/src/gait.rs" = "public canonical gait solver consumed by Rust hosts"
 "crates/plushspec/src/lib.rs" = "public shared PlushSpec crate re-exports consumed by Rust hosts"
+"crates/plushspec/src/motion.rs" = "saved soft motion format (read, write, mix) every host and drawer reads frames by"
 "crates/plushspec/src/outfit.rs" = "public outfit decoder consumed by Rust hosts dressing a plush"
 "crates/plushspec/src/plush.rs" = "public plush handle (read, wear, skeleton, bounds, sample) every host starts from"
 "crates/plushspec/src/prop.rs" = "public prop handle (read, bounds, sample) a host places by a scene"

@@ -104,6 +104,13 @@ impl Wool {
         (points, (dyed * curl.shade).to_array())
     }
 
+    pub(super) fn middle(&self, place: &Place) -> Points {
+        let half = Vec3::splat(0.5);
+        let tuft = nearest(place.at / self.tuft, place.normal);
+        let middle = Chances([half, half.with_z(0.0), half]);
+        self.lock(place, &middle, &tuft, hash(tuft.cell, 911))
+    }
+
     pub(super) fn tinted(&self, dye: Vec3) -> Vec3 {
         let dyed = (dye * Vec3::from(self.tint)).min(Vec3::ONE);
         (dyed * WHOLE + 0.5).floor() / WHOLE

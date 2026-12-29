@@ -1,7 +1,7 @@
 use loom_render::{Coat, MAX_ROOTS, Vec3};
 
-use super::Pelt;
 use super::strand::{Chances, Place, Points};
+use super::{Lay, Pelt};
 use crate::count::{float, index, slot, whole};
 use crate::stuff::Wool;
 
@@ -11,7 +11,7 @@ pub const MOST_FIBRES: u32 = PASSES * MAX_ROOTS;
 const PASSES: u32 = 16;
 const SHORTEST: f32 = 1e-6;
 
-/// Round fibres in the rest pose as plain data, for a path tracer.
+/// Round fibres as plain data, for a path tracer.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fibres {
     /// Each point's place and half its thickness, `POINTS` a fibre.
@@ -55,6 +55,15 @@ fn pass() -> f32 {
 impl Pelt<'_> {
     /// The film level: the fibres of a wool in the same tufts as its live coat, at a `share` of the recipe's density. Over [`MOST_FIBRES`] none is grown.
     pub fn fibres(&self, wool: &Wool, share: f32) -> Result<Fibres, TooMany> {
+        self.film(wool, share, None)
+    }
+
+    pub(crate) fn film(
+        &self,
+        wool: &Wool,
+        share: f32,
+        lay: Option<&Lay>,
+    ) -> Result<Fibres, TooMany> {
         let mut fibres = Fibres::default();
         let Some(wool) = wool.sized(self.unit) else {
             return Ok(fibres);
@@ -77,7 +86,11 @@ impl Pelt<'_> {
                 let chances = Chances::of(wool.seed, count);
                 count += 1;
                 if let Some(place) = self.place(&root)
-                    && let Some((points, colour)) = self.grown(&wool, &place, &chances)
+                    && let Some(own) = self.grown(&wool, &place, &chances)
+                    && let Some((points, colour)) = match lay {
+                        Some(lay) => lay.laid(self, &wool, (&root, &place), own),
+                        None => Some(own),
+                    }
                 {
                     fibres.points.extend(points);
                     fibres.colours.push(colour);

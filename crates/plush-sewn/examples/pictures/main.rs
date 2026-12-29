@@ -8,6 +8,9 @@ mod cost;
 mod meets;
 #[path = "../../tests/sewn/outfits/mod.rs"]
 mod outfits;
+#[path = "../../tests/sewn/pressed.rs"]
+mod pressed;
+mod presses;
 mod stage;
 #[path = "../../tests/sewn/toys/mod.rs"]
 mod toys;
@@ -319,6 +322,7 @@ fn main() -> Result<(), Failed> {
         }
     }
     shop.meets(wants)?;
+    shop.presses(wants)?;
     if wants("group") {
         shop.group("group")?;
     }

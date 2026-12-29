@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use loom_procgen::MeshData;
 
 use super::sewing::{Sewing, beside};
@@ -210,9 +208,7 @@ fn plain(goods: Goods, body: Fabric) -> Goods {
         }
         let worn = shiny.filter(|_| hard(fabric)).unwrap_or(Fabric::FELT);
         let to = if fabric == soft { soft } else { worn };
-        out.join(Goods {
-            by: BTreeMap::from([(to, mesh)]),
-        });
+        out.of(to).extend(mesh);
     }
     out
 }

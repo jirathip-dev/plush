@@ -677,9 +677,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "loom-physics"
+version = "0.0.0"
+source = "git+https://github.com/jirathip-dev/loom?rev=525288a53963364251a8c4800369d4ae65503f46#525288a53963364251a8c4800369d4ae65503f46"
+dependencies = [
+ "glam",
+ "serde",
+]
+
+[[package]]
 name = "loom-procgen"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=4b4fd3b08f51274a3aef51b41295911f65573dd5#4b4fd3b08f51274a3aef51b41295911f65573dd5"
+source = "git+https://github.com/jirathip-dev/loom?rev=525288a53963364251a8c4800369d4ae65503f46#525288a53963364251a8c4800369d4ae65503f46"
 dependencies = [
  "glam",
  "libm",
@@ -690,7 +699,7 @@ dependencies = [
 [[package]]
 name = "loom-render"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=4b4fd3b08f51274a3aef51b41295911f65573dd5#4b4fd3b08f51274a3aef51b41295911f65573dd5"
+source = "git+https://github.com/jirathip-dev/loom?rev=525288a53963364251a8c4800369d4ae65503f46#525288a53963364251a8c4800369d4ae65503f46"
 dependencies = [
  "bytemuck",
  "glam",
@@ -701,7 +710,7 @@ dependencies = [
 [[package]]
 name = "loom-streams"
 version = "0.0.0"
-source = "git+https://github.com/jirathip-dev/loom?rev=4b4fd3b08f51274a3aef51b41295911f65573dd5#4b4fd3b08f51274a3aef51b41295911f65573dd5"
+source = "git+https://github.com/jirathip-dev/loom?rev=525288a53963364251a8c4800369d4ae65503f46#525288a53963364251a8c4800369d4ae65503f46"
 dependencies = [
  "bevy_ecs",
  "rand_pcg",
@@ -930,6 +939,7 @@ dependencies = [
 name = "plush-sewn"
 version = "0.1.0"
 dependencies = [
+ "loom-physics",
  "loom-procgen",
  "loom-render",
  "plush-loom",

@@ -106,12 +106,12 @@ from a recipe, and the host picks one:
 | Level | Call | What it is |
 | --- | --- | --- |
 | app | `sewn.meshes(true)`, as for any fabric | a live coat: about one flat fibre for every fifteen of the film's |
-| film | `sewn.fibres(share)` | every fibre, round and curved, in the rest pose as plain data for a path tracer |
+| film | `sewn.fibres(share)` | every fibre, round and curved, in the rest pose as plain data for a path tracer; `follower.fibres` has them as a frame of a saved motion bends them |
 
 - **Not for close shots.** The app level is made for whole toys. In extreme close-up its hairs show as flat ribbons with
   skin between them, so a shot that near takes the film level.
 - **The same toy.** Both sit on the same skin with the same seed, in the same tufts, whose locks lean the same way, and
-  in the same colours. A film's fibres do not bend with a pose yet.
+  in the same colours. For a film's fibres in a pose, see [Following a soft motion](#following-a-soft-motion).
 - **The same again.** One recipe and seed give the same fibres, bit for bit, on one platform.
 - **Clear of hard parts.** `clear` is how far a wool's fibres keep off the nose and off anything hard sewn on the toy,
   such as an eye, a button or metal. No fibre comes nearer than `clear` or three quarters of its root's own distance,
@@ -248,6 +248,60 @@ each place its own speed in `moves`. A touch ends when the gap is over that tent
 `cargo run -p plush-sewn --example contact` prints it all for a standing toy and a seated one: the distance between their noses
 through approach, touch and parting, then between a furry foot and a boot, and the time of each sound.
 
+## Following a soft motion
+
+A film poses the acting by hand, runs the physics once and saves what it did. The toy then follows the file: a hand on a
+belly, a nose on a cheek, a sole on the floor. `SoftMotion` in `plushspec` is that file, `.motion.json`; `spec/BODY.md` tells
+what is in it. Each frame is whole by itself, so frames are read alone and in any order.
+
+```rust
+use plushspec::SoftMotion;
+
+// Once: cut the toy up for this motion, and upload the cuts beside it.
+let motion = SoftMotion::from_json_str(&text)?;
+let follower = sewn.follower(&motion, true);
+let patches = follower.upload(&mut device, &toy);
+
+// Every frame, in any order.
+let bent = follower.bent(&sewn, frame, &pose, &look);
+let dressed = patches.figures(&toy, &bent, at);
+```
+
+- **What follows.** Skin, clothes and trim go with the dent under them. An eye with its lids, a nose, a button and any other
+  stiff part keeps its shape and goes along whole with the skin it is sewn on: moved, tilted and twisted as that skin is, by the
+  turn that fits all the places it is sewn on at best. Seams stay shut.
+- **No pressure, no change.** A frame that says nothing draws the very figures of `toy.figures`, bit for bit.
+- **Ears and tail** come late by the frame's `late`, from where the pose has them. What `loose.late` finds turned as the pose has
+  it, but for rounding, changes no bit of the pose.
+- **Fibres** lie flat in a frame's `marks`, and are darker and drawn together where those are wet. `Marks` lets them rise and
+  dry slowly. `toy::worn` turns the marks of a frame into loom's `Worn` for *any* figure with fibres, so moss or a carpet takes
+  the same ones. A figure takes 256 marks. Of more, `worn` gives the strongest, to the live toy and to a film's fibres alike.
+- **A path tracer** takes `follower.vertices` as the skin, and `follower.fibres(&sewn, &bent, share)` as the film's fibres on
+  it, posed, bent, pressed and wet.
+- **Touching.** `surface.touchable().bent(place, &follower.vertices(&sewn, &bent))` meets the skin as it is dented.
+  Take both with the same `near`. It is for the whole toy: a part from `around` has fewer vertices, and its `bent` gives `None`.
+  Every place is where it is drawn. Only where two fabrics meet, `faces` is that of one fabric there and not the mean of both.
+- **What it costs.** 11 to 32 ms to make a follower of a test toy and 2 to 9 ms a frame, on four cores of a cloud machine.
+  Only the meshes that some frame dents are drawn in cuts, of 240 joints each. A cut has 16 joints more that pull nothing in
+  sight: loom thins fibres by the box and the size of what a mesh's joints pull, and they make both those of the whole mesh.
+
+**Writing one down.** `sewn.recorder(id, seconds, grain)` lists the `places` that the file can tell of. Bind each to a soft body
+of `loom-physics` once, and give every frame where they went. `tests/sewn/pressed.rs` does all of it in one file. What to know:
+
+- **Two bodies.** Run a second world with the same body and nothing to touch it. The recorder writes only the difference, so what
+  comes from the coarseness of the body leaves no dent. A `grain` of 0.035 of the toy's height is fine enough for a finger.
+  `recorder` refuses `seconds` or a `grain` that is not over 0, and a `grain` so fine that the file could not tell of the whole toy.
+- **Lead the body** along the pose with `world.lead` and `sewn.carried`. A led body meets only `Kind::Free` pieces, so what
+  presses it is a heavy free piece whose velocity the host sets at every step.
+- **Marks.** After *every* step, give `recorder.marks` what `world.presses()` tells, each at `sewn.rests(&palette, at)` with the
+  palette of that step. Loom tells of its last step alone, so a host that asks once a frame misses a touch that ends before the frame does.
+- **Ears and tail** hang from `sewn.loose(&pose, &look)`. A `Hold::Ball` only rubs and pulls nothing back, so the host adds the
+  spring itself; `tests/sewn/swings.rs` shows one. `loose.late(now)` is what the frame takes.
+
+**Limits.** A dent is told on the toy at rest. Two parts that touch at rest, such as an arm against the belly, share the grid
+between them, and a dent in one reaches the other there. A mark does the same. A file may move a place by any finite number, but the
+toy is drawn no further than 100 km off along each axis, so that every vertex and joint stays a number and can be touched.
+
 ## Meeting
 
 The author sets a rough pose and the time; `sewn.finished(..)` bends the last little way, so that a palm is really on a leaf.
@@ -379,7 +433,7 @@ Arrows run one way, and nothing below knows what is above it.
 | `face/`, `doll/` | the bare body and its face |
 | `cloth/` | the garments, one a file, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |
-| `toy/` | baking, posing, drawing, walking, touching, meeting |
+| `toy/` | baking, posing, drawing, walking, touching, following a saved motion, meeting |
 
 ## Adding one
 
@@ -398,5 +452,6 @@ rigid piece is a value that carries its own shape and rules, and no list of kind
 
 `SEWN_OUT=<folder> cargo run -p plush-sewn --example pictures -- <words>` draws the test patterns offscreen: turned
 around bare and in each outfit, their faces, a set of motions, and all together. Words pick pictures by name:
-`robot-acts` is one toy through the face controls, once as it is and once shy. The word `cost` measures what a group
+`robot-acts` is one toy through the face controls, once as it is and once shy. `presses` is a ball put to a belly, a nose, a
+cheek and a sole by loom's physics, before, during and after. The word `cost` measures what a group
 costs to draw and pose, part by part.

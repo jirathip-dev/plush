@@ -17,5 +17,6 @@ pub use needle::goods::SewnMesh;
 pub use pattern::Pattern;
 pub use stuff::{Fabric, Fabrics, Stuff, Wool, dye};
 pub use toy::{
-    Baking, Contact, Finished, Meeting, Met, Outfit, Place, Probe, Sewn, Surface, Toy, When,
+    Baking, Bent, Contact, Finished, Follower, Loose, Marks, Meeting, Met, Outfit, Patches, Place,
+    Probe, Recorder, Sewn, Surface, Toy, When,
 };

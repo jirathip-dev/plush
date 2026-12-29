@@ -27,22 +27,27 @@ impl Mask {
         for right in [false, true] {
             let eye = mirrored_anchor(self.eye, right);
             if seeing {
-                self.eye(goods, eye, right, near);
-            }
-            if near && seeing {
-                let hard = matches!(body.fabric.weave().shine, Shine::Hard { .. });
-                let smooth = hard || body.fabric == Fabric::VINYL;
-                let lid = Stuff {
-                    fabric: if smooth { body.fabric } else { Fabric::FELT },
-                    colour: self.marks.eye.lid.unwrap_or(body.colour),
-                };
-                self.lids(goods, eye, right, lid);
+                goods.stiff(|goods| {
+                    self.eye(goods, eye, right, near);
+                    if near {
+                        self.lids(goods, eye, right, self.lid_stuff(body));
+                    }
+                });
             }
             self.brow(goods, right, near);
         }
-        self.sew_nose(goods, near);
+        goods.stiff(|goods| self.sew_nose(goods, near));
         if let Some((lips, mark)) = self.lips.as_ref().zip(self.marks.mouth) {
             mouth(goods, lips, &mark, near);
+        }
+    }
+
+    fn lid_stuff(&self, body: Stuff) -> Stuff {
+        let hard = matches!(body.fabric.weave().shine, Shine::Hard { .. });
+        let smooth = hard || body.fabric == Fabric::VINYL;
+        Stuff {
+            fabric: if smooth { body.fabric } else { Fabric::FELT },
+            colour: self.marks.eye.lid.unwrap_or(body.colour),
         }
     }
 

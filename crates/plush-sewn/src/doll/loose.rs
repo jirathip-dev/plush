@@ -115,12 +115,11 @@ impl Doll {
         };
         let tufts = [finest, Detail::Plain].map(all).into_iter().find(fits);
         for (piece, spot, rows, sides) in tufts.unwrap_or_else(|| all(Detail::Least)) {
-            let mut kit = Kit {
-                goods: &mut *goods,
-                stuff: piece.stuff.unwrap_or(self.pattern.stuff),
-                nap: 0.7,
-            };
-            kit.lathe(spot, &rows, sides);
+            let stuff = piece.stuff.unwrap_or(self.pattern.stuff);
+            goods.stiff(|goods| {
+                let nap = 0.7;
+                Kit { goods, stuff, nap }.lathe(spot, &rows, sides);
+            });
         }
     }
 

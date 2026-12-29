@@ -1,5 +1,6 @@
 mod film;
 mod hard;
+mod lay;
 mod reach;
 mod strand;
 mod tuft;
@@ -8,6 +9,7 @@ use loom_render::{Coat, Root, Vec3, Vertex};
 
 pub use film::{Fibres, MOST_FIBRES, TooMany};
 pub use hard::Hard;
+pub(crate) use lay::Lay;
 use strand::Place;
 
 use crate::count::{index, slot, whole};
@@ -32,6 +34,11 @@ pub struct Pelt<'a> {
     pub unit: f32,
 }
 
+fn corner(vertices: &[Vertex], corner: u32) -> Option<(Vec3, Vec3)> {
+    let vertex = vertices.get(slot(corner))?;
+    Some((vertex.at.into(), vertex.normal.into()))
+}
+
 impl Pelt<'_> {
     /// The app level: the live coat of a fabric that has one, close by or far away.
     #[must_use]
@@ -46,6 +53,9 @@ impl Pelt<'_> {
         }
         if let Some((reach, clear)) = self.held(fabric, &coat) {
             roots.retain_mut(|root| self.trimmed(root, reach, clear));
+            for (root, number) in roots.iter_mut().zip(0..) {
+                root.number = number;
+            }
         }
         Some((coat, roots))
     }
@@ -65,8 +75,7 @@ impl Pelt<'_> {
     }
 
     fn corner(&self, corner: u32) -> Option<(Vec3, Vec3)> {
-        let vertex = self.vertices.get(slot(corner))?;
-        Some((vertex.at.into(), vertex.normal.into()))
+        self::corner(self.vertices, corner)
     }
 
     fn area(&self) -> f32 {
@@ -134,6 +143,33 @@ fn undercoat(wool: &Wool, index: u32, root: &mut Root) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_coat_kept_off_a_hard_part_counts_the_fibres_that_are_left() {
+        let corner = |x, z| Vertex {
+            at: [x, 0.0, z],
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0; 2],
+            colour: [255; 4],
+        };
+        let vertices = [corner(0.0, 0.0), corner(0.0, 1.0), corner(1.0, 0.0)];
+        let [a, b, c] = vertices.map(|vertex| Vec3::from(vertex.at));
+        let grown = |hard: &Hard| {
+            let pelt = Pelt {
+                vertices: &vertices,
+                indices: &[0, 1, 2],
+                fur: &[1.0; 3],
+                hard,
+                unit: 1.0,
+            };
+            let coat = pelt.coat(Fabric::LAMBSWOOL, true);
+            coat.map_or_else(Vec::new, |(_, roots)| roots)
+        };
+        let whole = grown(&Hard::default()).len();
+        let left = grown(&Hard::new(&[[a, b.lerp(c, 0.5), c]]));
+        assert!(!left.is_empty() && left.len() < whole, "{}", left.len());
+        assert!(left.iter().zip(0..).all(|(root, own)| root.number == own));
+    }
 
     #[test]
     fn a_touched_pile_is_never_shorter_farther_off() {

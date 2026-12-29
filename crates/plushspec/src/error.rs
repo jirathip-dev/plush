@@ -6,6 +6,8 @@ use serde::Deserialize;
 pub const SUPPORTED_SCHEMA_VERSION: u32 = 3;
 /// The scene schema version this crate reads.
 pub const SCENE_SCHEMA_VERSION: u32 = 2;
+/// The soft motion schema version this crate reads. It is the first, so nothing older is converted.
+pub const MOTION_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Deserialize)]
 struct VersionHeader {
@@ -19,6 +21,7 @@ pub enum PlushSpecError {
     LookNotWritten { what: String },
     UnknownKey { at: String },
     OutfitMaterialTaken { material: String },
+    MotionNotSound { at: String },
     Body(BodyError),
     Json(serde_json::Error),
 }
@@ -38,6 +41,7 @@ impl fmt::Display for PlushSpecError {
                     "the outfit lists material `{material}`, which the plush has"
                 )
             }
+            Self::MotionNotSound { at } => write!(f, "a soft motion is not sound: {at}"),
             Self::Body(err) => write!(f, "body: {err}"),
             Self::Json(err) => write!(f, "json decode error: {err}"),
         }

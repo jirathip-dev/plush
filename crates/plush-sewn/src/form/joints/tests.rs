@@ -251,3 +251,17 @@ fn a_lifted_wing_turns_about_its_own_root_and_takes_its_tip_along() {
     let at = before.origin(Bone::Wing, true);
     assert!(at.distance(wing.transform_point3(Vec3::ZERO)) < 1e-6 && at.length() > 0.1);
 }
+
+#[test]
+fn a_turned_bone_stays_where_it_is_joined_on_and_turns_no_other() {
+    let was = of(&posed(), &Look::default());
+    let by = Mat4::from_rotation_x(0.4);
+    for (bone, right) in [(Bone::Ear, false), (Bone::Ear, true), (Bone::Tail, false)] {
+        let mut now = was.clone();
+        now.turn(bone, right, by);
+        assert!(same(now.bone(bone, right), was.bone(bone, right) * by));
+        assert_eq!(now.origin(bone, right), was.origin(bone, right));
+        let changed = was.at.iter().zip(&now.at).filter(|(was, now)| was != now);
+        assert_eq!(changed.count(), 1, "{bone:?}");
+    }
+}

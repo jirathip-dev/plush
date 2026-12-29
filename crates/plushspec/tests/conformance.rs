@@ -50,6 +50,8 @@ mod property_body;
 mod property_files;
 #[path = "conformance/property_motion.rs"]
 mod property_motion;
+#[path = "conformance/property_soft.rs"]
+mod property_soft;
 #[path = "conformance/property_walk_feet.rs"]
 mod property_walk_feet;
 #[path = "conformance/props.rs"]
@@ -60,6 +62,22 @@ mod refusals;
 mod rig;
 #[path = "conformance/schemas.rs"]
 mod schemas;
+#[path = "conformance/soft.rs"]
+mod soft;
+#[path = "conformance/soft_decimals.rs"]
+mod soft_decimals;
+#[path = "conformance/soft_doors.rs"]
+mod soft_doors;
+#[path = "conformance/soft_edges.rs"]
+mod soft_edges;
+#[path = "conformance/soft_ranges.rs"]
+mod soft_ranges;
+#[path = "conformance/soft_shapes.rs"]
+mod soft_shapes;
+#[path = "conformance/soft_shares.rs"]
+mod soft_shares;
+#[path = "conformance/soft_writes.rs"]
+mod soft_writes;
 #[path = "conformance/toml.rs"]
 mod toml;
 #[path = "conformance/walk.rs"]

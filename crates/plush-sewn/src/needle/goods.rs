@@ -17,12 +17,15 @@ pub struct SewnMesh {
     pub indices: Vec<u32>,
     /// How long the fibres stand at each vertex, 0 bare to 1 full.
     pub fur: Vec<f32>,
+    /// Which stiff part each vertex is of, such as an eye, the nose, a button or a hat, from 1. 0 is soft: skin, cloth and stitches.
+    pub parts: Vec<u32>,
     pub coat: Option<(Coat, Vec<Root>)>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Goods {
     pub(crate) by: BTreeMap<Fabric, SewnMesh>,
+    stiff: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +53,17 @@ impl SewnMesh {
         });
         self.skins.push(skin);
         self.fur.push(corner.fur.clamp(0.0, 1.0));
+        self.parts.push(0);
         new
+    }
+
+    pub(crate) fn extend(&mut self, more: Self) {
+        let first = index(self.vertices.len());
+        self.vertices.extend(more.vertices);
+        self.skins.extend(more.skins);
+        self.fur.extend(more.fur);
+        self.parts.extend(more.parts);
+        self.indices.extend(more.indices.iter().map(|i| i + first));
     }
 
     #[must_use]
@@ -139,18 +152,67 @@ impl Goods {
         self.by.values().map(SewnMesh::triangles).sum()
     }
 
-    pub(crate) fn join(&mut self, other: Self) {
+    pub(crate) fn stiff(&mut self, sew: impl FnOnce(&mut Self)) {
+        let mut own = Self::default();
+        sew(&mut own);
+        own.stiff += 1;
+        for part in own.by.values_mut().flat_map(|mesh| &mut mesh.parts) {
+            if *part == 0 {
+                *part = own.stiff;
+            }
+        }
+        self.join(own);
+    }
+
+    pub(crate) fn join(&mut self, mut other: Self) {
+        for part in other.by.values_mut().flat_map(|mesh| &mut mesh.parts) {
+            *part += if *part > 0 { self.stiff } else { 0 };
+        }
+        self.stiff += other.stiff;
         for (fabric, more) in other.by {
-            let mesh = self.of(fabric);
-            let first = index(mesh.vertices.len());
-            mesh.vertices.extend(more.vertices);
-            mesh.skins.extend(more.skins);
-            mesh.fur.extend(more.fur);
-            mesh.indices.extend(more.indices.iter().map(|i| i + first));
+            self.of(fabric).extend(more);
         }
     }
 }
 
 pub(crate) fn dyed(under: [f32; 3], over: [f32; 3], d: f32, soft: f32) -> [f32; 3] {
     blend(under, over, step(soft.max(1e-4), -soft.max(1e-4), d))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dab(goods: &mut Goods, fabric: Fabric) {
+        let corner = Corner {
+            at: Vec3::ZERO,
+            normal: Vec3::Y,
+            uv: [0.0; 2],
+            colour: [0.5; 3],
+            fur: 0.0,
+        };
+        goods.of(fabric).push(corner, Skin::default());
+    }
+
+    #[test]
+    fn every_stiff_part_keeps_a_number_of_its_own() {
+        let mut goods = Goods::default();
+        dab(&mut goods, Fabric::FELT);
+        let pair = |goods: &mut Goods| {
+            goods.stiff(|goods| dab(goods, Fabric::FELT));
+            goods.stiff(|goods| {
+                goods.stiff(|goods| dab(goods, Fabric::FELT));
+                dab(goods, Fabric::GLOSS);
+                dab(goods, Fabric::FELT);
+            });
+        };
+        pair(&mut goods);
+        let mut more = Goods::default();
+        pair(&mut more);
+        dab(&mut more, Fabric::GLOSS);
+        goods.join(more);
+        let parts = |fabric| goods.by.get(&fabric).map(|mesh| mesh.parts.clone());
+        assert_eq!(parts(Fabric::FELT), Some(vec![0, 1, 2, 3, 4, 5, 6]));
+        assert_eq!(parts(Fabric::GLOSS), Some(vec![3, 6, 0]));
+    }
 }

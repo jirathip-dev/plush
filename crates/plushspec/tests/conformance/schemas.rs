@@ -116,7 +116,7 @@ fn bounds(s: &Value, v: &Value, at: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn json(path: &str) -> Result<Value, Box<dyn Error>> {
+pub fn json(path: &str) -> Result<Value, Box<dyn Error>> {
     Ok(serde_json::from_str(&fs::read_to_string(
         spec_root().join(path),
     )?)?)
@@ -131,7 +131,7 @@ fn set(doc: &mut Value, at: &str, key: &str, value: Value) -> Result<(), Box<dyn
     Ok(())
 }
 
-fn validate(schema: &Value, doc: &Value) -> Result<(), String> {
+pub fn validate(schema: &Value, doc: &Value) -> Result<(), String> {
     Checker { root: schema }.check(schema, doc, "$")
 }
 
@@ -145,6 +145,7 @@ fn fixtures_match_their_schemas() -> Result<(), Box<dyn Error>> {
         ("scene", "neutral-yard.scene.json"),
         ("prop", "neutral-block.prop.json"),
         ("prop", "studio.prop.json"),
+        ("motion", "neutral-press.motion.json"),
     ] {
         let s = json(&format!("schemas/{schema}.schema.json"))?;
         validate(&s, &json(&format!("fixtures/{fixture}"))?)
@@ -204,6 +205,10 @@ fn schemas_refuse_wrong_shapes() -> Result<(), Box<dyn Error>> {
     let mut prop = json("fixtures/neutral-block.prop.json")?;
     set(&mut prop, "", "rig", Value::Object(Map::new()))?;
     assert!(validate(&prop_schema, &prop).is_err());
+    let motion_schema = json("schemas/motion.schema.json")?;
+    let mut motion = json("fixtures/neutral-press.motion.json")?;
+    set(&mut motion, "/frames/1/marks/0", "pressed", 1.5.into())?;
+    assert!(validate(&motion_schema, &motion).is_err());
     let scene_schema = json("schemas/scene.schema.json")?;
     let mut scene = json("fixtures/neutral-yard.scene.json")?;
     set(&mut scene, "", "backdrop", "studio".into())?;

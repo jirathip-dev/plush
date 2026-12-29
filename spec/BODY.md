@@ -139,3 +139,31 @@ replace by `name` or append; `base` fields replace; `let` entries append), set t
 surface for the neutral plush (version 3, and version 2 converted as it is read) in fixed poses, and the skeleton's joints and marks; the core
 evaluates the language on the CPU and matches to 1e-5 (relative above 1). `vnoise`, `worley` and `sherpa`
 go through the platform's `sin` (MATH §7), so their own vectors match to `noise_tolerance` (5e-3). An engine that compiles the language is checked by its own renders.
+
+## 7. Soft motion
+
+A `.motion.json` file (`motion.schema.json`, version 1) holds what a simulation made of one soft thing: a plush, but also moss or a
+carpet. A frame is a moment, `seconds` after the one before. It is whole by itself, so frames are read in any order and one at a time, and a
+frame that says nothing leaves the thing just as its pose has it. All places and ways are those of the thing **at rest**: a dent is made
+in the rest shape first, and the pose then bends what is left. So a dent goes along with a limb.
+
+- **`moved`** is how far places of a grid have moved. A place `on = [i, j, k]` lies at `grain · [i, j, k]`. A place `p` between them has
+  moved by the even mix of the eight around it: with `u = p / grain`, `c = floor(u)` and `t = u − c`,
+
+  `moved(p) = Σ_{a,b,d ∈ {0,1}} w(t.x, a) · w(t.y, b) · w(t.z, d) · by[c + (a, b, d)]`, where `w(t, 0) = 1 − t` and `w(t, 1) = t`.
+
+  A place that a frame does not name has moved by 0, and so has one that no signed 32-bit `i`, `j` or `k` can name. A frame that names
+  one twice is refused.
+- **`late`** is how much further than the pose the loose parts are turned: `ear_l`, `ear_r` and `tail`, each a unit quaternion
+  `[x, y, z, w]` in the axes of its own joint, applied after the pose's own turn.
+- **`marks`** are balls in which fibres are `pressed` flat or `wet`, each from 0 to 1. With `r` how far a root at rest is from `at`, in shares
+  of `radius`, a mark counts `1 − smoothstep(0.5, 1, r)`. Of several, the one that presses a root most counts, and the one that wets it most.
+  How far a pressed fibre has risen again is told by each frame's own `pressed`, not by the frames before.
+  A frame may tell any number of them. A drawer that takes only so many takes the strongest, by the larger of `pressed` and `wet`, and of
+  equals the first; it does so for every way it draws the thing.
+
+Every number is finite as a 32-bit float, `seconds` and `grain` are over 0, and the steps `i`, `j` and `k` are signed 32-bit whole numbers
+written as such: `1`, not `1.0`. A reader judges a number by the digits that the file has, before it rounds it to any count of bits, so
+a `pressed` of `1.00000001`, `1.00000000000000001` or `-1e-400` is refused. What a reader refuses, a writer refuses too, so a file that was written can always be read.
+
+`plushspec` reads and writes the file (`SoftMotion`), also through `serde`, and mixes the grid (`SoftField`). How skin and fibres take it is the drawer's.

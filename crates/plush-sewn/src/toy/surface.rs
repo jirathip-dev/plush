@@ -108,6 +108,12 @@ impl Surface {
         self.named.get(name.as_ref()).map(|named| named.spot)
     }
 
+    /// Where `name` is on the toy at rest: where a mark or a dent of a saved motion is told for it.
+    #[must_use]
+    pub fn at_rest(&self, name: impl AsRef<str>) -> Option<Vec3> {
+        self.named.get(name.as_ref()).map(|named| named.at)
+    }
+
     pub(super) fn owned(&self, name: impl AsRef<str>) -> Option<(Spot, Limb)> {
         let named = self.named.get(name.as_ref())?;
         Some((named.spot, named.limb))
@@ -119,7 +125,7 @@ impl Surface {
         all.map(|(name, named)| (name.as_str(), named.spot))
     }
 
-    /// The whole of it for loom's `touch`. Keep it: a pose of it, by the palette the toy is drawn with, is all that a frame costs.
+    /// The whole of it for loom's `touch`. Keep it: a pose of it, by the palette the toy is drawn with, is all that a frame costs. Its vertices are those of [`Sewn::meshes`], mesh after mesh, so its `bent` takes what [`super::Follower::vertices`] gives.
     #[must_use]
     pub fn touchable(&self) -> Touchable {
         self.part(&vec![true; self.indices.len() / 3])
@@ -192,19 +198,24 @@ impl Surface {
     }
 
     fn part(&self, kept: &[bool]) -> Touchable {
-        let mut moved = vec![None; self.vertices.len()];
-        let (mut vertices, mut skins, mut grown) = (Vec::new(), Vec::new(), Vec::new());
         let (tris, _) = self.indices.as_chunks::<3>();
+        let mut used = vec![kept.iter().all(|keep| *keep); self.vertices.len()];
         for (tri, _) in tris.iter().zip(kept).filter(|(_, keep)| **keep) {
             for corner in tri.map(slot) {
-                if let Some(place @ None) = moved.get_mut(corner) {
-                    *place = Some(index(vertices.len()));
-                    vertices.extend(self.vertices.get(corner));
-                    skins.extend(self.skins.get(corner));
-                    let fur = self.fibres.as_ref().and_then(|(_, fur)| fur.get(corner));
-                    grown.push(fur.copied().unwrap_or(0.0));
-                }
+                used.get_mut(corner)
+                    .into_iter()
+                    .for_each(|used| *used = true);
             }
+        }
+        let mut moved = vec![None; self.vertices.len()];
+        let (mut vertices, mut skins, mut grown) = (Vec::new(), Vec::new(), Vec::new());
+        let own = moved.iter_mut().enumerate().zip(used);
+        for ((corner, place), _) in own.filter(|(_, used)| *used) {
+            *place = Some(index(vertices.len()));
+            vertices.extend(self.vertices.get(corner));
+            skins.extend(self.skins.get(corner));
+            let fur = self.fibres.as_ref().and_then(|(_, fur)| fur.get(corner));
+            grown.push(fur.copied().unwrap_or(0.0));
         }
         let place = |corner: &u32| moved.get(slot(*corner)).copied().flatten();
         let own = |(tri, keep): (&[u32; 3], &bool)| {
@@ -246,45 +257,4 @@ fn joined(vertices: &mut [Vertex], skins: &[Skin]) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::pattern::Build;
-    use crate::stuff::Fabric;
-
-    #[test]
-    fn fibres_count_from_the_height_that_loom_grows_them() {
-        let whole = Sewn::new(&Build::default().pattern(Fabric::SHAGGY.dyed([0.5; 3])));
-        let whole = whole.surface(true);
-        let coat = whole.fibres.as_ref().map(|(coat, _)| coat);
-        let grown = |tall: f32| {
-            let mask = vec![tall; whole.vertices.len()];
-            coat.map(|coat| coat.roots(&whole.vertices, &whole.indices, &mask).len())
-        };
-        assert!(grown(GROWS) > Some(0));
-        assert_eq!(grown(GROWS.next_down()), Some(0));
-    }
-
-    #[test]
-    fn what_moves_apart_never_shares_a_place() {
-        let toy = Sewn::new(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
-        let shared = |vertices: &[Vertex], skins: &[Skin]| {
-            let mut known = BTreeMap::new();
-            let all = vertices.iter().zip(skins);
-            all.filter(|(vertex, skin)| {
-                let own = known.entry(vertex.at.map(f32::to_bits)).or_insert(**skin);
-                own != *skin
-            })
-            .count()
-        };
-        let drawn = toy.meshes(true).iter();
-        let lids: usize = drawn.map(|mesh| shared(&mesh.vertices, &mesh.skins)).sum();
-        assert!(lids > 0, "no lids meet, so this looks at nothing");
-        let whole = toy.surface(true);
-        assert_eq!(shared(&whole.vertices, &whole.skins), 0);
-        let drawn = toy.meshes(true).iter().flat_map(|mesh| &mesh.vertices);
-        for (own, drawn) in whole.vertices.iter().zip(drawn) {
-            let off = Vec3::from(own.at).distance(Vec3::from(drawn.at));
-            assert!(off < 1e-6, "{off} off the drawn skin");
-        }
-    }
-}
+mod tests;
