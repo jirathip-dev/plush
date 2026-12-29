@@ -42,7 +42,7 @@ Property tests (`proptest`) live in `property_*` modules, as `rust/proptest` run
 256 cases a PR, 10000 a night. `every_property_test_is_in_a_module_the_gate_runs` fails for one that lives elsewhere.
 Commit the `.proptest-regressions` file a failure leaves beside its test, with the fix.
 Keep `prop` out of the names of `plush-sewn`'s tests, which bake whole toys: that gate would run each of them again.
-`no_sewn_test_runs_in_both_test_gates` fails for one that has it.
+`bug_133_no_sewn_test_runs_in_both_test_gates` fails for one that has it.
 
 `rust/test` has a 600 s budget under `[budgets]` in `.gatekeeper/config/base.toml`, as a slow hosted runner takes over
 1.5 times the usual 200 s. 600 s is the most `core/pr-speed` allows: past it, make the tests cheaper.

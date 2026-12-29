@@ -1,5 +1,6 @@
 use crate::ci_workflows::repo_root;
 use crate::doctests::rust_files;
+use crate::toml::{Value, find, read};
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
@@ -87,7 +88,7 @@ fn run_twice(files: &[(PathBuf, String)]) -> Vec<String> {
 }
 
 #[test]
-fn no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
+fn bug_133_no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
     let mut files = Vec::new();
     for path in rust_files(&repo_root().join("crates/plush-sewn"))? {
         let text = fs::read_to_string(&path)?;
@@ -104,9 +105,60 @@ fn no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_test_that_would_run_twice_is_seen() {
+fn bug_133_a_test_that_would_run_twice_is_seen() {
     let text = "mod props;\nmod property_fit;\n#[test]\n#[ignore]\nfn a_prop_fits() {\n}\nfn prop() {}\n#[test]\nfn a_hat_fits() {}";
     let files = [(PathBuf::from("tests/all.rs"), text.to_string())];
     let wanted = ["tests/all.rs: props", "tests/all.rs: a_prop_fits"];
     assert_eq!(run_twice(&files), wanted);
+}
+
+fn budget(config: &str, gate: &str) -> Result<Option<u32>, Box<dyn Error>> {
+    match find(&read(config)?, &["budgets", gate]) {
+        Some(Value::Bare(seconds)) => Ok(Some(seconds.replace('_', "").parse()?)),
+        Some(other) => Err(format!("`{gate}` has no whole number of seconds: {other:?}").into()),
+        None => Ok(None),
+    }
+}
+
+#[test]
+fn bug_133_the_test_gate_gives_a_slow_runner_twice_the_usual_time() -> Result<(), Box<dyn Error>> {
+    let config = fs::read_to_string(repo_root().join(".gatekeeper/config.toml"))?;
+    let seconds = budget(&config, "rust/test")?.ok_or("rust/test has the pack's budget, 300 s")?;
+    assert!(
+        seconds >= 600,
+        "a slow hosted runner took 304 s; {seconds} s"
+    );
+    Ok(())
+}
+
+#[test]
+fn bug_133_a_budget_is_read_however_it_is_spelled() -> Result<(), Box<dyn Error>> {
+    for text in [
+        "[budgets]\n\"rust/test\" = 600",
+        "[budgets]\n\"rust/test\" = 600 # slow runners",
+        "[budgets] # seconds\n# \"rust/test\" = 300\n\n  'rust/test'=6_00\r\n",
+        "[ \"budgets\" ]\n\"rust/mutants\" = 9\n\"rust\\u002ftest\" = 600\n[tests]\n\"rust/test\" = 1",
+        "[tests]\n\"rust/test\" = 1\n[budgets]\n\"rust/test\" = 600",
+        "budgets.\"rust/test\" = 600",
+        "budgets = { 'rust/test' = 600 }",
+    ] {
+        assert_eq!(budget(text, "rust/test")?, Some(600), "{text}");
+    }
+    for text in [
+        "",
+        "\"rust/test\" = 600",
+        "[budgets]\n[tests]\n\"rust/test\" = 600",
+        "[tests]\n\"rust/test\" = 600\n[budgets]",
+        "[budgets.more]\n\"rust/test\" = 600",
+        "[budgets]\n# \"rust/test\" = 600",
+        "[budgets]\n\"rust/tests\" = 600\nrust.test = 600",
+        "[budgets]\nnote = '\"rust/test\" = 600'",
+    ] {
+        assert_eq!(budget(text, "rust/test")?, None, "{text}");
+    }
+    for value in ["'600'", "6.5", "true", "[600]", "-1"] {
+        let text = format!("[budgets]\n\"rust/test\" = {value}");
+        assert!(budget(&text, "rust/test").is_err(), "{text}");
+    }
+    Ok(())
 }

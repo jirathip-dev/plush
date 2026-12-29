@@ -12,7 +12,13 @@ ignore = ["docs/**", "**/*.md"]
 paths = ["crates/plushspec/**", "spec/fixtures/**"]
 
 [rust.mutants]
-paths = ["crates/plushspec/src/**"]
+paths = [
+    "crates/plushspec/src/**",
+    "crates/plush-animalese/src/**",
+    "crates/plush-loom/src/blend.rs",
+    "crates/plush-loom/src/footing.rs",
+    "crates/plush-loom/src/marks.rs",
+]
 cap_secs = 10000
 
 [budgets]

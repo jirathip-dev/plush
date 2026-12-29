@@ -113,7 +113,7 @@ fn hooded(name: &str, pattern: &Pattern, under: &Outfit) {
 }
 
 #[test]
-fn a_hood_lies_close_round_the_face_and_on_the_shoulders() {
+fn bug_100_a_hood_lies_close_round_the_face_and_on_the_shoulders() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
     let layers = [Garment::tunic, Garment::belt, Garment::cape].map(|cut| cut(felt));
     let layers = layers.into_iter().fold(Outfit::default(), Outfit::with);
@@ -129,7 +129,7 @@ fn a_hood_lies_close_round_the_face_and_on_the_shoulders() {
 }
 
 #[test]
-fn a_long_robe_hides_the_feet_of_a_seated_toy_from_the_front() {
+fn bug_100_a_long_robe_hides_the_feet_of_a_seated_toy_from_the_front() {
     let robe = Garment::robe(Fabric::METAL.dyed([0.5; 3]));
     for (name, pattern) in toys::all() {
         let toy = Sewn::dressed(&pattern, &Outfit::default().with(robe));
@@ -204,7 +204,7 @@ fn crossed(toy: &Sewn, palette: &[Mat4], first: usize) -> (u16, u16) {
 }
 
 #[test]
-fn no_trim_of_hanging_cloth_shows_through_a_folded_wing() {
+fn bug_100_no_trim_of_hanging_cloth_shows_through_a_folded_wing() {
     let [felt, wool] = [Fabric::FELT, Fabric::SHAGGY].map(|fabric| fabric.dyed([0.5; 3]));
     let cuts = [
         ("coat", Garment::coat(felt)),

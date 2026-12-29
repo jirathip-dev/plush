@@ -1,4 +1,5 @@
 use plush_loom::{Activity, Expression, FootedWalker, PoseBlender, SurfaceQuery, activity_pose};
+use plushspec::PlushRigPose;
 use plushspec::walk::Ground;
 
 use crate::{Result, plush};
@@ -98,5 +99,37 @@ fn a_walker_tilts_its_feet_to_the_slope_and_wears_the_expression() -> Result {
     assert_eq!(walking.pose.eyes, "narrow");
     let asleep = step(Activity::Sleep);
     assert_eq!((asleep.pose.leg_l, asleep.pose.ankle_l), ([0.0; 2], 0.0));
+    Ok(())
+}
+
+#[test]
+fn a_walkers_motion_runs_on_with_time_and_holds_on_bad_time() -> Result {
+    let ground = SurfaceQuery::new(level);
+    let mut walker = FootedWalker::new(&plush()?, [0.0; 2], 0.0);
+    let mut settled = |dt| {
+        walker.step(dt, None, Activity::Work, Expression::Neutral, &ground);
+        walker.pose().clone()
+    };
+    let at = |seconds: f32| {
+        let phase = (5.2 * seconds).rem_euclid(std::f32::consts::TAU);
+        activity_pose(Activity::Work, Expression::Neutral, phase)
+    };
+    let near = |got: &PlushRigPose, want: &PlushRigPose| {
+        let mut pairs = got.arm_l.iter().zip(&want.arm_l);
+        pairs.all(|(a, b)| (a - b).abs() < 1e-2)
+    };
+    assert!(!near(&at(2.0), &at(4.5)), "the two times look alike");
+    for bad in [f32::NAN, f32::INFINITY] {
+        let mut lost = at(2.0);
+        lost.arm_l = [bad; 2];
+        assert!(!near(&lost, &at(2.0)) && !near(&lost, &lost), "{bad}");
+    }
+    assert!(near(&settled(2.0), &at(2.0)));
+    let last = settled(2.5);
+    assert!(near(&last, &at(4.5)));
+    for dt in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(settled(dt), last, "{dt}");
+    }
+    assert!(near(&settled(2.0), &at(6.5)), "bad time moved the clock");
     Ok(())
 }

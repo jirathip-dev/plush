@@ -60,7 +60,7 @@ impl FootedWalker {
         expression: Expression,
         ground: &dyn Ground,
     ) -> Stance {
-        let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         self.phase = (self.phase + dt * 5.2).rem_euclid(std::f32::consts::TAU);
         let target_pose = activity_pose(activity, expression, self.phase);
         let blended = self.blender.step(&target_pose, dt).clone();

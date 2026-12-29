@@ -92,7 +92,7 @@ fn flows(name: &str, pattern: &Pattern, garment: Garment) {
 }
 
 #[test]
-fn cloth_never_leaps_when_a_toy_sits_down_or_talks_on_its_seat() {
+fn bug_100_cloth_never_leaps_when_a_toy_sits_down_or_talks_on_its_seat() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
     std::thread::scope(|scope| {
         for (name, pattern) in toys::all() {
@@ -105,7 +105,7 @@ fn cloth_never_leaps_when_a_toy_sits_down_or_talks_on_its_seat() {
 }
 
 #[test]
-fn a_wing_never_leaps_as_it_spreads_over_hanging_cloth() {
+fn bug_100_a_wing_never_leaps_as_it_spreads_over_hanging_cloth() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
     let winged = toys::all()
         .into_iter()
@@ -138,7 +138,7 @@ fn a_wing_never_leaps_as_it_spreads_over_hanging_cloth() {
 }
 
 #[test]
-fn a_hoods_trim_has_no_notch_beside_raised_eyes() {
+fn bug_100_a_hoods_trim_has_no_notch_beside_raised_eyes() {
     for (name, pattern) in toys::all() {
         let hood = Garment::hood(Fabric::FELT.dyed([0.5; 3]));
         let hood = hood.trimmed(Fabric::METAL.dyed([0.5; 3]));

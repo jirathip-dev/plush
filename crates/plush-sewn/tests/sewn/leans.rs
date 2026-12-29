@@ -135,12 +135,12 @@ fn keeps_its_width(poses: impl Fn(&Pattern) -> Vec<Vec<(String, PlushRigPose)>> 
 }
 
 #[test]
-fn a_standing_toys_hem_keeps_its_width_as_it_leans_and_gestures() {
+fn bug_100_a_standing_toys_hem_keeps_its_width_as_it_leans_and_gestures() {
     keeps_its_width(|_| vec![from("standing", &idle(), moves(&idle()))]);
 }
 
 #[test]
-fn a_seated_toys_hem_stays_on_its_lap_as_it_leans() {
+fn bug_100_a_seated_toys_hem_stays_on_its_lap_as_it_leans() {
     keeps_its_width(|pattern| {
         let shape = pattern.shape();
         let seats = [0.0, 0.4 * shape.rig.hips[1]];

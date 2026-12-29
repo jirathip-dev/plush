@@ -72,7 +72,6 @@ pub fn note(
     }
     let index = i64::from(u32::from(lower)) - 97;
     let vowel = match lower {
-        'a' => 0,
         'e' => 1,
         'i' | 'y' => 2,
         'o' => 3,

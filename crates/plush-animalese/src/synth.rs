@@ -48,8 +48,12 @@ impl Synth {
         self.mouth = note.mouth;
     }
 
-    /// Fills `out` with the next samples.
+    /// Fills `out` with the next samples: silence at a sample rate that is not finite and positive.
     pub fn render(&mut self, out: &mut [f32]) {
+        if !(self.sample_rate.is_finite() && self.sample_rate > 0.0) {
+            out.fill(0.0);
+            return;
+        }
         let dt = 1.0 / self.sample_rate;
         let mut peak: f64 = 0.0;
         for sample in out {
@@ -72,15 +76,15 @@ impl Synth {
 
     fn envelope(&mut self, dt: f64) -> f64 {
         self.age += dt;
+        self.hz += (self.target_hz - self.hz) * (dt * 42.0).min(1.0);
         let (t, length) = (self.age, self.seconds);
-        let mut amp = 0.0;
-        if t < length {
+        if length > 0.0 {
             let attack = (t / 0.008).min(1.0);
             let release = (1.0 - ((t - length * 0.42) / (length * 0.58)).max(0.0)).max(0.0);
-            amp = attack * release * release;
+            attack * release * release
+        } else {
+            0.0
         }
-        self.hz += (self.target_hz - self.hz) * (dt * 42.0).min(1.0);
-        amp
     }
 
     fn next(&mut self, amp: f64, dt: f64) -> f64 {

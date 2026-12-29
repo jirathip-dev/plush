@@ -36,6 +36,8 @@ mod language_edges;
 mod laws;
 #[path = "conformance/mutant_exclusions.rs"]
 mod mutant_exclusions;
+#[path = "conformance/mutant_lists.rs"]
+mod mutant_lists;
 #[path = "conformance/mutant_paths.rs"]
 mod mutant_paths;
 #[path = "conformance/mutant_runs.rs"]

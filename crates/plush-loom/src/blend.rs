@@ -23,7 +23,7 @@ impl PoseBlender {
 
     /// Advances the blended pose toward `target` over `dt` seconds.
     pub fn step(&mut self, target: &PlushRigPose, dt: f32) -> &PlushRigPose {
-        let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         let alpha = (1.0 - (-self.rate * dt).exp()).clamp(0.0, 1.0);
         self.current = blend(&self.current, target, alpha);
         self.current.eyes.clone_from(&target.eyes);

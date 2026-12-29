@@ -1,25 +1,11 @@
 use crate::ci_workflows::repo_root;
 use crate::doctests::rust_files;
+use crate::mutant_lists::{OWED, WEEKLY};
 use crate::mutant_runs::judged;
 use crate::toml::{Entry, Value, find, read};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-const OWED: [&str; 12] = [
-    "crates/plush-animalese/src/",
-    "crates/plush-loom/src/",
-    "crates/plush-sewn/src/cloth/",
-    "crates/plush-sewn/src/doll/",
-    "crates/plush-sewn/src/face/",
-    "crates/plush-sewn/src/fleece/",
-    "crates/plush-sewn/src/hard/",
-    "crates/plush-sewn/src/lib.rs",
-    "crates/plush-sewn/src/needle/",
-    "crates/plush-sewn/src/pattern/",
-    "crates/plush-sewn/src/toy/",
-    "crates/plush-wgsl/src/",
-];
 
 const CONFIG: &str = ".gatekeeper/config.toml";
 
@@ -162,36 +148,74 @@ fn a_source_that_no_gate_judges_is_seen() -> Result<(), String> {
     Ok(())
 }
 
+fn only_these_are_missed(
+    sources: &[String],
+    config: &str,
+    files: &[(PathBuf, String)],
+    starts: &[&str],
+) -> Result<bool, String> {
+    let gates = judged_by_all(config, files)?;
+    let left = unjudged(sources, &gates);
+    let wrong = unnamed(&left, &OWED);
+    let each = paid(&wrong, starts).is_empty();
+    Ok(!wrong.is_empty() && each && unnamed(&wrong, starts).is_empty())
+}
+
+#[test]
+fn a_path_taken_out_of_the_weekly_gate_is_seen() -> Result<(), Box<dyn Error>> {
+    let root = repo_root();
+    let config = fs::read_to_string(root.join(CONFIG))?;
+    let files = gate_files(&root)?;
+    let sources = sources(&root)?;
+    let without = |config: &str, start: &str| {
+        let glob = if start.ends_with('/') { "**" } else { "" };
+        let less = config.replace(&format!("\"{start}{glob}\","), "");
+        assert_ne!(less, config, "{start}");
+        less
+    };
+    for start in WEEKLY {
+        let less = without(&config, start);
+        assert!(
+            only_these_are_missed(&sources, &less, &files, &[start])?,
+            "{start}"
+        );
+    }
+    let loom = WEEKLY.map(|start| start.starts_with("crates/plush-loom/").then_some(start));
+    let loom: Vec<&str> = loom.into_iter().flatten().collect();
+    let less = loom
+        .iter()
+        .fold(config, |less, start| without(&less, start));
+    assert!(only_these_are_missed(&sources, &less, &files, &loom)?);
+    Ok(())
+}
+
 #[test]
 fn a_gate_that_gatekeeper_turns_off_leaves_its_sources_unjudged() -> Result<(), Box<dyn Error>> {
     let root = repo_root();
     let config = fs::read_to_string(root.join(CONFIG))?;
     let mut files = gate_files(&root)?;
     let sources = sources(&root)?;
-    let missed = |config: &str, files: &[(PathBuf, String)], start: &str| {
-        let gates = judged_by_all(config, files)?;
-        let left = unjudged(&sources, &gates);
-        let wrong = unnamed(&left, &OWED);
-        Ok::<_, String>(!wrong.is_empty() && wrong.iter().all(|path| path.starts_with(start)))
+    let missed = |config: &str, files: &[(PathBuf, String)], starts: &[&str]| {
+        only_these_are_missed(&sources, config, files, starts)
     };
-    for (gate, start) in [
-        ("rust/mutants", "crates/plushspec/src/"),
-        ("local/mutants-sewn", "crates/plush-sewn/src/"),
+    for (gate, starts) in [
+        ("rust/mutants", &WEEKLY[..]),
+        ("local/mutants-sewn", &["crates/plush-sewn/src/"]),
     ] {
         for off in [
             format!("{config}\n[off]\n\"{gate}\" = \"slow\"\n"),
             format!("off = {{ '{gate}' = 'slow' }}\n{config}"),
             format!("off.\"{gate}\" = \"slow\"\n{config}"),
         ] {
-            assert!(missed(&off, &files, start)?, "{gate}: {off}");
+            assert!(missed(&off, &files, starts)?, "{gate}: {off}");
         }
     }
     let core = config.replace("\"core\", \"rust\"", "\"core\"");
-    assert!(missed(&core, &files, "crates/plushspec/src/")?, "{core}");
+    assert!(missed(&core, &files, &WEEKLY)?, "{core}");
     let other = format!("{config}\n[off]\n\"rust/mutant\" = \"x\"\n\"local/web\" = \"x\"\n");
-    assert!(!missed(&other, &files, "")?, "{other}");
+    assert!(!missed(&other, &files, &[""])?, "{other}");
     files.push((root.join(".gatekeeper/gates/mutants.toml"), String::new()));
-    assert!(missed(&config, &files, "crates/plushspec/src/")?);
+    assert!(missed(&config, &files, &WEEKLY)?);
     Ok(())
 }
 
@@ -200,7 +224,7 @@ fn a_glob_that_judges_less_than_it_seems_is_refused() -> Result<(), Box<dyn Erro
     let config = fs::read_to_string(repo_root().join(CONFIG))?;
     let whole = "\"crates/plushspec/src/**\"";
     assert!(config.contains(whole), "{config}");
-    assert_eq!(weekly(&read(&config)?)?, ["crates/plushspec/src/"]);
+    assert_eq!(weekly(&read(&config)?)?, WEEKLY);
     for glob in [
         "crates/plushspec/src/*",
         "crates/plushspec/src/***",

@@ -155,3 +155,112 @@ fn a_plush_speaks_at_its_recipes_pitch() -> Result {
     assert!(high.start_hz > low.start_hz);
     Ok(())
 }
+
+const RATE: f32 = 24_000.0;
+
+fn held(tone: Tone, seconds: f32, open: f32) -> Note {
+    Note {
+        tone,
+        start_hz: 400.0,
+        end_hz: 400.0,
+        formants_hz: [800.0, 1600.0],
+        seconds,
+        gain: 0.01,
+        mouth: Viseme {
+            open,
+            round: 0.5,
+            smile: 0.25,
+        },
+    }
+}
+
+fn heard(note: &Note, samples: usize) -> (Synth, Vec<f32>) {
+    let mut synth = Synth::new(RATE);
+    synth.play(note);
+    let mut out = vec![0.0; samples];
+    synth.render(&mut out);
+    (synth, out)
+}
+
+#[test]
+fn a_chime_rings_at_its_pitch_with_two_quieter_overtones() {
+    let note = held(Tone::Chime, 1.0, 1.0);
+    let (_, out) = heard(&note, 240 + 2400);
+    let ring = |overtone: f64| {
+        let turn = std::f64::consts::TAU * f64::from(note.start_hz) * overtone / f64::from(RATE);
+        let on = (1..).zip(&out).skip(240);
+        let sum: f64 = on
+            .map(|(n, s)| f64::from(*s) * (turn * f64::from(n)).sin())
+            .sum();
+        sum / 1200.0 / (f64::from(note.gain) * 1.25)
+    };
+    for (overtone, loud) in [(1.0, 0.72), (2.0, 0.22), (3.0, 0.06), (4.0, 0.0)] {
+        let got = ring(overtone);
+        assert!((got - loud).abs() < 1e-3, "{overtone}: {got} != {loud}");
+    }
+}
+
+#[test]
+fn a_mouth_shows_from_two_hundredths_open() -> Result {
+    let close = (0.02_f32 / 1.45).to_bits();
+    let mut near = (close - 4..close + 4).map(f32::from_bits);
+    let least = near
+        .find(|open| (open * 1.45).to_bits() == 0.02_f32.to_bits())
+        .ok_or("no mouth opens by exactly 0.02")?;
+    let shown = heard(&held(Tone::Voiced, 1.0, least), 240).0.viseme();
+    let wanted = Viseme {
+        open: 0.02,
+        round: 0.5,
+        smile: 0.25,
+    };
+    assert_eq!(shown, wanted);
+    let shut = heard(&held(Tone::Voiced, 1.0, 0.99 * least), 240)
+        .0
+        .viseme();
+    assert_eq!(shut, Viseme::default());
+    Ok(())
+}
+
+#[test]
+fn a_note_without_length_is_silent() {
+    for seconds in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
+        let (synth, out) = heard(&held(Tone::Voiced, seconds, 1.0), 480);
+        assert!(out.iter().all(|s| s.abs() <= 0.0), "{seconds}: {out:?}");
+        assert_eq!(synth.viseme(), Viseme::default(), "{seconds}");
+    }
+}
+
+#[test]
+fn a_synth_on_a_bad_clock_is_silent_idle_and_playing() {
+    let lengths = [1.0, f32::INFINITY, 0.0, -0.0, -1.0, f32::NAN];
+    let notes = lengths.map(|seconds| Some(held(Tone::Voiced, seconds, 1.0)));
+    for rate in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -0.0, -RATE] {
+        for note in [None].iter().chain(&notes) {
+            let mut synth = Synth::new(rate);
+            if let Some(note) = note {
+                synth.play(note);
+            }
+            for block in 0..3 {
+                let mut out = [1.0; 480];
+                synth.render(&mut out);
+                let what = format!("rate {rate}, block {block}, {note:?}");
+                assert!(out.iter().all(|s| s.abs() <= 0.0), "{what}");
+                assert_eq!(synth.viseme(), Viseme::default(), "{what}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_idle_synth_stays_silent_however_long_its_clock_runs_backwards() {
+    for rate in [-0.5, -4.001, -10.0, -1000.0, -RATE] {
+        let mut synth = Synth::new(rate);
+        for block in 0..5000 {
+            let mut out = [1.0; 480];
+            synth.render(&mut out);
+            let what = format!("rate {rate}, block {block}");
+            assert!(out.iter().all(|s| s.abs() <= 0.0), "{what}");
+            assert_eq!(synth.viseme(), Viseme::default(), "{what}");
+        }
+    }
+}

@@ -25,6 +25,11 @@ fn a_clock_passes_each_mark_once_and_wraps_around_a_loop() {
     assert_eq!(passed(&walk, 0.7, 0.3).len(), 2);
     assert_eq!(passed(&walk, 0.8, 0.1), []);
     assert_eq!(passed(&walk, f32::NAN, 0.5), []);
+    assert_eq!(passed(&walk, f32::NEG_INFINITY, 0.5), []);
+    assert_eq!(passed(&walk, 0.0, f32::INFINITY), []);
+    assert_eq!(passed(&walk, 0.1, 0.25), [Cue::Footfall(Foot::Left)]);
+    assert_eq!(passed(&walk, 0.25, 0.5), []);
+    assert_eq!(passed(&walk, 0.5, 0.5), []);
     let cues = ALL.map(|gesture| gesture.marks()[0]);
     assert!(
         cues.iter()
