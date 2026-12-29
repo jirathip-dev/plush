@@ -23,5 +23,9 @@ plushspec = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+# The tests are checked for the browser too, and proptest's random source does not build for it.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest = { workspace = true }
+
 [lints]
 workspace = true

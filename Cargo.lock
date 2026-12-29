@@ -931,6 +931,7 @@ dependencies = [
  "loom-procgen",
  "loom-render",
  "plushspec",
+ "proptest",
  "serde",
  "serde_json",
 ]

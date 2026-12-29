@@ -208,3 +208,28 @@ fn rested(shape: &BodyShape, pose: &PlushRigPose) -> PlushRigPose {
         if right { by[1] } else { 0.0 },
     ])
 }
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::Stride;
+    use crate::pattern::Build;
+    use crate::stuff::Fabric;
+
+    #[cfg(not(target_family = "wasm"))]
+    mod property_walk;
+
+    pub(in crate::toy) fn stepping(step: f32) -> Stride {
+        let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
+        Stride {
+            step,
+            ..Stride::of(&pattern)
+        }
+    }
+
+    #[test]
+    fn a_fraction_is_under_one() {
+        let stride = stepping(0.3);
+        assert!(stride.fraction(-1e-9) < 1.0);
+        assert!(stride.run_fraction(-1e-9) < 1.0);
+    }
+}

@@ -11,6 +11,7 @@ use runnable::{Files, crate_files, runs};
 
 pub(crate) mod law_lists;
 mod runnable;
+mod target_modules;
 
 fn by_law(gate: &str) -> Result<Vec<String>, String> {
     let gate = read(gate)?;

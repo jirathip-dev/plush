@@ -1,4 +1,4 @@
-pub(crate) const OWED: [&str; 183] = [
+pub(crate) const OWED: [&str; 181] = [
     "crates/plush-animalese/src/lib.rs",
     "crates/plush-animalese/src/synth.rs",
     "crates/plush-animalese/src/viseme.rs",
@@ -132,7 +132,6 @@ pub(crate) const OWED: [&str; 183] = [
     "crates/plush-sewn/src/toy/poser.rs",
     "crates/plush-sewn/src/toy/probe.rs",
     "crates/plush-sewn/src/toy/record.rs",
-    "crates/plush-sewn/src/toy/run.rs",
     "crates/plush-sewn/src/toy/search.rs",
     "crates/plush-sewn/src/toy/settle.rs",
     "crates/plush-sewn/src/toy/sewing.rs",
@@ -141,7 +140,6 @@ pub(crate) const OWED: [&str; 183] = [
     "crates/plush-sewn/src/toy/stiff.rs",
     "crates/plush-sewn/src/toy/surface.rs",
     "crates/plush-sewn/src/toy/tip.rs",
-    "crates/plush-sewn/src/toy/walk.rs",
     "crates/plush-sewn/src/toy/way.rs",
     "crates/plush-wgsl/src/emit.rs",
     "crates/plush-wgsl/src/lib.rs",

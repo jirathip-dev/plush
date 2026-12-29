@@ -1,4 +1,5 @@
 use loom_render::Vec3;
+use plushspec::cycle_fraction;
 
 pub(crate) fn slot(index: u32) -> usize {
     usize::try_from(index).unwrap_or(usize::MAX)
@@ -47,7 +48,7 @@ pub(crate) fn blend(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 }
 
 pub(crate) fn turned(turns: f32) -> f32 {
-    finite(turns, 0.0).rem_euclid(1.0)
+    cycle_fraction(turns, 1.0)
 }
 
 pub(crate) fn mirrored(p: Vec3) -> Vec3 {

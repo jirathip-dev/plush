@@ -2,6 +2,9 @@ mod articulation;
 mod bake;
 mod cache;
 mod clearance;
+#[cfg(not(target_family = "wasm"))]
+#[path = "../../../plushspec/tests/conformance/cycles.rs"]
+mod cycles;
 mod face;
 mod gesture;
 mod library;
@@ -11,6 +14,8 @@ mod motion;
 mod parity;
 mod parts;
 mod portrait;
+#[cfg(not(target_family = "wasm"))]
+mod property_fraction;
 mod reaction;
 mod reference;
 mod species;

@@ -48,5 +48,6 @@ mod tests {
         assert!(near(0.5, 0.5, 1.0) && near(1.5, 0.5, 1.0));
         assert!(near(0.5, 0.0, 0.55) && near(0.5, 1.0, 0.0));
         assert!(near(1.0, 0.5, 0.55) && near(0.0, 0.5, 0.0));
+        assert!(near(-1e-9, 0.5, 0.55) && near(0.5, -1e-9, 0.0));
     }
 }

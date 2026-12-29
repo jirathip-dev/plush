@@ -102,8 +102,8 @@ impl Drape {
     pub(super) fn hides(&self, p: Vec3, inner: &Self) -> bool {
         let off = p - self.middle;
         let bearing = off.x.atan2(off.z).rem_euclid(TAU);
-        let inset = if self.closed { 0.0 } else { 0.30 };
-        let within = bearing > self.span[0] + inset && bearing < self.span[1] - inset;
+        let inside = bearing > self.span[0] + 0.30 && bearing < self.span[1] - 0.30;
+        let within = self.closed || inside;
         let least = 0.96 - TORN * self.garment.ragged;
         !self.collar() && within && inner.long < self.long * least
     }
@@ -227,5 +227,50 @@ impl Doll {
             }
         }
         self.tape.waist
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stuff::Fabric;
+
+    fn skirt(span: [f32; 2], long: f32) -> Drape {
+        Drape {
+            garment: Garment::tunic(Fabric::FELT.dyed([0.5; 3])),
+            middle: Vec3::ZERO,
+            long,
+            span,
+            closed: span[0] <= 0.0,
+            columns: 12,
+            out: (0..SPOKES).map(|i| [1.0 + float(i); LEVELS + 1]).collect(),
+            beads: Vec::new(),
+            first: 0,
+        }
+    }
+
+    #[test]
+    fn a_closed_skirt_has_no_seam_in_front() {
+        let (over, under) = (skirt([0.0, TAU], 1.0), skirt([0.0, TAU], 0.5));
+        let open = skirt([0.17, TAU - 0.17], 1.0);
+        for x in [-0.1, -1e-9, 0.0, 1e-9, 0.1] {
+            let p = Vec3::new(x, -0.2, 1.0);
+            assert!(over.hides(p, &under) && over.shades(p), "{x}");
+            assert!(!open.hides(p, &under) && !open.shades(p), "{x}");
+        }
+        let behind = Vec3::new(0.0, -0.2, -1.0);
+        assert!(open.hides(behind, &under) && open.shades(behind));
+        assert!(!under.hides(behind, &over));
+    }
+
+    #[test]
+    fn a_place_just_behind_the_front_is_on_the_first_spoke() {
+        let own = skirt([0.0, TAU], 1.0);
+        let front = own.place(0.0, 0.5);
+        assert!((front.z - 1.0).abs() < 1e-5, "{front}");
+        for u in [-1e-9, -1e-12, 1e-9] {
+            let at = own.place(u, 0.5);
+            assert!(at.distance(front) < 1e-4, "{u}: {at} {front}");
+        }
     }
 }

@@ -81,8 +81,10 @@ pub(crate) fn step(edge: f32, x: f32) -> f32 {
     if x < edge { 0.0 } else { 1.0 }
 }
 
+pub(crate) const UNDER_ONE: f32 = 0.999_999_94;
+
 pub(crate) fn fract(x: f32) -> f32 {
-    (x - x.floor()).min(0.999_999_94)
+    (x - x.floor()).min(UNDER_ONE)
 }
 
 pub(crate) fn sign(x: f32) -> f32 {

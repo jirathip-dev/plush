@@ -5,6 +5,9 @@ use plushspec::{PlushGait, PlushRigPose, sample_gait};
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 
+mod cycles;
+mod property_gait;
+
 #[derive(Debug, Clone, Copy)]
 struct Slope {
     height: f32,

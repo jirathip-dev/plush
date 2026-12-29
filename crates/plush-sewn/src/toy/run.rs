@@ -107,3 +107,9 @@ impl Stride {
         posture.grounded(&self.shape)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_run;
+}

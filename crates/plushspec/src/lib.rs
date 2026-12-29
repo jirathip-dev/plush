@@ -23,7 +23,7 @@ pub use body::resolve::ResolvedBody;
 pub use body::sample::{BodyChannels, BodySample, Surface};
 pub use body::typing::BodyType;
 pub use error::MOTION_SCHEMA_VERSION;
-pub use gait::{GaitPose, gait_fraction, sample_gait, walking_pose};
+pub use gait::{GaitPose, cycle_fraction, gait_fraction, sample_gait, walking_pose};
 pub use motion::{SoftField, SoftFrame, SoftLate, SoftMark, SoftMotion, SoftPlace};
 pub use plush::Plush;
 pub use prop::Prop;

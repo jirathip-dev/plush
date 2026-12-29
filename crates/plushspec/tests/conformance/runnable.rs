@@ -1,6 +1,4 @@
-use crate::ci_workflows::repo_root;
 use crate::doctests::rust_files;
-use crate::toml::read;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
@@ -60,7 +58,7 @@ fn words(rest: &str) -> usize {
     }
 }
 
-fn code(text: &str) -> String {
+pub(super) fn code(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
@@ -72,7 +70,7 @@ fn code(text: &str) -> String {
     out
 }
 
-fn declared<'a>(text: &'a str, module: &str) -> Option<Vec<&'a str>> {
+pub(super) fn declared<'a>(text: &'a str, module: &str) -> Option<Vec<&'a str>> {
     let code = code(text);
     let mut own = Vec::new();
     for (whole, line) in text.lines().zip(code.lines().map(str::trim)) {
@@ -92,7 +90,7 @@ fn declared<'a>(text: &'a str, module: &str) -> Option<Vec<&'a str>> {
     None
 }
 
-fn conditions<'a>(files: &'a Files, path: &str) -> Option<Vec<&'a str>> {
+pub(super) fn conditions<'a>(files: &'a Files, path: &str) -> Option<Vec<&'a str>> {
     let (source, module) = path.strip_suffix(".rs")?.split_once("/tests/")?;
     let outer = files.get(&format!("{source}.rs"));
     let outer = outer.or_else(|| files.get(&format!("{source}/mod.rs")))?;
@@ -131,86 +129,6 @@ pub(crate) fn runs(files: &Files, path: &str) -> bool {
     let conditions = conditions(files, path);
     conditions.is_some_and(|own| own.iter().all(|own| RUN_HERE.contains(own)))
         && files.get(path).is_some_and(|text| holds_a_property(text))
-}
-
-fn condition(manifest: &str) -> Result<Option<String>, String> {
-    let entries = read(manifest)?;
-    let own = entries.iter().find_map(|(key, _)| match key.as_slice() {
-        [target, when, kind, name, ..]
-            if target == "target" && kind == "dev-dependencies" && name == "proptest" =>
-        {
-            Some(format!("#[{when}]"))
-        }
-        _ => None,
-    });
-    Ok(own)
-}
-
-fn unguarded<'a>(files: &'a Files, folder: &str, when: &str) -> Vec<&'a str> {
-    let named = files
-        .iter()
-        .filter(|(path, text)| path.starts_with(folder) && code(text).contains("proptest"));
-    let guarded = |path: &str| conditions(files, path).is_some_and(|own| own.contains(&when));
-    let paths = named.map(|(path, _)| path.as_str());
-    paths.filter(|path| !guarded(path)).collect()
-}
-
-#[test]
-fn a_module_that_needs_proptest_is_built_only_where_it_is() -> Result<(), Box<dyn Error>> {
-    let root = repo_root();
-    let files = crate_files(&root)?;
-    let mut seen = Vec::new();
-    for entry in fs::read_dir(root.join("crates"))? {
-        let folder = entry?.path();
-        let manifest = fs::read_to_string(folder.join("Cargo.toml"))?;
-        let Some(when) = condition(&manifest)? else {
-            continue;
-        };
-        let folder = format!("{}/", folder.strip_prefix(&root)?.display());
-        let wrong = unguarded(&files, &folder, &when);
-        assert!(
-            wrong.is_empty(),
-            "proptest is not there for every target: put `{when}` on the `mod` of these\n{}",
-            wrong.join("\n")
-        );
-        seen.push(folder);
-    }
-    assert_eq!(seen, ["crates/plush-sewn/"]);
-    Ok(())
-}
-
-#[test]
-fn a_module_that_a_target_cannot_build_is_seen() -> Result<(), String> {
-    let manifest = "[target.'cfg(unix)'.dev-dependencies]\nproptest = { version = \"1\" }";
-    let when = condition(manifest)?.ok_or("no condition")?;
-    assert_eq!(when, "#[cfg(unix)]");
-    assert_eq!(condition("[dev-dependencies]\nproptest = \"1\"")?, None);
-    let tests =
-        "#[cfg(unix)]\npub(crate) mod any;\nmod property_a;\n#[cfg(windows)]\nmod b;\nmod c;";
-    let files = [
-        ("crates/a/src/a.rs", "#[cfg(test)]\nmod tests;"),
-        ("crates/a/src/a/tests.rs", tests),
-        ("crates/a/src/a/tests/any.rs", "use proptest::prelude::*;"),
-        (
-            "crates/a/src/a/tests/property_a.rs",
-            "use proptest::prelude::*;",
-        ),
-        ("crates/a/src/a/tests/b.rs", "proptest::proptest! {}"),
-        (
-            "crates/a/src/a/tests/c.rs",
-            "// proptest\nlet x = \"proptest\";",
-        ),
-        ("crates/a/src/lone.rs", "use proptest::prelude::*;"),
-        ("crates/b/src/other.rs", "use proptest::prelude::*;"),
-    ];
-    let files = files.map(|(path, text)| (path.to_owned(), text.to_owned()));
-    let wanted = [
-        "crates/a/src/a/tests/b.rs",
-        "crates/a/src/a/tests/property_a.rs",
-        "crates/a/src/lone.rs",
-    ];
-    assert_eq!(unguarded(&Files::from(files), "crates/a/", &when), wanted);
-    Ok(())
 }
 
 #[test]

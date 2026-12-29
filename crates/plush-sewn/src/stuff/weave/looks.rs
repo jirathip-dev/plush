@@ -26,6 +26,7 @@ fn a_grain_is_chance_at_each_corner_of_its_cells_and_meets_itself() {
         let far = [own, corner(right, y), corner(x, down), corner(right, down)];
         assert!(close(at(0.5, 0.5), far.iter().sum::<f32>() * 0.25));
         assert!(close(at(8.5, -8.0), at(0.5, 0.0)));
+        assert!(close(grain(-1e-9, -1e-9, 8, 3), corner(0, 0)));
     }
 }
 

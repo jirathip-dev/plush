@@ -60,6 +60,8 @@ fn a_number_that_is_not_finite_is_replaced() {
     assert_eq!(place(Vec3::new(1.0, f32::INFINITY, 1.0)), Vec3::ZERO);
     assert!(close(turned(1.25), 0.25) && close(turned(-0.25), 0.75));
     assert!(close(turned(f32::NAN), 0.0));
+    let behind = turned(-1e-9);
+    assert!(close(behind, 1.0) && behind < 1.0, "{behind}");
     assert_eq!(
         mirrored(Vec3::new(1.0, 2.0, 3.0)),
         Vec3::new(-1.0, 2.0, 3.0)

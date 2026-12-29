@@ -8,7 +8,7 @@ fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
     repo.files.extend(text.map(|text| (path.to_owned(), text)));
 }
 
-const PROPERTIES: [(&str, &[&str]); 10] = [
+const PROPERTIES: [(&str, &[&str]); 12] = [
     ("count", &[]),
     ("form/field", &["/areas"]),
     ("form/joints", &[]),
@@ -19,6 +19,8 @@ const PROPERTIES: [(&str, &[&str]); 10] = [
     ("form/weigh", &[]),
     ("toy/cut", &[]),
     ("toy/fit", &[]),
+    ("toy/run", &[]),
+    ("toy/walk", &[]),
 ];
 
 fn of_sewn(own: &str, more: &[&str]) -> (String, String, Vec<String>) {

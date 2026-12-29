@@ -1,6 +1,7 @@
 use std::f32::consts::{PI, TAU};
 
 use loom_render::{Mat4, Vec3};
+use plushspec::cycle_fraction;
 
 use super::shape::extent;
 use super::standard::{HEAD, lump, mirrored, push, push_head};
@@ -112,11 +113,7 @@ impl Quadruped {
     /// Where `distance` falls in the walk's cycle, in [0, 1).
     #[must_use]
     pub fn fraction(&self, distance: f32) -> f32 {
-        if self.cycle.is_finite() && self.cycle > 0.0 && distance.is_finite() {
-            distance.rem_euclid(self.cycle) / self.cycle
-        } else {
-            0.0
-        }
+        cycle_fraction(distance, self.cycle)
     }
 
     /// The walk's footfalls as fractions of its cycle.
