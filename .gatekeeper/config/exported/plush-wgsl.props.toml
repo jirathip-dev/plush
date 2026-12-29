@@ -1,1 +1,0 @@
-"crates/plush-wgsl/src/props.rs" = "public prop writer: a scene's props as WGSL and the placement bytes a host writes into its buffer"

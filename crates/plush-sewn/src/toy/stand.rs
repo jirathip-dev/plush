@@ -45,13 +45,12 @@ fn feet(shape: &BodyShape, pose: &PlushRigPose) -> [Mat4; 2] {
 impl<'a> Stand<'a> {
     pub(super) fn new(shape: &'a BodyShape, base: &PlushRigPose, soles: [Vec3; 2]) -> Self {
         let own = Posture::standing(shape, base);
-        let part = |[_, y, z]: [f32; 3]| y.hypot(z);
         let mut stand = Self {
             shape,
             feet: feet(shape, base),
             soles,
             still: base.clone(),
-            leg: part(shape.rig.knee) + part(shape.rig.ankle),
+            leg: shape.leg_length(),
             own,
             last: RefCell::new((0.0, base.clone())),
         };
@@ -207,15 +206,9 @@ impl<'a> Stand<'a> {
 mod tests {
     use super::super::bend::{Bend, DIALS};
     use super::*;
-    use crate::pattern::Build;
-    use crate::stuff::Fabric;
+    use crate::count::tests::velvet;
 
     const SOLES: [Vec3; 2] = [Vec3::ZERO; 2];
-
-    fn shape() -> BodyShape {
-        let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
-        pattern.shape()
-    }
 
     fn far(shape: &BodyShape, one: &PlushRigPose, other: &PlushRigPose) -> f32 {
         let feet = |pose| shape.rig.skeleton(pose, 0.0, 0.0).shoe;
@@ -226,7 +219,7 @@ mod tests {
 
     #[test]
     fn held_feet_stay_as_the_hips_sink_and_free_ones_come_along() {
-        let (shape, base) = (shape(), PlushRigPose::default());
+        let (shape, base) = (velvet().shape(), PlushRigPose::default());
         let mut low = [0.0; DIALS];
         low[0] = Bend::new(&base, &shape, SOLES, [1.0; 2]).range[0][0];
         let sunk = |held| Bend::new(&base, &shape, SOLES, held).pose(&low);
@@ -239,7 +232,7 @@ mod tests {
 
     #[test]
     fn a_toy_that_lies_or_sits_does_not_sink() {
-        let shape = shape();
+        let shape = velvet().shape();
         let mut lies = PlushRigPose::default();
         lies.lie.0 = true;
         let sits = crate::toy::seated(&shape, &PlushRigPose::default(), 0.0);

@@ -248,7 +248,7 @@ fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-fn part(t: f32) -> f32 {
+pub(crate) fn part(t: f32) -> f32 {
     within(t, 0.0, 1.0)
 }
 

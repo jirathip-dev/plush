@@ -8,6 +8,7 @@ use super::stiff::Stiff;
 use super::{Sewn, worn};
 use crate::count::slot;
 use crate::fleece::{Fibres, Lay, TooMany};
+use crate::form::weigh::pulls;
 use crate::needle::goods::SewnMesh;
 use plush_loom::Look;
 
@@ -166,10 +167,7 @@ impl Follower {
         let own = |(corner, (vertex, skin)): (u32, (&Vertex, _))| {
             let motion = match &cloth {
                 Some((cloth, dent)) => cloth.vertex(corner, dent, &bent.palette),
-                None => super::dent::bent(skin, |joint| {
-                    let own = bent.palette.get(usize::from(joint));
-                    own.copied().unwrap_or(Mat4::IDENTITY)
-                }),
+                None => super::dent::bent(&bent.palette, pulls(skin)),
             };
             let out = Vec3::from(vertex.normal);
             let turned = motion.transform_vector3(out).normalize_or(out);

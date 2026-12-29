@@ -1,8 +1,8 @@
 use loom_render::{Mat4, Vec3};
 
 use super::drape::{Drape, ROWS};
-use super::hang::{Falling, Net};
-use crate::count::{float, mirrored, mix, step};
+use super::hang::{Falling, Net, knot};
+use crate::count::{float, mix, sided, step};
 use crate::doll::Doll;
 use crate::form::field::hit;
 use crate::form::solid::placed;
@@ -93,7 +93,7 @@ impl Lap {
             let sides = [true, false].into_iter();
             let sides = sides.filter(|right| *right || bead.pair);
             sides.map(|right| {
-                let at = if right { bead.at } else { mirrored(bead.at) };
+                let at = sided(bead.at, right);
                 tent(motion(bead.bone, right).transform_point3(at), bead.round)
             })
         });
@@ -213,24 +213,12 @@ impl Drape {
             return;
         }
         let old = net.clone();
-        let at = |column: usize, row: usize| {
-            let strand = old.get(column).and_then(|strand| strand.get(row));
-            strand.copied().unwrap_or_default()
-        };
+        let at = |column: usize, row: usize| knot(&old, column, row);
         for column in 0..self.columns {
             let right = self.beside(column, 1);
             for row in 1..=ROWS {
                 let here = at(column, row);
-                let square = [
-                    (column, row),
-                    (right, row),
-                    (column, row - 1),
-                    (right, row - 1),
-                ];
-                let middle = square
-                    .iter()
-                    .fold(Vec3::ZERO, |sum, &(c, r)| sum + at(c, r))
-                    * 0.25;
+                let (square, middle) = self.square(&old, column, row);
                 let edge = (here + at(right, row)) * 0.5;
                 let own = [(here, 1), (edge, 2), (middle, 4)];
                 for (p, corners) in own {
@@ -238,15 +226,15 @@ impl Drape {
                     if lift <= 0.0 {
                         continue;
                     }
-                    let held = || square.iter().take(corners).filter(|(_, r)| *r > 0);
-                    let under = |&(c, r): &(usize, usize)| {
+                    let held = || square.iter().take(corners).filter(|[_, r]| *r > 0);
+                    let under = |&[c, r]: &[usize; 2]| {
                         let own = (p.y + lift - at(c, r).y).max(0.0);
                         if row == 1 { 1.0 } else { own }
                     };
                     let share = lift * float(corners) / held().map(under).sum::<f32>().max(1e-6);
-                    for &(c, r) in held() {
+                    for &[c, r] in held() {
                         if let Some(q) = net.get_mut(c).and_then(|strand| strand.get_mut(r)) {
-                            q.y = q.y.max(at(c, r).y + under(&(c, r)) * share);
+                            q.y = q.y.max(at(c, r).y + under(&[c, r]) * share);
                         }
                     }
                 }

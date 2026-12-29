@@ -1,17 +1,12 @@
 use super::cycles::{config, finite};
+use super::overlay::gait;
 use plushspec::{PlushGait, gait_fraction};
 use proptest::prelude::*;
 
 fn walk(stride_length: f32) -> PlushGait {
     PlushGait {
         stride_length,
-        step_height: 0.1,
-        hop_bias: 0.0,
-        body_bob: 0.0,
-        arm_swing: 0.0,
-        ear_bounce: 0.0,
-        tail_sway: 0.0,
-        pace: 1.0,
+        ..gait()
     }
 }
 

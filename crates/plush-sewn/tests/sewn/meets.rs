@@ -2,6 +2,7 @@ use loom_render::{Level, Mat4, Spot, Touchable, Vec3, Vertex, touch};
 use plush_sewn::{Contact, Finished, Meeting, Outfit, Pattern, Place, Probe, Sewn, Surface, When};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::{idle, plain};
 use crate::toys;
 
@@ -31,10 +32,7 @@ impl Actor {
     }
 
     pub(super) fn named(wanted: &str) -> Self {
-        let mut all = toys::all().into_iter();
-        let found = all.find(|(name, _)| *name == wanted);
-        let (_, pattern) = found.unwrap_or_else(|| unreachable!("{wanted}"));
-        Self::new(pattern, &Outfit::default(), &[])
+        Self::new(crate::named(wanted), &Outfit::default(), &[])
     }
 
     pub(super) fn contact(&self, name: &str) -> Contact {
@@ -98,33 +96,29 @@ fn leaf() -> (Touchable, Spot) {
 
 #[test]
 fn every_toy_brings_its_places_to_a_point_near_by() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                let actor = Actor::new(pattern, &Outfit::default(), &[]);
-                let tall = actor.toy.height();
-                let place = Mat4::from_translation(Vec3::new(3.0, 0.5, -2.0))
-                    * Mat4::from_rotation_y(2.0)
-                    * Mat4::from_scale(Vec3::splat(1.5));
-                for (own, by) in [
-                    (Place::LeftPalm, Vec3::new(-0.02, 0.04, 0.03)),
-                    (Place::RightPalm, Vec3::new(-0.03, 0.02, -0.03)),
-                    (Place::Nose, Vec3::new(0.03, -0.04, 0.04)),
-                    (Place::RightEar, Vec3::new(-0.03, -0.02, 0.03)),
-                    (Place::LeftSole, Vec3::new(-0.02, 0.04, 0.03)),
-                ] {
-                    let Some(contact) = actor.surface.contact(own) else {
-                        continue;
-                    };
-                    let from = actor.drawn(own.name(), &idle(), place);
-                    let to = from + place.transform_vector3(by * tall);
-                    let asked = [contact.meets(to, HOLDS)];
-                    let done = actor.toy.finished(&idle(), &plain(), place, &asked, HELD);
-                    let off = actor.drawn(own.name(), &done.pose, place).distance(to);
-                    assert!(off < TOGETHER, "{name} {own:?} is {off} off");
-                    assert!((gaps(&done) - off).abs() < 1e-5, "{name} {own:?}");
-                }
-            });
+    beside(toys::all(), |(name, pattern)| {
+        let actor = Actor::new(pattern, &Outfit::default(), &[]);
+        let tall = actor.toy.height();
+        let place = Mat4::from_translation(Vec3::new(3.0, 0.5, -2.0))
+            * Mat4::from_rotation_y(2.0)
+            * Mat4::from_scale(Vec3::splat(1.5));
+        for (own, by) in [
+            (Place::LeftPalm, Vec3::new(-0.02, 0.04, 0.03)),
+            (Place::RightPalm, Vec3::new(-0.03, 0.02, -0.03)),
+            (Place::Nose, Vec3::new(0.03, -0.04, 0.04)),
+            (Place::RightEar, Vec3::new(-0.03, -0.02, 0.03)),
+            (Place::LeftSole, Vec3::new(-0.02, 0.04, 0.03)),
+        ] {
+            let Some(contact) = actor.surface.contact(own) else {
+                continue;
+            };
+            let from = actor.drawn(own.name(), &idle(), place);
+            let to = from + place.transform_vector3(by * tall);
+            let asked = [contact.meets(to, HOLDS)];
+            let done = actor.toy.finished(&idle(), &plain(), place, &asked, HELD);
+            let off = actor.drawn(own.name(), &done.pose, place).distance(to);
+            assert!(off < TOGETHER, "{name} {own:?} is {off} off");
+            assert!((gaps(&done) - off).abs() < 1e-5, "{name} {own:?}");
         }
     });
 }

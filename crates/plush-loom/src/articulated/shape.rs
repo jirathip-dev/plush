@@ -47,7 +47,7 @@ pub struct BodyShape {
 }
 
 /// What a frame shows over its pose: the face, idle life, ear bounce and wing spread in [0, 1].
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Look {
     pub face: Face,
     pub idle: Idle,
@@ -55,14 +55,12 @@ pub struct Look {
     pub wing_spread: f32,
 }
 
-impl Default for Look {
-    fn default() -> Self {
-        Self {
-            face: Face::default(),
-            idle: Idle::default(),
-            ear_bounce: 0.0,
-            wing_spread: 0.0,
-        }
+impl BodyShape {
+    /// How long the straight leg is, seen from the side: thigh and shin.
+    #[must_use]
+    pub fn leg_length(&self) -> f32 {
+        let long = |[_, y, z]: [f32; 3]| y.hypot(z);
+        long(self.rig.knee) + long(self.rig.ankle)
     }
 }
 

@@ -5,7 +5,7 @@ use super::lap::Lap;
 use super::posed::Posed;
 use crate::count::{float, step};
 use crate::doll::Doll;
-use crate::form::joints::{Frames, joint};
+use crate::form::joints::{Frames, joint, motion};
 use crate::pattern::Bone;
 
 const LIES: f32 = 0.5;
@@ -69,6 +69,11 @@ impl Falling<'_> {
 
 pub(super) type Net = Vec<[Vec3; ROWS + 1]>;
 
+pub(super) fn knot(net: &Net, column: usize, row: usize) -> Vec3 {
+    let strand = net.get(column).and_then(|strand| strand.get(row));
+    strand.copied().unwrap_or_default()
+}
+
 impl Drape {
     fn net(&self, at: impl Fn(Vec3, usize) -> Vec3) -> Net {
         let strand = |column: usize| {
@@ -90,6 +95,28 @@ impl Drape {
         }
     }
 
+    fn before(&self, column: usize) -> usize {
+        if self.closed() {
+            self.beside(column, self.columns - 1)
+        } else {
+            column.saturating_sub(1)
+        }
+    }
+
+    pub(super) fn square(&self, net: &Net, column: usize, row: usize) -> ([[usize; 2]; 4], Vec3) {
+        let right = self.beside(column, 1);
+        let all = [
+            [column, row],
+            [right, row],
+            [column, row - 1],
+            [right, row - 1],
+        ];
+        let sum = all
+            .iter()
+            .fold(Vec3::ZERO, |sum, &[c, r]| sum + knot(net, c, r));
+        (all, sum * 0.25)
+    }
+
     pub(crate) fn hang(
         &self,
         doll: &Doll,
@@ -97,10 +124,7 @@ impl Drape {
         palette: &[Mat4],
         rounds: u8,
     ) -> Vec<Mat4> {
-        let own = |bone, right| {
-            let slot = palette.get(joint(bone, right));
-            slot.copied().unwrap_or(Mat4::IDENTITY)
-        };
+        let own = |bone, right| motion(palette, joint(bone, right));
         let unit = doll.field.unit;
         let rest = self.net(|p, _| p);
         let hips = own(Bone::Hips, false);
@@ -179,10 +203,7 @@ impl Drape {
 
     pub(super) fn clear(&self, net: &mut Net, body: &Posed, margin: f32) {
         let old = net.clone();
-        let at = |column: usize, row: usize| {
-            let strand = old.get(column).and_then(|strand| strand.get(row));
-            strand.copied().unwrap_or_default()
-        };
+        let at = |column: usize, row: usize| knot(&old, column, row);
         let mut moves = vec![[(Vec3::ZERO, 0.0_f32); ROWS + 1]; self.columns];
         let mut add = |column: usize, row: usize, by: Vec3| {
             let slot = moves.get_mut(column).and_then(|m| m.get_mut(row));
@@ -204,18 +225,10 @@ impl Drape {
                         add(other, other_row, by);
                     }
                 }
-                let corners = [
-                    (column, row),
-                    (right, row),
-                    (column, row - 1),
-                    (right, row - 1),
-                ];
-                let middle = corners
-                    .iter()
-                    .fold(Vec3::ZERO, |sum, &(c, r)| sum + at(c, r));
-                let by = body.push(middle * 0.25, margin);
+                let (corners, middle) = self.square(&old, column, row);
+                let by = body.push(middle, margin);
                 if by != Vec3::ZERO {
-                    for (c, r) in corners {
+                    for [c, r] in corners {
                         add(c, r, by);
                     }
                 }
@@ -232,14 +245,10 @@ impl Drape {
 
     fn even(&self, net: &mut Net) {
         let old = net.clone();
-        let before = if self.closed() { self.columns - 1 } else { 0 };
         for (column, strand) in net.iter_mut().enumerate() {
-            let last = if self.closed() {
-                self.beside(column, before)
-            } else {
-                column.saturating_sub(1)
-            };
-            let sides = old.get(last).zip(old.get(self.beside(column, 1)));
+            let sides = old
+                .get(self.before(column))
+                .zip(old.get(self.beside(column, 1)));
             let Some((left, right)) = sides else { continue };
             for ((p, a), b) in strand.iter_mut().zip(left).zip(right).skip(1) {
                 *p = p.lerp((*a + *b) * 0.5, 0.3);
@@ -259,16 +268,8 @@ impl Drape {
     }
 
     fn frame(&self, net: &Net, [column, row]: [usize; 2], floor: f32) -> Mat4 {
-        let at = |column: usize, row: usize| {
-            let strand = net.get(column).and_then(|strand| strand.get(row));
-            strand.copied().unwrap_or_default()
-        };
-        let left = if self.closed() {
-            self.beside(column, self.columns - 1)
-        } else {
-            column.saturating_sub(1)
-        };
-        let aside = at(self.beside(column, 1), row) - at(left, row);
+        let at = |column: usize, row: usize| knot(net, column, row);
+        let aside = at(self.beside(column, 1), row) - at(self.before(column), row);
         let here = at(column, row);
         let before = here - at(column, row - 1);
         let after = at(column, (row + 1).min(ROWS)) - here;

@@ -1,3 +1,4 @@
+use super::along;
 use plushspec::{SoftField, SoftPlace};
 
 const LONGS: [i64; 7] = [
@@ -61,13 +62,7 @@ fn a_far_step_moves_a_place_by_a_share_too_small_for_the_quotient() {
     assert_eq!((grain.to_bits(), x.to_bits()), (0x3080_0001, 0x3f81_0001));
     for (side, step) in [(1.0, 1_082_130_432), (-1.0, -1_082_130_432)] {
         for axis in 0..3 {
-            let mut on = [0; 3];
-            on.iter_mut().skip(axis).take(1).for_each(|i| *i = step);
-            let mut at = [0.0; 3];
-            at.iter_mut()
-                .skip(axis)
-                .take(1)
-                .for_each(|own| *own = x * side);
+            let (on, at) = (along(axis, step), along(axis, x * side));
             let by = [far, -far, 0.0];
             let field = SoftField::new(grain, &[SoftPlace { on, by }]);
             assert!(field.reaches(at));

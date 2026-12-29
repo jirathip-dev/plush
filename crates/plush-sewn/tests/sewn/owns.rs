@@ -1,27 +1,19 @@
-use loom_render::{Level, Mat4, Touchable, Vec3, touch};
+use loom_render::Vec3;
 use plush_sewn::pattern::{Area, Bone, Build, Ears, Edge, Form, Patch, Piece};
 use plush_sewn::stuff::{Pile, Weave};
-use plush_sewn::{Fabric, Pattern, Place, Probe, Sewn, Surface};
+use plush_sewn::{Fabric, Pattern, Place, Probe, Sewn};
 
-use super::places::at_rest;
+use super::places::{at_rest, bare, both, head_of, met, still};
+use super::sides::NONE;
 
 const LEVELS: [bool; 2] = [true, false];
-
-fn bare() -> Pattern {
-    Build::default().pattern(Fabric::FELT.dyed([0.5; 3]))
-}
 
 fn eared() -> Pattern {
     bare().ears(&Ears::default())
 }
 
-fn both(pattern: &Pattern) -> [(bool, Surface); 2] {
-    let toy = Sewn::new(pattern);
-    LEVELS.map(|near| (near, toy.surface(near)))
-}
-
 fn ear_root(pattern: &Pattern) -> Vec3 {
-    Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head) + pattern.ear
+    head_of(pattern) + pattern.ear
 }
 
 #[test]
@@ -137,7 +129,7 @@ fn a_nose_shows_beyond_the_skull_wherever_the_skull_is() {
             Form::Ball(size) => piece.at.z + size.z * 0.5,
             _ => f32::NAN,
         });
-        let head = Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head);
+        let head = head_of(&pattern);
         for (near, surface) in both(&pattern.with([ball(deep)])) {
             let off = at_rest(&surface, Place::Nose) - head;
             let told = format!("skull {ahead} near={near}: {off}");
@@ -164,12 +156,8 @@ fn a_patch_too_short_to_grow_touches_with_its_skin_alone() {
         name: "short",
         pile: Some(Pile {
             length: 0.001,
-            width: 0.0024,
-            curl: 0.7,
-            lean: 0.6,
             density: 20_000.0,
-            clear: 0.0,
-            wool: 0.0,
+            ..NONE
         }),
         far: true,
         ..*Fabric::SHAGGY.weave()
@@ -183,13 +171,8 @@ fn a_patch_too_short_to_grow_touches_with_its_skin_alone() {
     for (pattern, furry) in [(shaggy.clone().patched([hips]), false), (shaggy, true)] {
         let surface = Sewn::new(&pattern).surface(true);
         let belly = at_rest(&surface, Place::Belly);
-        let ball = Touchable::hull(&[belly + Vec3::Z * 0.10], &[[0; 3]], 0.01);
         let patch = surface.around(Place::Belly, 0.03);
-        let pair = patch.and_then(|patch| {
-            let still = |thing: &Touchable| thing.pose(Mat4::IDENTITY, &[]);
-            still(&patch).zip(still(&ball))
-        });
-        let met = pair.and_then(|(patch, ball)| touch(&patch, &ball, 1.0, Level::Exact));
+        let met = patch.and_then(|patch| met(&still(&patch)?, belly + Vec3::Z * 0.10));
         let met = met.unwrap_or_else(|| unreachable!("the belly is out of reach"));
         assert_eq!(met.tips.is_some(), furry, "{:?}", met.tips);
         assert!((met.skin.gap - 0.09).abs() < 0.002, "{}", met.skin.gap);

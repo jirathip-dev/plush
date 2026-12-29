@@ -150,9 +150,7 @@ fn cuts_bend_as_the_whole_mesh_is_told_to() {
                 .flat_map(|(own, all)| own.cuts.iter().zip(all));
             for (cut, joints) in cuts {
                 for (vertex, skin) in cut.vertices.iter().zip(&cut.skins) {
-                    let own = |joint: u8| joints.get(usize::from(joint)).copied();
-                    let motion =
-                        super::super::dent::bent(skin, |joint| own(joint).unwrap_or_default());
+                    let motion = super::super::dent::bent(joints, pulls(skin));
                     let now = motion.transform_point3(vertex.at.into()).to_array();
                     let told = (bits(vertex), place(now).to_vec());
                     assert!(known.contains(&told), "{:?} went to {now:?}", vertex.at);
@@ -192,8 +190,7 @@ fn a_cut_seems_as_large_and_as_near_as_the_whole_mesh() {
             };
             let [low, high] = [low, high].map(|joint| joint.w_axis.truncate());
             for (vertex, skin) in cut.vertices.iter().zip(&cut.skins) {
-                let own = |joint: u8| joints.get(usize::from(joint)).copied();
-                let motion = super::super::dent::bent(skin, |joint| own(joint).unwrap_or_default());
+                let motion = super::super::dent::bent(joints, pulls(skin));
                 let at = motion.transform_point3(vertex.at.into());
                 let within = at.cmpge(low - 0.06).all() && at.cmple(high + 0.06).all();
                 assert!(within, "{at} is not from {low} to {high}");

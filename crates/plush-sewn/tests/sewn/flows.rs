@@ -5,6 +5,7 @@ use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn};
 use plushspec::PlushRigPose;
 use plushspec::rig::blend;
 
+use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
 use crate::toys;
@@ -94,13 +95,9 @@ fn flows(name: &str, pattern: &Pattern, garment: Garment) {
 #[test]
 fn bug_100_cloth_never_leaps_when_a_toy_sits_down_or_talks_on_its_seat() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                flows(name, &pattern, Garment::robe(felt));
-                flows(name, &pattern, Garment::coat(felt));
-            });
-        }
+    beside(toys::all(), |(name, pattern)| {
+        flows(name, &pattern, Garment::robe(felt));
+        flows(name, &pattern, Garment::coat(felt));
     });
 }
 

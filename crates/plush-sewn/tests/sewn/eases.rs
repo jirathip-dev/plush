@@ -2,6 +2,7 @@ use loom_render::{Mat4, Vec3};
 use plush_sewn::{Meeting, When};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::hangs::gowned;
 use super::idle;
 use super::meets::{Actor, TOGETHER, rough};
@@ -95,15 +96,11 @@ fn a_second_place_comes_while_the_first_is_held_and_neither_jumps() {
         ),
         ("robot", ["right palm", "left sole"], [6.0, 4.0, 0.0, 0.0]),
     ];
-    std::thread::scope(|scope| {
-        for (toy, [first, second], own) in cases {
-            scope.spawn(move || {
-                let actor = Actor::named(toy);
-                let all = [(first, FIRST), (second, SECOND)];
-                let film = Film::new(&actor, &rough(-40.0, 0.0), &all, own);
-                film.runs([0.5, 3.0], 300, JUMP);
-            });
-        }
+    beside(cases, |(toy, [first, second], own)| {
+        let actor = Actor::named(toy);
+        let all = [(first, FIRST), (second, SECOND)];
+        let film = Film::new(&actor, &rough(-40.0, 0.0), &all, own);
+        film.runs([0.5, 3.0], 300, JUMP);
     });
 }
 

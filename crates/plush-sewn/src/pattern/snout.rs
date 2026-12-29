@@ -1,7 +1,7 @@
 use loom_render::Vec3;
 
 use super::bone::Bone;
-use super::patch::{Area, Edge, Patch};
+use super::patch::{Edge, Patch};
 use super::piece::Piece;
 use super::{Pattern, on_skull};
 use crate::stuff::Stuff;
@@ -38,16 +38,10 @@ impl Pattern {
         self.pieces
             .push(Piece::ball(Bone::Head, at, snout.size).blend(0.07));
         if let Some(stuff) = snout.stuff {
-            let area = Area::Blob {
-                bone: Bone::Head,
-                at: at + Vec3::Z * snout.size.z * 0.25,
-                size: snout.size * Vec3::new(1.12, 1.16, 1.3),
-            };
-            self.patches.push(Patch {
-                area,
-                stuff,
-                edge: Edge::Soft(0.03),
-            });
+            let at = at + Vec3::Z * snout.size.z * 0.25;
+            let size = snout.size * Vec3::new(1.12, 1.16, 1.3);
+            let patch = Patch::blob(Bone::Head, [at, size], stuff, Edge::Soft(0.03));
+            self.patches.push(patch);
         }
         self
     }

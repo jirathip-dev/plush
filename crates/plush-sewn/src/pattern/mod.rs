@@ -103,6 +103,14 @@ impl Pattern {
         self.pieces.iter().find(whole)
     }
 
+    fn torso(&self, other: Vec3) -> (Vec3, Vec3) {
+        let body = self.pieces.iter().find(|piece| piece.bone == Bone::Hips);
+        match body.map(|piece| (piece.at, piece.form)) {
+            Some((at, Form::Ball(size) | Form::Block { size, .. })) => (at, size),
+            _ => (Vec3::ZERO, other),
+        }
+    }
+
     pub(crate) fn skull(&self) -> Vec3 {
         match self.head().map(|piece| piece.form) {
             Some(Form::Ball(size) | Form::Block { size, .. }) => size,

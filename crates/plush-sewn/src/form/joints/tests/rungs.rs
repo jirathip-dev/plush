@@ -26,19 +26,19 @@ fn a_raised_arm_draws_its_shoulder_in_and_no_other_joint() {
         };
         of(&pose, &Look::default())
     };
-    let thick = |now: &Frames, link: Link, right, rung| {
+    let thick = |now: &Frames, link: Bone, right, rung| {
         let own = now.between(&rest, (link, right), [Mat4::IDENTITY; 2], rung);
         own.transform_vector3(Vec3::X).length()
     };
     let close = |a: f32, b: f32| (a - b).abs() < 1e-5;
     let up = arms(180.0);
     for right in [false, true] {
-        assert!(close(thick(&up, Link::Shoulder, right, 2), 0.62));
-        assert!(close(thick(&up, Link::Shoulder, right, 1), 0.715));
-        assert!(close(thick(&up, Link::Shoulder, right, 3), 0.715));
-        assert!(close(thick(&up, Link::Hip, right, 2), 1.0));
-        assert!(close(thick(&arms(0.0), Link::Shoulder, right, 2), 1.0));
-        let half = thick(&arms(120.0), Link::Shoulder, right, 2);
+        assert!(close(thick(&up, Bone::Arm, right, 2), 0.62));
+        assert!(close(thick(&up, Bone::Arm, right, 1), 0.715));
+        assert!(close(thick(&up, Bone::Arm, right, 3), 0.715));
+        assert!(close(thick(&up, Bone::Leg, right, 2), 1.0));
+        assert!(close(thick(&arms(0.0), Bone::Arm, right, 2), 1.0));
+        let half = thick(&arms(120.0), Bone::Arm, right, 2);
         assert!(close(half, 0.81), "{half}");
     }
 }
@@ -62,6 +62,6 @@ fn a_toy_at_rest_moves_nothing_and_a_palette_holds_every_slot() {
     let slot = |slot: usize| moved.get(slot).copied();
     assert!(slot(joint(Bone::Fore, true)).is_some_and(|m| same(m, own(Bone::Fore, true))));
     let ends = [own(Bone::Arm, true), own(Bone::Fore, true)];
-    let elbow = now.between(&rest, (Link::Elbow, true), ends, 2);
-    assert!(slot(Link::Elbow.rung(true, 2)).is_some_and(|m| same(m, elbow)));
+    let elbow = now.between(&rest, (Bone::Fore, true), ends, 2);
+    assert!(slot(Bone::Fore.rung(true, 2)).is_some_and(|m| same(m, elbow)));
 }

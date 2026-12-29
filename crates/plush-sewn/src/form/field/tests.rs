@@ -1,13 +1,9 @@
 use super::*;
-use crate::pattern::Build;
+use crate::count::tests::{near as close, velvet};
 use crate::stuff::Fabric;
 
 #[cfg(not(target_family = "wasm"))]
 mod property_field;
-
-fn close(a: f32, b: f32) -> bool {
-    (a - b).abs() < 1e-5
-}
 
 fn ball(bone: Bone, at: Vec3, wide: f32) -> Piece {
     Piece {
@@ -124,7 +120,7 @@ fn bounds_and_top_hold_all_that_is_whole_and_an_empty_field_has_some() {
 #[test]
 fn a_whole_pattern_gives_each_sound_piece_on_its_bone_and_its_own_scale() {
     let broken = ball(Bone::Tail, Vec3::ZERO, f32::NAN);
-    let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
+    let pattern = velvet();
     let pattern = pattern.with([broken]);
     let rest = Frames::rest(&pattern);
     let whole = Field::new(&pattern, &rest);

@@ -3,11 +3,11 @@ use plushspec::PlushRigPose;
 
 use super::bend::{Bend, DIALS, Dials};
 use super::contact::Pull;
+use super::dent::on_face;
 use super::search::Search;
 use super::settle::{ALONG, FIRM, Pulled, Settling, plus};
 use super::{Contact, Sewn};
-use crate::face::FACE;
-use crate::form::joints::{BODY, Frames};
+use crate::form::joints::{Frames, motion};
 use crate::form::moved::Part;
 use crate::pattern::Bone;
 use plush_loom::Look;
@@ -92,7 +92,7 @@ impl Poser<'_> {
             Part::of(slot).map_or_else(
                 || {
                     let on = carrier(slot);
-                    let own = palette.get(slot).copied().unwrap_or(Mat4::IDENTITY);
+                    let own = motion(&palette, slot);
                     let by = now.moved(rest, on).inverse() * own;
                     if self.hangs(slot) {
                         Ride::Hung(on, by)
@@ -218,17 +218,11 @@ impl Poser<'_> {
     }
 }
 
-fn on_face(slot: usize) -> bool {
-    (BODY..BODY + FACE).contains(&slot)
-}
-
 fn carrier(slot: usize) -> Part {
-    Part::Bone(
-        if on_face(slot) {
-            Bone::Head
-        } else {
-            Bone::Hips
-        },
-        false,
-    )
+    let on = if on_face(slot) {
+        Bone::Head
+    } else {
+        Bone::Hips
+    };
+    Part::Bone(on, false)
 }

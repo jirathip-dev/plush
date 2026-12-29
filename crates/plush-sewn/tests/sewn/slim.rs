@@ -2,6 +2,7 @@ use loom_render::Vec3;
 use plush_sewn::pattern::{Build, Wings};
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn};
 
+use super::dents::beside;
 use super::garments;
 use super::solid::Solid;
 use crate::toys;
@@ -86,19 +87,18 @@ fn area(cloth: &Solid) -> f32 {
 
 #[test]
 fn no_garment_goes_missing_far_away() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all().into_iter().chain(builds()) {
-            scope.spawn(move || {
-                for worn in garments::all() {
-                    let toy = Sewn::dressed(&pattern, &Outfit::default().with(worn.garment));
-                    let [near, far] = [true, false]
-                        .map(|near| area(&Solid::of(toy.meshes(near), |own| own == Fabric::METAL)));
-                    let share = far / near;
-                    assert!(share > LEFT, "{name} {}: {share} is left", worn.name);
-                }
-            });
-        }
-    });
+    beside(
+        toys::all().into_iter().chain(builds()),
+        |(name, pattern)| {
+            for worn in garments::all() {
+                let toy = Sewn::dressed(&pattern, &Outfit::default().with(worn.garment));
+                let [near, far] = [true, false]
+                    .map(|near| area(&Solid::of(toy.meshes(near), |own| own == Fabric::METAL)));
+                let share = far / near;
+                assert!(share > LEFT, "{name} {}: {share} is left", worn.name);
+            }
+        },
+    );
 }
 
 #[test]
@@ -124,17 +124,16 @@ fn a_small_toy_on_very_long_limbs_keeps_its_close_body() {
         feathers: 3,
         stuff: felt,
     });
-    std::thread::scope(|scope| {
-        for (name, pattern) in [("arms", arms.pattern(felt)), ("wings", wings)] {
-            scope.spawn(move || {
-                let toy = Sewn::new(&pattern);
-                let [near, far] = [true, false].map(|near| largest(&toy, near, |_| true));
-                assert!(near.tris.len() > 4_000, "{name}: {}", near.tris.len());
-                let (low, high) = near.box_of();
-                assert!(high.x - low.x > 7.0, "{name}: from {low} to {high}");
-                let off = apart(&near, &far);
-                assert!(off < 0.1, "{name}: {off} apart");
-            });
-        }
-    });
+    beside(
+        [("arms", arms.pattern(felt)), ("wings", wings)],
+        |(name, pattern)| {
+            let toy = Sewn::new(&pattern);
+            let [near, far] = [true, false].map(|near| largest(&toy, near, |_| true));
+            assert!(near.tris.len() > 4_000, "{name}: {}", near.tris.len());
+            let (low, high) = near.box_of();
+            assert!(high.x - low.x > 7.0, "{name}: from {low} to {high}");
+            let off = apart(&near, &far);
+            assert!(off < 0.1, "{name}: {off} apart");
+        },
+    );
 }

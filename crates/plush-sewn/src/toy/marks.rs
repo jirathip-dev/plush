@@ -1,7 +1,7 @@
 use loom_render::{Fibres, MAX_WORN, Vec3, Worn};
 use plushspec::SoftMark;
 
-use crate::count::finite;
+use crate::count::unit;
 
 const FAINT: f32 = 0.01;
 const SAME: f32 = 0.25;
@@ -57,10 +57,9 @@ impl Default for Marks {
 impl Marks {
     /// Something presses or wets the fibres in `mark` now. They stay as flat and as wet as anything has made them. A share past 0 or 1 counts as that. A mark that does neither, or has no radius or no place, leaves all as it was.
     pub fn press(&mut self, mark: SoftMark) {
-        let share = |x: f32| finite(x, 0.0).clamp(0.0, 1.0);
         let mark = SoftMark {
-            pressed: share(mark.pressed),
-            wet: share(mark.wet),
+            pressed: unit(mark.pressed),
+            wet: unit(mark.wet),
             ..mark
         };
         let placed = mark.at.iter().all(|x| x.is_finite()) && mark.radius.is_finite();

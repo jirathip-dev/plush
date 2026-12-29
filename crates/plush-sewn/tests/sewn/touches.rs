@@ -1,9 +1,10 @@
 use loom_render::{Level, Mat4, Posed, Touch, Touchable, Vec3, touch};
 use plush_sewn::pattern::Bone;
 use plush_sewn::toy::seated;
-use plush_sewn::{Fabric, Garment, Outfit, Pattern, Place, Probe, Sewn, Surface};
+use plush_sewn::{Fabric, Garment, Outfit, Place, Probe, Sewn, Surface};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::{idle, plain};
 use crate::{outfits, toys};
 
@@ -11,12 +12,6 @@ const LEVELS: [(bool, Level); 2] = [(true, Level::Exact), (false, Level::LIVE)];
 const STEP: f32 = 0.03;
 const OFF: f32 = 0.03;
 const REACH: f32 = 5.0;
-
-fn named(wanted: &str) -> Pattern {
-    let mut all = toys::all().into_iter();
-    let found = all.find(|(name, _)| *name == wanted);
-    found.map_or_else(|| unreachable!("{wanted}"), |(_, pattern)| pattern)
-}
 
 struct Actor {
     surface: Surface,
@@ -93,7 +88,7 @@ fn meeting([one, other]: [&Actor; 2], level: Level) {
 
 #[test]
 fn noses_of_two_toys_meet_and_part_with_one_of_them_seated() {
-    let (standing, sitting) = (named("shaggy"), named("knitted"));
+    let (standing, sitting) = (crate::named("shaggy"), crate::named("knitted"));
     let toys = [&standing, &sitting].map(Sewn::new);
     let seat = seated(&sitting.shape(), &idle(), 0.4);
     for (near, level) in LEVELS {
@@ -105,7 +100,7 @@ fn noses_of_two_toys_meet_and_part_with_one_of_them_seated() {
 
 #[test]
 fn a_soft_foot_meets_the_shoe_of_a_seated_toy_and_leaves_it() {
-    let (standing, sitting) = (named("shaggy"), named("person"));
+    let (standing, sitting) = (crate::named("shaggy"), crate::named("person"));
     let boots = Outfit::default().with(Garment::boots(Fabric::LEATHER.dyed([0.3; 3])));
     let (bare, booted) = (Sewn::new(&standing), Sewn::dressed(&sitting, &boots));
     let seat = seated(&sitting.shape(), &idle(), 0.0);
@@ -136,26 +131,22 @@ fn a_soft_foot_meets_the_shoe_of_a_seated_toy_and_leaves_it() {
 
 #[test]
 fn the_live_skin_is_near_the_exact_one_at_every_place() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                let bare = std::iter::once(("bare", Outfit::default()));
-                for (wears, outfit) in bare.chain(outfits::all()) {
-                    let toy = Sewn::dressed(&pattern, &outfit);
-                    let palette = toy.palette(&idle(), &plain());
-                    let [near, far] = [true, false].map(|near| {
-                        let surface = toy.surface(near);
-                        let posed = surface.touchable().pose(Mat4::IDENTITY, &palette);
-                        Place::ALL.map(|place| posed.as_ref()?.at(surface.named(place)?))
-                    });
-                    for ((near, far), place) in near.iter().zip(&far).zip(Place::ALL) {
-                        assert_eq!(near.is_some(), far.is_some(), "{name} {wears} {place:?}");
-                        let off = near.zip(*far).map(|(a, b)| a.at.distance(b.at));
-                        let off = off.unwrap_or(0.0) / toy.height();
-                        assert!(off < OFF, "{name} {wears} {place:?}: {off} off");
-                    }
-                }
+    beside(toys::all(), |(name, pattern)| {
+        let bare = std::iter::once(("bare", Outfit::default()));
+        for (wears, outfit) in bare.chain(outfits::all()) {
+            let toy = Sewn::dressed(&pattern, &outfit);
+            let palette = toy.palette(&idle(), &plain());
+            let [near, far] = [true, false].map(|near| {
+                let surface = toy.surface(near);
+                let posed = surface.touchable().pose(Mat4::IDENTITY, &palette);
+                Place::ALL.map(|place| posed.as_ref()?.at(surface.named(place)?))
             });
+            for ((near, far), place) in near.iter().zip(&far).zip(Place::ALL) {
+                assert_eq!(near.is_some(), far.is_some(), "{name} {wears} {place:?}");
+                let off = near.zip(*far).map(|(a, b)| a.at.distance(b.at));
+                let off = off.unwrap_or(0.0) / toy.height();
+                assert!(off < OFF, "{name} {wears} {place:?}: {off} off");
+            }
         }
     });
 }

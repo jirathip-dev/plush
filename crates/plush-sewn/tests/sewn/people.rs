@@ -2,17 +2,10 @@ use loom_render::Vec3;
 use plush_sewn::pattern::{Bone, Hair, Piece};
 use plush_sewn::{Fabric, Pattern, Sewn, dye};
 
-use crate::toys;
-
 pub const HEAD: Vec3 = Vec3::new(0.60, 0.56, 0.55);
 
 pub fn person(hair: Hair) -> Pattern {
-    let mut all = toys::all().into_iter();
-    let found = all.find(|(name, _)| *name == "person");
-    let plain = || plush_sewn::pattern::Build::default().pattern(plain());
-    found
-        .map_or_else(plain, |(_, pattern)| pattern)
-        .haired(hair)
+    crate::named("person").haired(hair)
 }
 
 fn plain() -> plush_sewn::Stuff {

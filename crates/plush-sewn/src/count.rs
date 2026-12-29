@@ -39,6 +39,10 @@ pub(crate) fn finite(value: f32, other: f32) -> f32 {
     if value.is_finite() { value } else { other }
 }
 
+pub(crate) fn unit(value: f32) -> f32 {
+    finite(value, 0.0).clamp(0.0, 1.0)
+}
+
 pub(crate) fn place(at: Vec3) -> Vec3 {
     if at.is_finite() { at } else { Vec3::ZERO }
 }
@@ -53,6 +57,10 @@ pub(crate) fn turned(turns: f32) -> f32 {
 
 pub(crate) fn mirrored(p: Vec3) -> Vec3 {
     p.with_x(-p.x)
+}
+
+pub(crate) fn sided(p: Vec3, right: bool) -> Vec3 {
+    if right { p } else { mirrored(p) }
 }
 
 pub(crate) fn chance(x: i32, y: i32, z: i32) -> f32 {

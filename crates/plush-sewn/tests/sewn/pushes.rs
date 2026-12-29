@@ -3,11 +3,12 @@ use plush_sewn::toy::{Stride, worn};
 use plush_sewn::{Marks, Outfit, Place, Sewn};
 use plushspec::{PlushRigPose, SoftFrame, SoftMark, SoftMotion};
 
+use super::follows::filmed;
 use super::pressed::{Press, SECONDS, film, named};
-use super::{idle, plain};
+use super::{idle, needed, plain};
 use crate::toys;
 
-const PRESS: Press = Press {
+pub const PRESS: Press = Press {
     place: Place::Belly,
     ball: 0.055,
     deep: 0.045,
@@ -22,7 +23,7 @@ fn never(_: f32) -> f32 {
     -1.0
 }
 
-fn still(_: f32) -> PlushRigPose {
+pub fn still(_: f32) -> PlushRigPose {
     idle()
 }
 
@@ -230,18 +231,12 @@ fn marks_reach_every_figure_of_a_toy_and_any_other_that_grows_fibres() {
         pressed: 0.3,
         wet: 0.9,
     };
-    let motion = SoftMotion {
-        schema_version: 1,
-        id: "wet".into(),
-        seconds: SECONDS,
-        grain: 0.1,
-        frames: vec![SoftFrame {
-            marks: vec![wet; 3],
-            ..SoftFrame::default()
-        }],
+    let marked = SoftFrame {
+        marks: vec![wet; 3],
+        ..SoftFrame::default()
     };
-    let gpu = loom_render::Gpu::recording((64, 64));
-    let mut gpu = gpu.unwrap_or_else(|e| unreachable!("{e}"));
+    let motion = filmed("wet", 0.1, vec![marked]);
+    let mut gpu = needed(loom_render::Gpu::recording((64, 64)));
     let shown = toy.upload(&mut gpu.device, &mut plush_sewn::Fabrics::default());
     let follower = toy.follower(&motion, true);
     let patches = follower.upload(&mut gpu.device, &shown);

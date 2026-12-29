@@ -1,4 +1,4 @@
-> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-wgsl`, `plush-animalese`, `plush-loom`).
+> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-animalese`, `plush-loom`). On 2026-12-29 the WGSL writer crate, `wgsl-writer` below, was removed too (#138).
 
 # ADR: one plush workspace
 
@@ -47,7 +47,7 @@ the two rules added on answering the second (q5282) and the two added on answeri
 | | Option | For | Against |
 |---|---|---|---|
 | A | one crate with features | one name to depend on | a feature slip pulls naga or uniffi into a game; no boundary a check can see |
-| **B** | **a crate a step: `plushspec`, `plush-wgsl`, `plush-msl`, `plush-animalese`, `plush-ffi`** | a game builds only what it names; each boundary is an `arch.toml` layer | five manifests |
+| **B** | **a crate a step: `plushspec`, `wgsl-writer`, `plush-msl`, `plush-animalese`, `plush-ffi`** | a game builds only what it names; each boundary is an `arch.toml` layer | five manifests |
 
 B. Only `plush-msl` links naga, only `plush-ffi` links uniffi. The core keeps the name of the format it reads,
 `plushspec`: the repo is plush, the format is PlushSpec.
@@ -238,7 +238,7 @@ plush is new, so nothing is hot yet. The slices all touch `Cargo.toml`, `Cargo.l
 One list would turn hot afterwards: the body language's function table (`body/builtins.rs`, one row a function:
 its name, its types, its CPU code and its WGSL), which every new primitive edits. Slice 22 turns it into a
 folder, one file a function (its name, its types, its CPU code) in `crates/plushspec/src/body/functions/`, with its WGSL beside the writer
-in `crates/plush-wgsl/src/functions/`. Both are collected by the crate's build script; the old list is frozen.
+in `crates/wgsl-writer/src/functions/`. Both are collected by the crate's build script; the old list is frozen.
 
 The two new lists are folders from the start: a converter step is one file a kind and version in
 `crates/plushspec/src/convert/`, and the golden gate is one more file in `.gatekeeper/gates/`, already collected.
@@ -260,8 +260,8 @@ may_use = []
 
 [[layer]]
 name = "wgsl"
-paths = ["crates/plush-wgsl/src/**"]
-mods = ["plush_wgsl"]
+paths = ["crates/wgsl-writer/src/**"]
+mods = ["wgsl_writer"]
 may_use = ["core"]
 
 [[layer]]
@@ -298,7 +298,7 @@ comments = true
 [[ban]]
 pattern = "naga"
 paths = ["crates/*/src/**", "crates/*/Cargo.toml"]
-except = ["crates/plush-msl/**", "crates/plush-wgsl/Cargo.toml"]
+except = ["crates/plush-msl/**", "crates/wgsl-writer/Cargo.toml"]
 reason = "only the Metal step links naga; the WGSL writer's tests validate with it"
 
 [[ban]]
@@ -376,6 +376,6 @@ dir = "crates/plushspec/src/body/functions"
 glob = "*.rs"
 
 [[collect]]
-dir = "crates/plush-wgsl/src/functions"
+dir = "crates/wgsl-writer/src/functions"
 glob = "*.wgsl"
 ```

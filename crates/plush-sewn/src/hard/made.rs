@@ -1,10 +1,11 @@
 use loom_render::{Mat4, Skin, Vec3};
 use plushspec::PlushRigPose;
 
+use super::{kite_shield, pauldrons, round_shield, tall_hat};
 use crate::count::{finite, float};
 use crate::doll::Doll;
-use crate::form::joints::{Frames, joint};
-use crate::form::weigh::skin;
+use crate::form::joints::Frames;
+use crate::form::weigh::rigid;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Spot};
 use crate::pattern::Bone;
@@ -25,11 +26,11 @@ type Ball = fn(&Doll, f32) -> (Vec3, f32);
 type Sits = fn(&Doll, f32) -> Seat;
 
 #[derive(Debug)]
-pub(super) struct Made {
-    pub(super) name: &'static str,
-    pub(super) sew: fn(&Doll, &mut Goods, &Prop, f32, bool),
-    pub(super) flattens: Option<Ball>,
-    pub(super) sits: Option<Sits>,
+struct Made {
+    name: &'static str,
+    sew: fn(&Doll, &mut Goods, &Prop, f32, bool),
+    flattens: Option<Ball>,
+    sits: Option<Sits>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -55,16 +56,36 @@ impl PartialEq for Prop {
     }
 }
 
-impl Prop {
-    pub(super) const fn of(made: &'static Made, stuff: Stuff, trim: Stuff) -> Self {
-        Self {
-            made,
-            stuff,
-            trim,
-            size: 1.0,
-        }
-    }
+macro_rules! props {
+    ($($(#[$doc:meta])* pub $of:ident $name:literal, $sew:path, $flattens:expr, $sits:expr;)*) => {
+        impl Prop {$(
+            $(#[$doc])*
+            #[must_use]
+            pub const fn $of(stuff: Stuff, trim: Stuff) -> Self {
+                const MADE: Made = Made {
+                    name: $name,
+                    sew: $sew,
+                    flattens: $flattens,
+                    sits: $sits,
+                };
+                Self { made: &MADE, stuff, trim, size: 1.0 }
+            }
+        )*}
+    };
+}
 
+props! {
+    /// A round shield with a boss, on the left forearm.
+    pub round_shield "round shield", round_shield::sew, None, None;
+    /// A kite shield with a cross, on the left forearm.
+    pub kite_shield "kite shield", kite_shield::sew, None, None;
+    /// A pair of layered shoulder plates.
+    pub pauldrons "pauldrons", pauldrons::sew, None, None;
+    /// A brim and a tall soft cone, bent near its tip.
+    pub tall_hat "tall hat", tall_hat::sew, Some(tall_hat::flattens), Some(tall_hat::sits);
+}
+
+impl Prop {
     #[must_use]
     pub const fn sized(self, size: f32) -> Self {
         Self { size, ..self }
@@ -144,7 +165,7 @@ pub(super) fn guard(doll: &Doll) -> (Stand, Skin) {
         out,
     };
     let back = doll.rest.bone(Bone::Fore, false) * fore.inverse();
-    (stand.moved(back), skin([(joint(Bone::Fore, false), 1.0)]))
+    (stand.moved(back), rigid(Bone::Fore, false))
 }
 
 pub(super) fn rim(spot: &Spot, round: f32, thick: f32, count: usize) -> Vec<Bead> {
@@ -161,9 +182,12 @@ pub(super) fn rim(spot: &Spot, round: f32, thick: f32, count: usize) -> Vec<Bead
 }
 
 #[cfg(test)]
-pub(super) fn made(prop: &Prop) -> Goods {
-    let body = crate::pattern::Build::default().pattern(prop.stuff);
+pub(super) fn lies(prop: fn(Stuff, Stuff) -> Prop, on: impl Fn([f32; 3]) -> bool) -> bool {
+    let metal = crate::stuff::Fabric::METAL.dyed([0.5; 3]);
+    let body = crate::pattern::Build::default().pattern(metal);
     let mut goods = Goods::default();
-    prop.sew(&Doll::new(&body), &mut goods, true);
-    goods
+    prop(metal, metal).sew(&Doll::new(&body), &mut goods, true);
+    let mesh = goods.by.values().next();
+    let all = mesh.map_or(&[][..], |mesh| &mesh.vertices);
+    !all.is_empty() && all.iter().all(|vertex| on(vertex.at))
 }

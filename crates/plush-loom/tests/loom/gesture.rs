@@ -5,6 +5,9 @@ use plush_loom::{
     Activity, ArticulatedFrame, Expression, Gesture, Idle, PartSlot, activity_pose, articulate,
     standard_rig,
 };
+use plushspec::PlushRigPose;
+
+use crate::articulation::ACTIVITIES;
 
 pub const ALL: [Gesture; 5] = [
     Gesture::Strike,
@@ -13,6 +16,11 @@ pub const ALL: [Gesture; 5] = [
     Gesture::Cast,
     Gesture::Recoil,
 ];
+
+fn focused(pose: &PlushRigPose) -> ArticulatedFrame {
+    let idle = Idle::sample(0.0, 0.0);
+    articulate(&standard_rig(), pose, Expression::Focused, idle, 0.0)
+}
 
 #[test]
 fn gestures_start_and_end_at_the_callers_pose_and_preserve_footing() {
@@ -32,14 +40,7 @@ fn gestures_start_and_end_at_the_callers_pose_and_preserve_footing() {
             assert_eq!(pose, gesture.sample(&base, t));
             assert_eq!(pose.eyes, base.eyes);
             assert_eq!(rig.skeleton(&pose, 0.0, 0.0).shoe, feet);
-            let frame = articulate(
-                &rig,
-                &pose,
-                Expression::Focused,
-                Idle::sample(0.0, 0.0),
-                0.0,
-            );
-            let tool = frame.tool_socket;
+            let tool = focused(&pose).tool_socket;
             assert!(tool.is_finite());
             if let Some(last) = prior {
                 assert_continuous(tool, last);
@@ -64,7 +65,6 @@ pub fn assert_continuous(tool: Mat4, last: Mat4) {
 #[test]
 fn each_accent_is_distinct_and_the_strike_lifts_before_it_extends() {
     let base = activity_pose(Activity::Idle, Expression::Neutral, 0.0);
-    let rig = standard_rig();
     for gesture in ALL {
         let key = gesture.sample(&base, gesture.peak());
         assert_ne!(key, base);
@@ -75,47 +75,24 @@ fn each_accent_is_distinct_and_the_strike_lifts_before_it_extends() {
         }
     }
     let hand = |t| {
-        let pose = Gesture::Strike.sample(&base, t);
-        articulate(
-            &rig,
-            &pose,
-            Expression::Focused,
-            Idle::sample(0.0, 0.0),
-            0.0,
-        )
-        .tool_socket
-        .w_axis
+        let frame = focused(&Gesture::Strike.sample(&base, t));
+        frame.tool_socket.w_axis
     };
     let peak = Gesture::Strike.peak();
     assert!(hand(peak * 0.6).y > hand(peak).y);
     assert!(hand(peak).z > hand(0.0).z);
 }
 
-const ACTIVITIES: [Activity; 7] = [
-    Activity::Idle,
-    Activity::Walk,
-    Activity::Carry,
-    Activity::Work,
-    Activity::Celebrate,
-    Activity::Rest,
-    Activity::Sleep,
-];
-
 #[test]
 fn gestures_never_push_a_paw_surface_deeper_into_the_head_or_body_than_the_callers_pose() {
-    let rig = standard_rig();
-    let frame = |pose: &plushspec::PlushRigPose| {
-        let idle = Idle::sample(0.0, 0.0);
-        articulate(&rig, pose, Expression::Focused, idle, 0.0)
-    };
     for activity in ACTIVITIES {
         for phase in [0.0, 0.7, 1.56, 3.1, 4.8] {
             let base = activity_pose(activity, Expression::Focused, phase);
-            let floor = Clearance::of(&frame(&base)).floor();
+            let floor = Clearance::of(&focused(&base)).floor();
             for gesture in ALL {
                 for step in 0..=100_u16 {
                     let pose = gesture.sample(&base, f32::from(step) / 100.0);
-                    let reach = Clearance::of(&frame(&pose));
+                    let reach = Clearance::of(&focused(&pose));
                     assert!(
                         reach.clears(floor),
                         "{gesture:?} over {activity:?} at phase {phase} step {step}: {reach:?} < {floor:?}"

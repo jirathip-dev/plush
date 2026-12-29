@@ -1,12 +1,11 @@
 # plush
 
-Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shader generation (`wgpu`), Animalese, and the `plush-loom` adapter with the `plush-sewn` toys beside it.
+Procedural SDF plush characters: the PlushSpec format, one Rust core, Animalese, and the `plush-loom` adapter with the `plush-sewn` toys beside it.
 
 ## Goals
 
 - **The PlushSpec format**: versioned recipes, outfits, poses and scenes, with the maths reference and neutral conformance fixtures.
 - **One Rust core** (`plushspec`): read, resolve, evaluate, rig, pose and gait, the only CPU reader.
-- **The shader writer**: a plush's body as shader text and its uniform bytes, for any host's own GPU pass.
 - **Animalese**: a plush's voice as notes, samples and mouth shapes.
 - **The walker**: where a figure stands and its pose with the feet placed, on ground the host answers.
 - **Public-ready, tagged releases**: consumers pin a semver tag.
@@ -26,7 +25,6 @@ Procedural SDF plush characters: the PlushSpec format, one Rust core, WGSL shade
 - `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; the `studio` sweep and a block as props, and a yard scene placing them; the old versions under `v2/` and `v1/`; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) `body-conformance-v2.json` (the blended character's and the block's expected distances at fixed points) and `walk-conformance-v2.json` (the walker's stances over a level floor, a ramp and a kerb, straight and turning sharply); `kernel-` and `rig-kernel-conformance-v1.json` and `walk-kernel-conformance-v2.json` (generic points of every formula, rig bone and walk step, worked out from the spec's text)
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
-- `crates/plush-wgsl/` — The WGSL a host joins its shader to: a plush's body as four functions over the shared helpers, the `PlushRig` struct and its bytes
 - `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), holds the face controls (`face.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
 - `crates/plush-sewn/` — Toys sewn as one skin with fitted clothes, drawn by the loom engine; the host's guide is `docs/sewn-toys.md`
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices

@@ -3,7 +3,6 @@ growth = 2
 [cargo]
 serde = "canonical JSON serialization for PlushSpec and SceneSpec"
 serde_json = "canonical JSON decoding for PlushSpec, SceneSpec, and conformance fixtures"
-naga = "the WGSL writer's tests validate its emitted WGSL text and read the rig layout back"
 loom-procgen = "plush-loom hands a plush's field, and plush-sewn a toy's, to loom's generic SDF baker (git rev 525288a until its next tag)"
 loom-render = "plush-loom maps plush surfaces to loom materials; plush-sewn makes loom's skinned figures and coats (git rev 525288a until its next tag)"
 loom-physics = "plush-sewn's tests and pictures press a toy with loom's soft bodies and save the motion it follows (git rev 525288a until its next tag; a dev-dependency)"

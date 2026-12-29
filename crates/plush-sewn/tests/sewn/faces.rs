@@ -1,22 +1,19 @@
 use loom_render::Vec3;
-use plush_loom::{Expression, Face, Look, Portrait, Talk, portrait_pose};
+use plush_loom::{Expression, Face, Portrait, Talk, portrait_pose};
 use plush_sewn::Sewn;
 
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{faced, idle, plain};
 use crate::toys;
 
-fn moved(toy: &Sewn, from: Expression, to: Expression) -> f32 {
+fn shifts(toy: &Sewn, faces: [Face; 2]) -> impl Iterator<Item = f32> {
     let all = Solid::of(toy.meshes(true), |_| true);
-    let [a, b] = [from, to].map(|kind| {
-        let look = Look {
-            face: kind.face(),
-            ..plain()
-        };
-        all.posed(&toy.palette(&idle(), &look))
-    });
-    let far = a.at.iter().zip(&b.at).map(|(a, b)| a.distance(*b));
-    far.fold(0.0, f32::max)
+    let [a, b] = faces.map(|face| all.posed(&toy.palette(&idle(), &faced(face))).at);
+    a.into_iter().zip(b).map(|(a, b)| a.distance(b))
+}
+
+fn moved(toy: &Sewn, from: Expression, to: Expression) -> f32 {
+    shifts(toy, [from, to].map(Expression::face)).fold(0.0, f32::max)
 }
 
 #[test]
@@ -83,12 +80,7 @@ const BEFORE: [(&str, [f32; 9]); 8] = [
 ];
 
 fn stirred(toy: &Sewn, face: Face) -> f32 {
-    let all = Solid::of(toy.meshes(true), |_| true);
-    let [a, b] = [Face::default(), face].map(|face| {
-        let look = Look { face, ..plain() };
-        all.posed(&toy.palette(&idle(), &look))
-    });
-    let far = a.at.iter().zip(&b.at).map(|(a, b)| a.distance(*b));
+    let far = shifts(toy, [Face::default(), face]);
     far.sum::<f32>() / toy.height()
 }
 #[test]

@@ -1,5 +1,5 @@
 use crate::ci_workflows::repo_root;
-use crate::doctests::rust_files;
+use crate::runnable::crate_files;
 use crate::toml::{Value, find, read};
 use std::error::Error;
 use std::fs;
@@ -30,13 +30,15 @@ fn missed_by_the_gate(files: &[(PathBuf, String)]) -> Vec<String> {
         .collect()
 }
 
+fn texts(folder: &str) -> Result<Vec<(PathBuf, String)>, Box<dyn Error>> {
+    let all = crate_files(&repo_root())?.into_iter();
+    let own = all.filter(|(path, _)| path.starts_with(folder));
+    Ok(own.map(|(path, text)| (path.into(), text)).collect())
+}
+
 #[test]
 fn every_property_test_is_in_a_module_the_gate_runs() -> Result<(), Box<dyn Error>> {
-    let mut files = Vec::new();
-    for path in rust_files(&repo_root().join("crates"))? {
-        let text = fs::read_to_string(&path)?;
-        files.push((path, text));
-    }
+    let files = texts("crates/")?;
     assert!(files.iter().any(|(_, t)| t.lines().any(holds_a_property)));
     let missed = missed_by_the_gate(&files);
     assert!(
@@ -89,11 +91,7 @@ fn run_twice(files: &[(PathBuf, String)]) -> Vec<String> {
 
 #[test]
 fn bug_133_no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
-    let mut files = Vec::new();
-    for path in rust_files(&repo_root().join("crates/plush-sewn"))? {
-        let text = fs::read_to_string(&path)?;
-        files.push((path, text));
-    }
+    let files = texts("crates/plush-sewn/")?;
     assert!(files.iter().any(|(_, text)| text.contains("#[test]")));
     let twice = run_twice(&files);
     assert!(

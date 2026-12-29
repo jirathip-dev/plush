@@ -1,4 +1,5 @@
 use super::*;
+use crate::count::tests::velvet;
 use crate::pattern::Build;
 use crate::stuff::Fabric;
 
@@ -17,7 +18,7 @@ fn fibres_count_from_the_height_that_loom_grows_them() {
 
 #[test]
 fn what_moves_apart_never_shares_a_place() {
-    let toy = Sewn::new(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
+    let toy = Sewn::new(&velvet());
     let shared = |vertices: &[Vertex], skins: &[Skin]| {
         let mut known = BTreeMap::new();
         let all = vertices.iter().zip(skins);

@@ -1,7 +1,7 @@
 use loom_render::Vec3;
 
 use super::bone::Bone;
-use super::patch::{Area, Edge, Patch};
+use super::patch::{Edge, Patch};
 use super::piece::Piece;
 use super::{Pattern, on_skull};
 use crate::stuff::Stuff;
@@ -96,16 +96,8 @@ impl Pattern {
         );
         if let Some(stuff) = ears.inner {
             let round = Vec3::new(wide * 0.66, high * 0.86, thick * 1.3);
-            let area = Area::Blob {
-                bone: Bone::Ear,
-                at: middle(0.66),
-                size: round,
-            };
-            self.patches.push(Patch {
-                area,
-                stuff,
-                edge: Edge::Cut,
-            });
+            let patch = Patch::blob(Bone::Ear, [middle(0.66), round], stuff, Edge::Cut);
+            self.patches.push(patch);
         }
     }
 }

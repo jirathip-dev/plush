@@ -1,7 +1,7 @@
 use loom_render::{Mat4, Vec3};
 
 use super::drape::{Drape, ROWS};
-use crate::count::{float, mirrored, step};
+use crate::count::{float, sided, step};
 use crate::doll::Doll;
 use crate::form::joints::Frames;
 use crate::pattern::Bone;
@@ -54,8 +54,7 @@ impl<'a> Wing<'a> {
     }
 
     fn own(&self, p: Vec3) -> Vec3 {
-        let q = self.undo.transform_point3(p);
-        if self.right { q } else { mirrored(q) }
+        sided(self.undo.transform_point3(p), self.right)
     }
 
     fn distance(&self, q: Vec3, most: f32) -> f32 {

@@ -18,35 +18,22 @@ pub struct GaitPose {
 
 #[must_use]
 pub fn sample_gait(gait: &PlushGait, phase: f32, speed: f32) -> GaitPose {
-    let clamped_speed = speed.clamp(0.0, 1.0);
-    let sin_phase = phase.sin();
-    let cos_phase = phase.cos();
-    let hop_wave = sin_phase.abs();
-
-    let left_foot_z = gait.stride_length * sin_phase * clamped_speed;
-    let right_foot_z = -left_foot_z;
-    let left_foot_y = gait.step_height * cos_phase.max(0.0) * clamped_speed;
-    let right_foot_y = gait.step_height * (-cos_phase).max(0.0) * clamped_speed;
-    let pelvis_y_offset = (gait.body_bob * (1.0 - gait.hop_bias) * sin_phase.abs()
-        + gait.body_bob * gait.hop_bias * hop_wave * hop_wave)
-        * clamped_speed;
-    let torso_roll = 0.085 * sin_phase * clamped_speed;
-    let left_arm_swing = -gait.arm_swing * sin_phase * clamped_speed;
-    let right_arm_swing = gait.arm_swing * sin_phase * clamped_speed;
-    let ear_bounce = gait.ear_bounce * (phase * 2.0 - 0.45).sin() * clamped_speed;
-    let tail_yaw = gait.tail_sway * cos_phase * clamped_speed;
-
+    let speed = speed.clamp(0.0, 1.0);
+    let (sin, cos) = (phase.sin(), phase.cos());
+    let (hop, foot_l_z) = (sin.abs(), gait.stride_length * sin * speed);
+    let bob =
+        gait.body_bob * (1.0 - gait.hop_bias) * hop + gait.body_bob * gait.hop_bias * hop * hop;
     GaitPose {
-        foot_l_z: left_foot_z,
-        foot_r_z: right_foot_z,
-        foot_l_y: left_foot_y,
-        foot_r_y: right_foot_y,
-        pelvis_y_offset,
-        torso_roll,
-        arm_l_swing: left_arm_swing,
-        arm_r_swing: right_arm_swing,
-        ear_bounce,
-        tail_yaw,
+        foot_l_z,
+        foot_r_z: -foot_l_z,
+        foot_l_y: gait.step_height * cos.max(0.0) * speed,
+        foot_r_y: gait.step_height * (-cos).max(0.0) * speed,
+        pelvis_y_offset: bob * speed,
+        torso_roll: 0.085 * sin * speed,
+        arm_l_swing: -gait.arm_swing * sin * speed,
+        arm_r_swing: gait.arm_swing * sin * speed,
+        ear_bounce: gait.ear_bounce * (phase * 2.0 - 0.45).sin() * speed,
+        tail_yaw: gait.tail_sway * cos * speed,
     }
 }
 

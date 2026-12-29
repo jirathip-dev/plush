@@ -3,13 +3,14 @@ use std::collections::BTreeMap;
 use loom_render::{Mat4, Vec3};
 
 use crate::count::float;
+use crate::form::weigh::pulls;
 use crate::needle::goods::SewnMesh;
 
 pub(super) const ANCHORS: usize = 16;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Hull {
-    boxes: BTreeMap<u8, [Vec3; 2]>,
+    boxes: BTreeMap<usize, [Vec3; 2]>,
 }
 
 impl Hull {
@@ -17,8 +18,7 @@ impl Hull {
         let mut boxes = BTreeMap::new();
         for (vertex, skin) in mesh.vertices.iter().zip(&mesh.skins) {
             let at = Vec3::from(vertex.at);
-            let pulls = skin.joints.into_iter().zip(skin.weights);
-            for (joint, _) in pulls.filter(|(_, share)| *share > 0.0) {
+            for (joint, _) in pulls(skin) {
                 let [low, high] = boxes.entry(joint).or_insert([at; 2]);
                 (*low, *high) = (low.min(at), high.max(at));
             }
@@ -28,7 +28,7 @@ impl Hull {
 
     pub(super) fn anchors(&self, palette: &[Mat4], joints: &[Mat4]) -> [Mat4; ANCHORS] {
         let size = |joint: &Mat4| joint.determinant().abs().cbrt();
-        let own = |joint: &u8| palette.get(usize::from(*joint)).copied();
+        let own = |joint: &usize| palette.get(*joint).copied();
         let whole = self
             .boxes
             .keys()

@@ -1,3 +1,4 @@
+use super::along;
 use plushspec::{SoftField, SoftPlace};
 
 const BY: [f32; 3] = [0.5, -0.25, 1.0];
@@ -28,16 +29,7 @@ fn a_place_too_far_out_for_the_grid_never_moves() {
 fn the_grid_ends_with_the_last_step_that_a_file_can_name() {
     let end = 1_073_741_824.0_f32;
     for axis in 0..3 {
-        let put = |to: f32| {
-            let mut at = [0.0; 3];
-            at.iter_mut().skip(axis).take(1).for_each(|x| *x = to);
-            at
-        };
-        let on = |to: i32| {
-            let mut on = [0; 3];
-            on.iter_mut().skip(axis).take(1).for_each(|x| *x = to);
-            on
-        };
+        let (put, on) = (|to: f32| along(axis, to), |to: i32| along(axis, to));
         let low = alone(on(i32::MIN), 0.5);
         assert_eq!(low.at(put(-end)), BY);
         assert_eq!(low.at(put((-end).next_down())), [0.0; 3]);
@@ -80,11 +72,7 @@ fn a_place_and_its_mirror_image_move_alike_at_every_scale() {
             }
             let far = SoftField::new(grain, &[SoftPlace { on: [0; 3], by: BY }]);
             for axis in 0..3 {
-                let [to, back] = [x, -x].map(|x| {
-                    let mut at = [0.0; 3];
-                    at.iter_mut().skip(axis).take(1).for_each(|own| *own = x);
-                    far.at(at)
-                });
+                let [to, back] = [x, -x].map(|x| far.at(along(axis, x)));
                 assert_eq!(to, back, "{x} by {grain}");
             }
         }
@@ -96,8 +84,7 @@ fn a_far_step_moves_a_near_place_by_its_small_share_on_both_sides() {
     for (grain, by) in [(1e20, 1e20), (1e30, 1e30), (1e38, 1e38), (1e20, 1e25)] {
         for step in [1, -1] {
             for axis in 0..3 {
-                let mut on = [0; 3];
-                on.iter_mut().skip(axis).take(1).for_each(|i| *i = step);
+                let on = along(axis, step);
                 let one = SoftPlace { on, by: [by; 3] };
                 let field = SoftField::new(grain, &[one]);
                 for x in [1.0, 0.25, 1e-10] {

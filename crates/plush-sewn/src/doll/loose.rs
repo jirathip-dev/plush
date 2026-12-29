@@ -1,7 +1,7 @@
 use loom_render::{Mat4, Skin, Vec2, Vec3};
 
 use super::{Cover, Doll};
-use crate::count::{float, mirrored, mix};
+use crate::count::{float, mix, sided};
 use crate::form::weigh::{self, Weigher};
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Kit, Spot};
@@ -158,8 +158,7 @@ impl Doll {
         for (piece, spot, rows, sides) in tufts.unwrap_or_else(|| all(Detail::Least)) {
             let stuff = piece.stuff.unwrap_or(self.pattern.stuff);
             goods.stiff(|goods| {
-                let nap = 0.7;
-                Kit { goods, stuff, nap }.lathe(spot, &rows, sides);
+                Kit::of(goods, stuff, 0.7).lathe(spot, &rows, sides);
             });
         }
     }
@@ -168,7 +167,7 @@ impl Doll {
         let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
         let (up, high) = upright(piece.form);
         let top = world.w_axis.truncate() + turned(&world, up) * high;
-        self.field.distance(if right { top } else { mirrored(top) }) < 0.0
+        self.field.distance(sided(top, right)) < 0.0
     }
 
     fn shown(&self, cover: &Cover) -> Vec<(&Piece, Spot)> {
@@ -179,7 +178,7 @@ impl Doll {
             let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
             let sides: &[bool] = if piece.pair { &[true, false] } else { &[true] };
             for &right in sides {
-                let own = |v: Vec3| if right { v } else { mirrored(v) };
+                let own = |v: Vec3| sided(v, right);
                 let spot = laid(piece, &world, own);
                 let (at, up) = (spot.at, spot.up);
                 let skin = (0..6).fold(at, |p, _| p + up * (-self.field.distance(p)).max(0.0));

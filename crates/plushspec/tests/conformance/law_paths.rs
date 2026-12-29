@@ -1,9 +1,7 @@
+use crate::law_lists::owed;
 use crate::ledger::Repo;
-use crate::ledger::law_lists::OWED;
 use crate::mutant_paths::paid;
 use std::error::Error;
-
-mod law_losses;
 
 #[test]
 fn every_source_is_held_by_a_law_or_a_property_or_owed_by_name() -> Result<(), Box<dyn Error>> {
@@ -14,7 +12,8 @@ fn every_source_is_held_by_a_law_or_a_property_or_owed_by_name() -> Result<(), B
         "no law or property that runs holds these, and OWED, the list of what is still to come (#142), only gets shorter:\n{}",
         wrong.join("\n")
     );
-    let paid = paid(&repo.unheld()?, &OWED);
+    let (left, owed) = (repo.unheld()?, owed());
+    let paid = paid(&left, &owed);
     assert!(
         paid.is_empty(),
         "a law or a property holds these, or they are gone, so take them out of OWED: {paid:?}"
@@ -32,7 +31,8 @@ fn every_source_is_held_by_a_law_or_a_property_or_owed_by_name() -> Result<(), B
 fn each_source_still_owed_is_named_alone() -> Result<(), Box<dyn Error>> {
     let repo = Repo::here()?;
     let left = repo.unheld()?;
-    let folders: Vec<_> = OWED.iter().filter(|path| !left.contains(path)).collect();
+    let mut folders = owed();
+    folders.retain(|path| !left.contains(&path.as_str()));
     assert!(
         folders.is_empty(),
         "a folder hides what is lost in it: {folders:?}"

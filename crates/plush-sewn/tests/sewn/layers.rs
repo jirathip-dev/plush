@@ -1,6 +1,7 @@
 use loom_render::Vec3;
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn, Stuff};
 
+use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
 use crate::toys;
@@ -62,17 +63,13 @@ fn dressed(pattern: &Pattern, inner: Cut, outer: Cut) -> [Solid; 2] {
 
 #[test]
 fn a_later_garment_lies_over_an_earlier_one_stiff_or_soft() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                for (wears, inner, outer) in pairs() {
-                    let [inner, outer] = dressed(&pattern, inner, outer);
-                    let (met, wrong) = first_met(&outer, &inner);
-                    let share = f32::from(wrong) / f32::from(met.max(1));
-                    assert!(met > 50 && !inner.tris.is_empty(), "{name} {wears}: {met}");
-                    assert!(share < INNER, "{name} {wears}: {share} inside out");
-                }
-            });
+    beside(toys::all(), |(name, pattern)| {
+        for (wears, inner, outer) in pairs() {
+            let [inner, outer] = dressed(&pattern, inner, outer);
+            let (met, wrong) = first_met(&outer, &inner);
+            let share = f32::from(wrong) / f32::from(met.max(1));
+            assert!(met > 50 && !inner.tris.is_empty(), "{name} {wears}: {met}");
+            assert!(share < INNER, "{name} {wears}: {share} inside out");
         }
     });
 }

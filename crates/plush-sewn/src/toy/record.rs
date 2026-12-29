@@ -6,7 +6,7 @@ use plushspec::{PlushSpecError, SoftFrame, SoftLate, SoftMotion, SoftPlace};
 use super::dent::bent;
 use super::stiff::Stiff;
 use super::{Marks, Sewn};
-use crate::form::weigh::Weigher;
+use crate::form::weigh::{Weigher, pulls};
 
 const STILL: f32 = 0.0003;
 const FINE: f64 = 1e5;
@@ -19,13 +19,6 @@ pub struct Recorder {
     places: Vec<([i32; 3], Vec3, Skin)>,
     still: f32,
     motion: SoftMotion,
-}
-
-fn placed(palette: &[Mat4], skin: &Skin) -> Mat4 {
-    bent(skin, |joint| {
-        let own = palette.get(usize::from(joint));
-        own.copied().unwrap_or(Mat4::IDENTITY)
-    })
 }
 
 impl Sewn {
@@ -69,7 +62,7 @@ impl Sewn {
     #[must_use]
     pub fn carried(&self, palette: &[Mat4], at: Vec3) -> Vec3 {
         let weigher = Weigher::new(&self.doll.field, &self.doll.pattern);
-        placed(palette, &weigher.skin(at)).transform_point3(at)
+        bent(palette, pulls(&weigher.skin(at))).transform_point3(at)
     }
 
     /// Which place of the toy at rest is at `at` when `palette` bends it, by the skin nearest there: where a mark goes for what touches the toy.
@@ -78,7 +71,7 @@ impl Sewn {
         let mut best = (f32::INFINITY, Mat4::IDENTITY);
         for mesh in self.meshes(false) {
             for (vertex, skin) in mesh.vertices.iter().zip(&mesh.skins) {
-                let own = placed(palette, skin);
+                let own = bent(palette, pulls(skin));
                 let off = own.transform_point3(vertex.at.into()).distance_squared(at);
                 if off < best.0 {
                     best = (off, own);
@@ -125,7 +118,7 @@ impl Recorder {
     pub fn frame(&mut self, palette: &[Mat4], late: SoftLate, went: &[[Vec3; 2]]) {
         let all = self.places.iter().zip(went);
         let moved = all.filter_map(|((on, _, skin), [free, now])| {
-            let bend = placed(palette, skin).inverse();
+            let bend = bent(palette, pulls(skin)).inverse();
             let by = told(bend, [*free, *now], self.still)?.to_array();
             Some(SoftPlace { on: *on, by })
         });

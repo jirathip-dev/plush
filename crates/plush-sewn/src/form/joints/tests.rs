@@ -1,6 +1,5 @@
 use super::*;
-use crate::pattern::Build;
-use crate::stuff::Fabric;
+use crate::count::{mirrored, tests::velvet};
 use plush_loom::Idle;
 use plushspec::rig::Frame;
 
@@ -13,7 +12,7 @@ mod rungs;
 fn pattern() -> Pattern {
     Pattern {
         wing_fold: 0.4,
-        ..Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]))
+        ..velvet()
     }
 }
 
@@ -55,8 +54,8 @@ fn every_slot_of_the_palette_belongs_to_one_bone_or_one_rung() {
         sides.iter().map(move |right| joint(bone, *right))
     });
     assert!(bones.eq(0..BONES), "the bones come first, in order");
-    let rungs = Link::ALL.into_iter().flat_map(|link| {
-        let sides: &[bool] = if link.ends().1.paired() {
+    let rungs = Bone::links().flat_map(|link| {
+        let sides: &[bool] = if link.paired() {
             &[false, true]
         } else {
             &[false]
@@ -65,8 +64,8 @@ fn every_slot_of_the_palette_belongs_to_one_bone_or_one_rung() {
         all.flat_map(|(link, right)| (1..RUNGS).map(move |rung| link.rung(right, rung)))
     });
     assert!(rungs.eq(BONES..BODY), "then each link's rungs, in order");
-    for link in Link::ALL {
-        let (parent, child) = link.ends();
+    for link in Bone::links() {
+        let (parent, child) = (link.parent(), link);
         for right in [false, true] {
             assert_eq!(link.rung(right, 0), joint(parent, right));
             assert_eq!(link.rung(right, RUNGS), joint(child, right));
@@ -84,13 +83,15 @@ fn a_slot_is_known_by_the_bone_it_is_nearest() {
             assert_eq!(known, Some((bone, right && bone.paired())));
         }
     }
-    let of = |link: Link, right, rung| bone_of(link.rung(right, rung));
-    assert_eq!(of(Link::Elbow, true, 1), Some((Bone::Arm, true)));
-    assert_eq!(of(Link::Elbow, false, 1), Some((Bone::Arm, false)));
-    assert_eq!(of(Link::Elbow, true, 2), Some((Bone::Fore, true)));
-    assert_eq!(of(Link::Elbow, true, 3), Some((Bone::Fore, true)));
-    assert_eq!(of(Link::Hip, true, 1), Some((Bone::Hips, false)));
-    assert_eq!(of(Link::Neck, false, 3), Some((Bone::Head, false)));
+    let of = |link: Bone, right, rung| bone_of(link.rung(right, rung));
+    assert_eq!(of(Bone::Fore, true, 1), Some((Bone::Arm, true)));
+    assert_eq!(of(Bone::Fore, false, 1), Some((Bone::Arm, false)));
+    assert_eq!(of(Bone::Fore, true, 2), Some((Bone::Fore, true)));
+    assert_eq!(of(Bone::Fore, true, 3), Some((Bone::Fore, true)));
+    assert_eq!(of(Bone::Leg, true, 1), Some((Bone::Hips, false)));
+    assert_eq!(of(Bone::Ear, true, 1), Some((Bone::Head, false)));
+    assert_eq!(of(Bone::Jaw, false, 1), Some((Bone::Head, false)));
+    assert_eq!(of(Bone::Head, false, 3), Some((Bone::Head, false)));
     assert_eq!(bone_of(BODY), None);
 }
 

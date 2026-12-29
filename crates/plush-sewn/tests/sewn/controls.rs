@@ -1,13 +1,13 @@
 use std::ops::Range;
 
 use loom_render::{Mat4, Vec3};
-use plush_loom::{Control, Face, Gaze, Look, Sides};
+use plush_loom::{Control, Face, Gaze, Sides};
 use plush_sewn::pattern::{Bone, Build, Piece, Reach};
 use plush_sewn::{Fabric, Sewn};
 
 use super::acted::{Acted, CAST, CONTROLS, apart, most, only, pulled, shown};
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{faced, idle, plain};
 
 pub const BROWS: Range<u8> = 83..85;
 const CORNERS: Range<u8> = 85..87;
@@ -203,7 +203,7 @@ fn broken_controls_give_whole_joints() {
             ] {
                 face.gaze = gaze;
                 for sewn in [&toy.sewn, &broken] {
-                    let palette = sewn.palette(&idle(), &Look { face, ..plain() });
+                    let palette = sewn.palette(&idle(), &faced(face));
                     assert!(palette.iter().all(Mat4::is_finite), "{control:?} {bad}");
                 }
             }

@@ -1,14 +1,8 @@
-use super::{load_neutral_plush, spec_root};
+use super::{Checked, load_neutral_plush, raw};
 use plushspec::{BodyError, Plush, PlushOutfit, PlushSpec, PlushSpecError};
-use std::error::Error;
-use std::fs;
-
-fn raw(name: &str) -> Result<String, Box<dyn Error>> {
-    Ok(fs::read_to_string(spec_root().join("fixtures").join(name))?)
-}
 
 #[test]
-fn outfit_layers_onto_the_body() -> Result<(), Box<dyn Error>> {
+fn outfit_layers_onto_the_body() -> Checked {
     let base = load_neutral_plush()?;
     let outfit = PlushOutfit::from_json_str(&raw("neutral-outfit.outfit.json")?)?;
     let dressed = base.wearing(&outfit)?;
@@ -54,7 +48,7 @@ fn outfit_layers_onto_the_body() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn outfit_refuses_unknown_keys_and_versions() -> Result<(), Box<dyn Error>> {
+fn outfit_refuses_unknown_keys_and_versions() -> Checked {
     let text = raw("neutral-outfit.outfit.json")?;
     let with_gait = text.replace(
         "\"display_name\": \"Boots\",",
@@ -73,7 +67,7 @@ fn outfit_refuses_unknown_keys_and_versions() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn bad_recipes_are_refused() -> Result<(), Box<dyn Error>> {
+fn bad_recipes_are_refused() -> Checked {
     let text = raw("neutral-plush.plush.json")?;
     let short = text.replace(
         "\"hips\": [\n      0.0,\n      0.5,\n      0.0\n    ]",

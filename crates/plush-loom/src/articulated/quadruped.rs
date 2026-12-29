@@ -6,6 +6,7 @@ use plushspec::cycle_fraction;
 use super::shape::extent;
 use super::standard::{HEAD, lump, mirrored, push, push_head};
 use super::{ArticulatedFrame, ArticulatedPart, HeadShape, Look, Lump, PartSlot};
+use crate::face::part;
 use crate::gesture::ease;
 use crate::leg::reach;
 use crate::{Cue, Foot, Idle, Mark};
@@ -73,11 +74,7 @@ impl Quadruped {
     #[must_use]
     pub fn walking(&self, distance: f32, weight: f32, idle: Idle) -> QuadrupedPose {
         let turn = self.fraction(distance);
-        let weight = if weight.is_finite() {
-            weight.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let weight = part(weight);
         let sway = (turn * TAU).sin() * weight;
         let step = |rest: Vec3, offset: f32| {
             let at = (turn + offset).rem_euclid(1.0);

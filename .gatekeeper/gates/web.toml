@@ -6,7 +6,6 @@ paths = [
   "crates/plush-sewn/**",
   "crates/plush-loom/**",
   "crates/plushspec/**",
-  "crates/plush-wgsl/**",
   "Cargo.toml",
   "Cargo.lock",
   "rust-toolchain.toml",

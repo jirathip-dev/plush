@@ -7,7 +7,7 @@ use super::people::{HEAD, person};
 use super::solid::{Solid, away};
 use super::{motions, plain};
 
-fn dyed() -> Stuff {
+pub fn dyed() -> Stuff {
     Fabric::VINYL.dyed([0.0, 0.0, 0.9])
 }
 
@@ -45,7 +45,7 @@ fn wide() -> Vec<(String, Hair)> {
     ]
 }
 
-fn blue([r, g, b, _]: [u8; 4]) -> bool {
+pub fn blue([r, g, b, _]: [u8; 4]) -> bool {
     b > r.saturating_add(20) && b > g.saturating_add(20)
 }
 

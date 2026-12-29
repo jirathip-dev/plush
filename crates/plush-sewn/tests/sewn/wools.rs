@@ -1,9 +1,10 @@
-use loom_render::{Level, Mat4, Touchable, Vec3, touch};
+use loom_render::Vec3;
 use plush_sewn::fleece::POINTS;
 use plush_sewn::pattern::{Bone, Build, Snout};
 use plush_sewn::{Fabric, Fibres, Hard, Pelt, Place, Probe, Sewn, SewnMesh, Surface, Wool};
 
-use super::places::at_rest;
+use super::pelts::{light, mean, rooted};
+use super::places::{at_rest, bare, head_of, met, still};
 
 const DYE: [f32; 3] = [0.80, 0.32, 0.18];
 const FAR: f32 = 0.25;
@@ -68,13 +69,6 @@ fn strands(fibres: &Fibres) -> impl Iterator<Item = Vec<(Vec3, f32)>> {
     strands.map(move |strand| strand.iter().map(place).collect())
 }
 
-fn mean(colours: impl Iterator<Item = [f32; 3]>) -> Vec3 {
-    let (sum, count) = colours.fold((Vec3::ZERO, 0.0), |(sum, count), colour| {
-        (sum + Vec3::from(colour), count + 1.0)
-    });
-    sum / count
-}
-
 #[test]
 fn one_recipe_and_seed_grow_the_same_fibres() {
     let once = toy(Fabric::LAMBSWOOL);
@@ -123,10 +117,7 @@ fn a_film_grows_more_and_finer_fibres_in_the_tufts_of_the_live_coat() {
         assert_eq!(coat.seed, recipe.seed);
         let [live, own] = [coat.length / coat.wool, recipe.length / recipe.tuft];
         assert!((live - own).abs() < 1e-4, "{live} and {own}");
-        let live = roots.iter().map(|root| {
-            let [r, g, b, _] = root.colour.map(|c| f32::from(c) / 255.0);
-            [r, g, b]
-        });
+        let live = roots.iter().map(light);
         let share = mean(film.colours.iter().copied()) / mean(live);
         assert!((share - 1.0).abs().max_element() < 0.05, "{share}");
         seen += 1;
@@ -162,11 +153,7 @@ fn short_round(toy: &Sewn, close: bool) -> usize {
     let mut near = 0;
     let wool = |mesh: &&SewnMesh| mesh.fabric == Fabric::LAMBSWOOL;
     for mesh in toy.meshes(close).iter().filter(wool) {
-        let fibres = mesh
-            .coat
-            .iter()
-            .flat_map(|(c, r)| r.iter().map(move |r| (c, r)));
-        for (coat, root) in fibres {
+        for (coat, root) in rooted(mesh.coat.as_ref()) {
             let [first, second, third] = root.corners.map(|i| corner(mesh, i));
             let [on, over] = root.share;
             let at = first * (1.0 - on - over) + second * on + third * over;
@@ -194,20 +181,18 @@ fn a_live_coat_is_short_round_an_eye_and_a_nose() {
 }
 
 fn pile(surface: &Surface, name: &str) -> f32 {
-    let still = |thing: &Touchable| thing.pose(Mat4::IDENTITY, &[]);
-    let patch = surface.around(name, 0.005).and_then(|patch| still(&patch));
+    let patch = surface.around(name, 0.005);
     let tall = patch.zip(surface.named(name)).and_then(|(patch, spot)| {
+        let patch = still(&patch)?;
         let end = patch.at(spot)?;
-        let ball = Touchable::hull(&[end.at + end.faces * 0.10], &[[0; 3]], 0.01);
-        let met = touch(&patch, &still(&ball)?, 1.0, Level::Exact)?;
+        let met = met(&patch, end.at + end.faces * 0.10)?;
         Some(met.skin.gap - met.tips?.gap)
     });
     tall.unwrap_or(f32::NAN)
 }
 
 fn beside(surface: &Surface, [x, y]: [f32; 2]) -> Surface {
-    let rig = Build::default().pattern(Fabric::FELT.dyed(DYE)).rig;
-    let head = Vec3::from(rig.hips) + Vec3::from(rig.head);
+    let head = head_of(&bare());
     let probe = Probe::new(
         Bone::Head,
         (Vec3::new(x, y, 0.0) - head).with_z(0.0),

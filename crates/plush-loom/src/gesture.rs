@@ -32,10 +32,7 @@ impl Gesture {
             Self::Strike | Self::Brace | Self::Recoil => Cue::Impact,
             Self::Aim | Self::Cast => Cue::Release,
         };
-        [Mark {
-            cue,
-            at: self.peak(),
-        }]
+        [Mark::new(cue, self.peak())]
     }
 
     /// Samples the motion on `base`, returning it unchanged outside (0, 1) or for invalid time.

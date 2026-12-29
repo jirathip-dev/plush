@@ -1,22 +1,15 @@
-use super::spec_root;
+use super::{Checked, edited, raw};
 use plushspec::{
     MOTION_SCHEMA_VERSION, PlushSpecError, SoftField, SoftFrame, SoftLate, SoftMark, SoftMotion,
     SoftPlace,
 };
 use serde_json::{Value, json};
-use std::error::Error;
-use std::fs;
 
-type Checked = Result<(), Box<dyn Error>>;
-
-fn text() -> Result<String, Box<dyn Error>> {
-    let path = spec_root().join("fixtures/neutral-press.motion.json");
-    Ok(fs::read_to_string(path)?)
-}
+pub(super) const MOTION: &str = "neutral-press.motion.json";
 
 #[test]
 fn a_saved_motion_reads_as_it_is_written_down() -> Checked {
-    let own = SoftMotion::from_json_str(&text()?)?;
+    let own = SoftMotion::from_json_str(&raw(MOTION)?)?;
     assert_eq!(own.schema_version, MOTION_SCHEMA_VERSION);
     assert_eq!((own.id.as_str(), own.grain), ("neutral-press", 0.125));
     let [quiet, pressed, rising] = own.frames.as_slice() else {
@@ -49,9 +42,7 @@ fn a_saved_motion_reads_as_it_is_written_down() -> Checked {
 #[test]
 fn only_this_version_is_read() -> Checked {
     for version in [0, 2, 9] {
-        let mut newer: Value = serde_json::from_str(&text()?)?;
-        *newer.pointer_mut("/schema_version").ok_or("version")? = version.into();
-        let got = SoftMotion::from_json_str(&newer.to_string());
+        let got = with("/schema_version", version.into())?;
         assert!(
             matches!(got, Err(PlushSpecError::UnsupportedSchemaVersion(n)) if n == version),
             "{version}: {got:?}"
@@ -60,9 +51,8 @@ fn only_this_version_is_read() -> Checked {
     Ok(())
 }
 
-fn with(at: &str, value: Value) -> Result<Result<SoftMotion, PlushSpecError>, Box<dyn Error>> {
-    let mut own: Value = serde_json::from_str(&text()?)?;
-    *own.pointer_mut(at).ok_or(at.to_string())? = value;
+fn with(at: &str, value: Value) -> Checked<Result<SoftMotion, PlushSpecError>> {
+    let own = edited(MOTION, &[(at, value)])?;
     Ok(SoftMotion::from_json_str(&own.to_string()))
 }
 
@@ -119,7 +109,7 @@ fn an_unknown_key_is_refused_wherever_it_stands() -> Checked {
         let got = with(at, value)?;
         assert!(matches!(got, Err(PlushSpecError::Json(_))), "{at}: {got:?}");
     }
-    let more = text()?.replacen("\"id\"", "\"fps\": 24, \"id\"", 1);
+    let more = raw(MOTION)?.replacen("\"id\"", "\"fps\": 24, \"id\"", 1);
     assert!(SoftMotion::from_json_str(&more).is_err());
     Ok(())
 }

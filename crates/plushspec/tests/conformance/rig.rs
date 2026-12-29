@@ -1,11 +1,9 @@
-use super::{assert_close, load_neutral_plush, spec_root};
+use super::{Checked, assert_close, fixture, load_neutral_plush};
 use plushspec::rig::euler;
 use plushspec::{Frame, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::fs;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -35,9 +33,8 @@ struct Turn {
     applied: [f32; 3],
 }
 
-fn load() -> Result<Fixture, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/rig-kernel-conformance-v1.json"))?;
-    let fixture: Fixture = serde_json::from_str(&raw)?;
+fn load() -> Checked<Fixture> {
+    let fixture: Fixture = fixture("rig-kernel-conformance-v1.json")?;
     assert_eq!(fixture.schema_version, 1);
     Ok(fixture)
 }
@@ -63,7 +60,7 @@ fn bone(sk: &PlushRigSkeleton, name: &str) -> Vec<Frame> {
 }
 
 #[test]
-fn every_bone_and_mark_of_a_generic_rig_lands_where_worked_out() -> Result<(), Box<dyn Error>> {
+fn every_bone_and_mark_of_a_generic_rig_lands_where_worked_out() -> Checked {
     let f = load()?;
     for c in &f.cases {
         let sk = f.rig.skeleton(&c.pose, c.yaw, c.pitch);
@@ -84,7 +81,7 @@ fn every_bone_and_mark_of_a_generic_rig_lands_where_worked_out() -> Result<(), B
 }
 
 #[test]
-fn a_turned_scaled_frame_applies_chains_and_undoes_itself() -> Result<(), Box<dyn Error>> {
+fn a_turned_scaled_frame_applies_chains_and_undoes_itself() -> Checked {
     let f = load()?;
     let frames: Vec<Frame> = f
         .turns
@@ -116,7 +113,7 @@ fn numbers(v: &Value) -> Vec<f64> {
 }
 
 #[test]
-fn a_blend_moves_every_number_and_switches_the_rest_at_half() -> Result<(), Box<dyn Error>> {
+fn a_blend_moves_every_number_and_switches_the_rest_at_half() -> Checked {
     let f = load()?;
     let [first, second] = f.cases.as_slice() else {
         return Err("two poses".into());
@@ -141,7 +138,7 @@ fn a_blend_moves_every_number_and_switches_the_rest_at_half() -> Result<(), Box<
 }
 
 #[test]
-fn an_empty_pose_is_the_stand_body_md_2_gives() -> Result<(), Box<dyn Error>> {
+fn an_empty_pose_is_the_stand_body_md_2_gives() -> Checked {
     let library = pose_library(r#"{ "stand": {} }"#)?;
     let stand = library.get("stand").ok_or("stand")?;
     assert_eq!(*stand, PlushRigPose::default());

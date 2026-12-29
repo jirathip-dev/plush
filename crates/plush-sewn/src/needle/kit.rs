@@ -20,6 +20,12 @@ pub(crate) struct Bead {
     pub(crate) skin: Skin,
 }
 
+impl<'a> Kit<'a> {
+    pub(crate) const fn of(goods: &'a mut Goods, stuff: Stuff, nap: f32) -> Self {
+        Self { goods, stuff, nap }
+    }
+}
+
 impl Kit<'_> {
     fn corner(&mut self, at: Vec3, normal: Vec3, uv: [f32; 2], shade: f32, skin: Skin) -> u32 {
         let corner = Corner {
@@ -222,11 +228,7 @@ mod tests {
             skin: Skin::default(),
         };
         let mut goods = Goods::default();
-        let mut kit = Kit {
-            goods: &mut goods,
-            stuff: Fabric::FELT.dyed([0.5; 3]),
-            nap: 0.0,
-        };
+        let mut kit = Kit::of(&mut goods, Fabric::FELT.dyed([0.5; 3]), 0.0);
         kit.tube(&[0, 1, 2].map(bead), sides, false);
         let middle = from + along;
         let mesh = kit.goods.of(Fabric::FELT);

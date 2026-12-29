@@ -1,24 +1,16 @@
-use super::{load_neutral_plush, spec_root};
+use super::{Checked, edited, load_neutral_plush, raw};
 use plushspec::body::typing::{BodyType, base_env};
 use plushspec::{BodyChannels, BodySample, Plush, PlushOutfit, PlushRigPose, PlushRigSkeleton};
 use serde_json::{Value, json};
-use std::error::Error;
-use std::fs;
-
-type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 const AT: [f32; 3] = [0.25, -0.5, 2.0];
 
-fn plush_with(edits: &[(&str, Value)]) -> Result<Plush> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
-    let mut tree: Value = serde_json::from_str(&raw)?;
-    for (at, value) in edits {
-        *tree.pointer_mut(at).ok_or(*at)? = value.clone();
-    }
+fn plush_with(edits: &[(&str, Value)]) -> Checked<Plush> {
+    let tree = edited("neutral-plush.plush.json", edits)?;
     Ok(Plush::read(&tree.to_string())?)
 }
 
-fn sampled(plush: &Plush) -> Result<BodySample> {
+fn sampled(plush: &Plush) -> Checked<BodySample> {
     let skeleton = plush.skeleton(&PlushRigPose::default(), [0.0; 2]);
     Ok(plush.sample(AT, &skeleton, &BodyChannels::default())?)
 }
@@ -27,7 +19,7 @@ fn part(d: &str) -> Value {
     json!([{ "material": "skin", "d": d, "layer": 0.0 }])
 }
 
-fn distance_of(d: &str) -> Result<f32> {
+fn distance_of(d: &str) -> Checked<f32> {
     Ok(sampled(&plush_with(&[("/body/parts", part(d))])?)?.distance)
 }
 
@@ -39,7 +31,7 @@ fn bits(s: &BodySample) -> Vec<u32> {
 }
 
 #[test]
-fn both_sides_of_every_branch_give_their_value() -> Result {
+fn both_sides_of_every_branch_give_their_value() -> Checked {
     for (d, want) in [
         ("p.x < 1.0 ? 3.0 : 4.0", 3.0),
         ("p.x > 1.0 ? 3.0 : 4.0", 4.0),
@@ -61,7 +53,7 @@ fn both_sides_of_every_branch_give_their_value() -> Result {
 }
 
 #[test]
-fn a_part_whose_when_fails_is_not_there() -> Result {
+fn a_part_whose_when_fails_is_not_there() -> Checked {
     let parts = |when: &str| {
         json!([
             { "material": "skin", "d": "2.0", "layer": 0.0 },
@@ -87,7 +79,7 @@ fn a_part_whose_when_fails_is_not_there() -> Result {
 }
 
 #[test]
-fn a_rule_sees_the_fields_set_before_it_and_a_let_keeps_the_ones_it_read() -> Result {
+fn a_rule_sees_the_fields_set_before_it_and_a_let_keeps_the_ones_it_read() -> Checked {
     let paint = json!({
         "base": {
             "alb": "vec3(1.0, 2.0, 3.0)", "spec": "alb.y", "gloss": "8.0", "wrap": "was",
@@ -150,7 +142,7 @@ fn marked() -> (PlushRigSkeleton, BodyChannels, Vec<(String, [f32; 3])>) {
 }
 
 #[test]
-fn every_name_reads_its_own_value() -> Result {
+fn every_name_reads_its_own_value() -> Checked {
     let (sk, channels, mut want) = marked();
     let palette = load_neutral_plush()?.spec().palette.clone();
     let colours = palette
@@ -177,8 +169,8 @@ fn every_name_reads_its_own_value() -> Result {
 }
 
 #[test]
-fn a_posed_body_samples_as_the_plush_and_its_materials_make_it_up() -> Result {
-    let outfit = fs::read_to_string(spec_root().join("fixtures/neutral-outfit.outfit.json"))?;
+fn a_posed_body_samples_as_the_plush_and_its_materials_make_it_up() -> Checked {
+    let outfit = raw("neutral-outfit.outfit.json")?;
     let plush = load_neutral_plush()?.wearing(&PlushOutfit::from_json_str(&outfit)?)?;
     let sk = plush.skeleton(&PlushRigPose::default(), [0.2, -0.1]);
     let channels = BodyChannels::default();

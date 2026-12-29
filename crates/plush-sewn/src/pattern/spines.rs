@@ -1,8 +1,8 @@
 use loom_render::Vec3;
 
 use super::bone::Bone;
-use super::patch::{Area, Edge, Patch};
-use super::piece::{Form, Piece};
+use super::patch::{Edge, Patch};
+use super::piece::Piece;
 use super::{Pattern, on_skull};
 use crate::count::float;
 use crate::stuff::Stuff;
@@ -22,11 +22,7 @@ impl Pattern {
     #[must_use]
     pub fn spines(mut self, spines: &Spines) -> Self {
         let skull = self.skull();
-        let body = self.pieces.iter().find(|piece| piece.bone == Bone::Hips);
-        let (middle, torso) = match body.map(|piece| (piece.at, piece.form)) {
-            Some((at, Form::Ball(size) | Form::Block { size, .. })) => (at, size),
-            _ => (Vec3::ZERO, skull),
-        };
+        let (middle, torso) = self.torso(skull);
         let [back, head] = spines.count;
         for (bone, at, size, count) in [
             (Bone::Hips, middle, torso, back),
@@ -45,34 +41,17 @@ impl Pattern {
                 };
                 let root = at + on_skull(size, dir.x, dir.y, dir.z);
                 let lean = (dir + Vec3::NEG_Y * 0.35).normalize_or(Vec3::NEG_Z);
-                let form = Form::Bar {
-                    to: lean * spines.length,
-                    from: spines.round,
-                    end: spines.round * 0.34,
-                };
-                let piece = Piece::new(bone, root * 0.985, form).blend(0.018);
-                self.pieces.push(
-                    Piece {
-                        pair: true,
-                        ..piece
-                    }
-                    .loose(spines.stuff),
-                );
+                let ends = [spines.round, spines.round * 0.34];
+                let mut piece = Piece::bar(bone, root * 0.985, lean * spines.length, ends);
+                piece.pair = true;
+                self.pieces.push(piece.blend(0.018).loose(spines.stuff));
             }
         }
         for (bone, at, size) in [(Bone::Hips, middle, torso), (Bone::Head, Vec3::ZERO, skull)] {
             let half = size * Vec3::new(1.35, 1.35, 1.3);
             let place = at - Vec3::Z * size.z * 0.5 + Vec3::Y * size.y * 0.12;
-            let area = Area::Blob {
-                bone,
-                at: place,
-                size: half,
-            };
-            self.patches.push(Patch {
-                area,
-                stuff: spines.stuff,
-                edge: Edge::Soft(0.03),
-            });
+            let patch = Patch::blob(bone, [place, half], spines.stuff, Edge::Soft(0.03));
+            self.patches.push(patch);
         }
         self
     }

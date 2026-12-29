@@ -2,11 +2,11 @@ use std::ops::Range;
 use std::sync::LazyLock;
 
 use loom_render::Vec3;
-use plush_loom::{Control, Face, Gaze, Look, Sides};
+use plush_loom::{Control, Face, Gaze, Sides};
 use plush_sewn::{Pattern, Sewn};
 
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{faced, idle};
 use crate::toys;
 
 const FACE: Range<u8> = 77..109;
@@ -78,8 +78,7 @@ impl Acted {
 }
 
 pub fn shown(sewn: &Sewn, solid: &Solid, face: Face) -> Vec<Vec3> {
-    let look = Look { face, ..plain() };
-    solid.posed(&sewn.palette(&idle(), &look)).at
+    solid.posed(&sewn.palette(&idle(), &faced(face))).at
 }
 
 pub fn apart(was: &[Vec3], now: &[Vec3], tall: f32) -> Vec<f32> {

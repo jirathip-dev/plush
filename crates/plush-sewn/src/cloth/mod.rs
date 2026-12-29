@@ -1,24 +1,14 @@
-mod belt;
-mod boots;
-mod breastplate;
-mod cape;
-mod coat;
 mod cut;
+mod cuts;
 mod drape;
-mod gloves;
+mod ends;
 mod hang;
-mod helm;
 mod hide;
-mod hood;
 mod lap;
 mod posed;
-mod robe;
 mod share;
 mod shell;
-mod skirt;
 mod tear;
-mod trousers;
-mod tunic;
 mod wing;
 mod woven;
 

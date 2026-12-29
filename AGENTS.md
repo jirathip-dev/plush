@@ -3,7 +3,7 @@
 Guidance for coding agents working in this repository. `CLAUDE.md` imports this file; edit this one.
 
 `plush` is a pure-Rust Cargo workspace for procedural SDF plush characters: the PlushSpec format, one
-CPU core, a WGSL shader writer for `wgpu` hosts, Animalese speech, and two crates for the `loom` engine:
+CPU core, Animalese speech, and two crates for the `loom` engine:
 the adapter and the sewn toys. See `README.md` for goals and non-goals, and `docs/architecture/plush-workspace/` for the ADR.
 
 ## Workspace layout
@@ -11,9 +11,8 @@ the adapter and the sewn toys. See `README.md` for goals and non-goals, and `doc
 | Path | Crate | What it is | May use |
 | --- | --- | --- | --- |
 | `crates/plushspec` | `plushspec` | Character, outfit, scene, prop and pose format and the CPU evaluator (read, resolve, rig, pose, gait, walk). The single source of truth. | — |
-| `crates/plush-wgsl` | `plush_wgsl` | Pure-Rust WGSL shader generator: a plush's body, the shared helpers, the `PlushRig` bytes, for a host's own `wgpu` pass. Dev tests validate the output with `naga`. | `plushspec` |
 | `crates/plush-animalese` | `plush_animalese` | Procedural, data-driven Animalese speech synthesis and visemes. | `plushspec` |
-| `crates/plush-loom` | `plush_loom` | Engine adapter: hands Plush SDF fields, poses and materials to `loom`. | `plushspec`, `plush-wgsl` |
+| `crates/plush-loom` | `plush_loom` | Engine adapter: hands Plush SDF fields, poses and materials to `loom`. | `plushspec` |
 | `crates/plush-sewn` | `plush_sewn` | Toys sewn as one skin with fitted clothes, drawn by `loom`. Guide: `docs/sewn-toys.md`. | `plushspec`, `plush-loom` |
 
 Other paths:
@@ -79,7 +78,7 @@ line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` f
 - **Rust only.** No handwritten Swift/Metal `PlushKit`, no `plush-msl`, no `xcframework` builds in this repo.
 - **Neutral format only.** No private character recipes, brand names or app-specific assets; they live in each app's own repository.
 - **Exact math.** Every formula in `spec/MATH.md` matches the fixtures (`spec/fixtures/sdf-conformance-v1.json`,
-  `spec/fixtures/body-conformance-v2.json`) in `plushspec` to `<= 1e-5`, and emitted WGSL validates cleanly with `naga`.
+  `spec/fixtures/body-conformance-v2.json`) in `plushspec` to `<= 1e-5`.
 - **Versioned schema changes.** A breaking change bumps `schema_version` and ships the step from the version
   before in `crates/plushspec/src/convert/` in the same PR. Readers convert older files and refuse only newer
   ones with `UnsupportedSchemaVersion`.
@@ -88,8 +87,7 @@ line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` f
 ## Architecture checks (`.drover/arch.toml`)
 
 - Layers follow the "May use" column above; `plushspec` depends on no other workspace crate.
-- Only `crates/plush-loom/Cargo.toml` and `crates/plush-sewn/Cargo.toml` name `loom` or `wgpu`. The other crates give shader text and bytes and open no GPU device.
-- `naga` appears only in `crates/plush-wgsl/Cargo.toml`, as a dev-dependency.
+- Only `crates/plush-loom/Cargo.toml` and `crates/plush-sewn/Cargo.toml` name `loom` or `wgpu`. The other crates open no GPU device.
 - No speech-to-text or text-to-speech engines in `crates/` or `spec/`; the format carries a neutral `tts_voice` hint.
 - No terrain in crate sources: plush asks the host's `Ground` one point at a time.
 - Old schema keys and names live only in `crates/plushspec/src/convert/`.

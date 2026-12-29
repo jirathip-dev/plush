@@ -1,6 +1,7 @@
 use loom_render::{Skin, Vec3};
 use plush_sewn::{Fabric, Outfit, Pattern, Sewn};
 
+use super::dents::beside;
 use super::garments::{self, Marks, Worn};
 use super::near::Near;
 use super::solid::Solid;
@@ -89,9 +90,5 @@ fn fits(name: &str, pattern: &Pattern) {
 
 #[test]
 fn every_garment_covers_its_part_of_every_body_and_no_body_pokes_through() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || fits(name, &pattern));
-        }
-    });
+    beside(toys::all(), |(name, pattern)| fits(name, &pattern));
 }

@@ -6,7 +6,7 @@ use plushspec::{SoftField, SoftFrame, SoftMark, SoftMotion};
 
 use super::follows::dented;
 use super::pressed::named;
-use super::{idle, plain};
+use super::{idle, needed, plain};
 
 const SHARE: f32 = 0.02;
 
@@ -196,8 +196,7 @@ fn beyond(told: usize, own: SoftMark, much: f32) -> SoftFrame {
 #[test]
 fn a_film_and_the_live_toy_show_the_same_marks_however_many_are_told() {
     let film = Film::new(Fabric::LAMBSWOOL);
-    let gpu = Gpu::recording((64, 64));
-    let mut gpu = gpu.unwrap_or_else(|e| unreachable!("{e}"));
+    let mut gpu = needed(Gpu::recording((64, 64)));
     let shown = film.toy.upload(&mut gpu.device, &mut Fabrics::default());
     let follower = film.toy.follower(&film.motion, true);
     let patches = follower.upload(&mut gpu.device, &shown);

@@ -1,3 +1,4 @@
+use crate::face::part;
 use loom_render::{Mat4, Vec3};
 use plushspec::rig::{PlushRigLie, PlushRigPose, PlushRigSkeleton, PlushRigSpec};
 
@@ -178,12 +179,8 @@ pub(super) fn push_head(
         let brow = shape.posed_brow(face.brow_lift(right), turn);
         let brow_bone = turned(brow, turn);
         push(parts, PartSlot::Brow, brow_bone, on(brow));
-        push(
-            parts,
-            PartSlot::Cheek,
-            turned(shape.cheek, 0.0),
-            on(shape.cheek),
-        );
+        let cheek_bone = turned(shape.cheek, 0.0);
+        push(parts, PartSlot::Cheek, cheek_bone, on(shape.cheek));
     }
 }
 
@@ -203,11 +200,7 @@ fn push_limbs(parts: &mut Vec<ArticulatedPart>, shape: &BodyShape, sk: &PlushRig
 }
 
 fn push_wings(parts: &mut Vec<ArticulatedPart>, hips: Mat4, wing: Lump, spread: f32) {
-    let spread = if spread.is_finite() {
-        spread.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let spread = part(spread);
     for side in [-1.0_f32, 1.0] {
         let root = hips
             * Mat4::from_translation(mirrored(wing.at, side))

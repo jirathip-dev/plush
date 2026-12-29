@@ -3,7 +3,7 @@ use plush_sewn::{Fabrics, Follower, Outfit, Place, Sewn};
 use plushspec::{SoftField, SoftFrame, SoftMotion, SoftPlace};
 
 use super::pressed::{SECONDS, named};
-use super::{idle, plain};
+use super::{idle, needed, plain};
 use crate::{outfits, toys};
 
 type Own<'a> = (&'a Vertex, &'a Skin, u32);
@@ -36,16 +36,20 @@ pub fn dented(at: Vec3, out: Vec3, wide: f32, deep: f32) -> SoftMotion {
             }
         }
     }
-    let dent = SoftFrame {
+    filmed("dent", grain, vec![pushed(moved), SoftFrame::default()])
+}
+
+pub fn filmed(id: &str, grain: f32, frames: Vec<SoftFrame>) -> SoftMotion {
+    SoftMotion {
+        frames,
+        ..needed(SoftMotion::new(id, SECONDS, grain))
+    }
+}
+
+pub fn pushed(moved: Vec<SoftPlace>) -> SoftFrame {
+    SoftFrame {
         moved,
         ..SoftFrame::default()
-    };
-    SoftMotion {
-        schema_version: 1,
-        id: "dent".into(),
-        seconds: SECONDS,
-        grain,
-        frames: vec![dent, SoftFrame::default()],
     }
 }
 
@@ -77,8 +81,7 @@ pub fn cast() -> impl Iterator<Item = (String, Sewn)> {
 
 #[test]
 fn with_no_pressure_a_toy_is_exactly_as_it_is_today() {
-    let gpu = Gpu::recording((64, 64));
-    let mut gpu = gpu.unwrap_or_else(|e| unreachable!("{e}"));
+    let mut gpu = needed(Gpu::recording((64, 64)));
     let mut fabrics = Fabrics::default();
     for (name, toy) in cast() {
         let (at, out) = named(&toy, Place::Belly);
@@ -278,17 +281,13 @@ fn a_frame_is_read_alone_and_in_any_order() {
         motion.frames.extend(dented(at, out, 0.2, deep).frames);
     }
     let follower = toy.follower(&motion, true);
-    let there: Vec<_> = motion
-        .frames
-        .iter()
-        .map(|frame| posed(&toy, &follower, frame))
-        .collect();
+    let there = motion.frames.iter();
+    let there: Vec<_> = there.map(|frame| posed(&toy, &follower, frame)).collect();
     let back = motion.frames.iter().rev();
     let back: Vec<_> = back.map(|frame| posed(&toy, &follower, frame)).collect();
     assert!(there.iter().eq(back.iter().rev()));
     let json = motion.to_json().unwrap_or_default();
-    let read = SoftMotion::from_json_str(&json);
-    let read = read.unwrap_or_else(|e| unreachable!("{e}"));
+    let read = needed(SoftMotion::from_json_str(&json));
     let alone = SoftMotion {
         frames: read.frames.get(2..3).unwrap_or_default().to_vec(),
         ..read

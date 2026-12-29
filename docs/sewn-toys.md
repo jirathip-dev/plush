@@ -426,12 +426,12 @@ Arrows run one way, and nothing below knows what is above it.
 | Folder | Job |
 | --- | --- |
 | `pattern/` | plain data: the build, the pieces on it, patches, face marks |
-| `stuff/` | the fabrics, one a file, and the recipe of a wool |
+| `stuff/` | the fabrics in one table, and the recipes of the wools |
 | `form/` | the pattern as a surface with joints and pulls |
 | `needle/` | cutting, yarn direction, thread, small lathed parts |
 | `fleece/` | growing a fabric's fibres, live or for a film |
 | `face/`, `doll/` | the bare body and its face |
-| `cloth/` | the garments, one a file, and the hanging cloth |
+| `cloth/` | the garments in one table, where each ends, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |
 | `toy/` | baking, posing, drawing, walking, touching, following a saved motion, meeting |
 
@@ -439,12 +439,12 @@ Arrows run one way, and nothing below knows what is above it.
 
 | To add | Write | And one line in |
 | --- | --- | --- |
-| a garment | `cloth/<name>.rs`: a `Cut` and its constructor | `cloth/mod.rs` |
-| a fabric | `stuff/<name>.rs`: a `Weave` and its `Fabric` constant | `stuff/mod.rs` |
-| a rigid piece | `hard/<name>.rs`: a `Made` and its constructor | `hard/mod.rs` |
+| a garment | an entry in `cloth/cuts.rs`, and where it ends in `cloth/ends.rs` | none |
+| a fabric | a `Fabric` constant in `stuff/fabrics.rs` | none |
+| a rigid piece | `hard/<name>.rs`: how it is sewn | its line in `props!` in `hard/made.rs`, `hard/mod.rs` |
 | a pattern or outfit | a value in the host, or a neutral one in `tests/sewn/toys/` or `tests/sewn/outfits/` | that folder's `mod.rs` |
 
-That line is one `mod`, in sorted place. The gate's list of public files names these folders, not their files, so no
+A `mod` line goes in sorted place. The gate's list of public files names these folders, not their files, so no
 other file changes: a garment, fabric or
 rigid piece is a value that carries its own shape and rules, and no list of kinds is matched anywhere.
 

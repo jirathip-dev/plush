@@ -1,4 +1,6 @@
 use super::*;
+use crate::pattern::{Build, Pattern};
+use crate::stuff::Fabric;
 
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod any;
@@ -7,6 +9,14 @@ mod property_count;
 
 fn close(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-6
+}
+
+pub(crate) fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-5
+}
+
+pub(crate) fn velvet() -> Pattern {
+    Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]))
 }
 
 #[test]

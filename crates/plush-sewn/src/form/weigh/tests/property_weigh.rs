@@ -30,7 +30,7 @@ fn twin(slot: usize) -> Option<usize> {
     let sides = [false, true].into_iter();
     let mut all = sides.flat_map(|right| {
         let bones = Bone::ALL.map(|bone| (joint(bone, right), joint(bone, !right)));
-        let rungs = Link::ALL.into_iter().flat_map(move |link| {
+        let rungs = Bone::links().flat_map(move |link| {
             (1..RUNGS).map(move |rung| (link.rung(right, rung), link.rung(!right, rung)))
         });
         bones.into_iter().chain(rungs)

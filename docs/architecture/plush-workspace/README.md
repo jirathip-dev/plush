@@ -1,4 +1,4 @@
-> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-wgsl`, `plush-animalese`, `plush-loom`).
+> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-animalese`, `plush-loom`). On 2026-12-29 the WGSL writer crate, `wgsl-writer` below, was removed too (#138).
 
 # One plush workspace
 
@@ -140,14 +140,14 @@ let skeleton = plush.skeleton(&stance.pose, [0.0, 0.0]);        // then drawn at
 A game that shades the body in a pass of its own joins its WGSL after plush's and fills the rig buffer:
 
 ```rust
-let shader = plush_wgsl::shader(&plush);
+let shader = wgsl_writer::shader(&plush);
 let module = [shader.wgsl.as_str(), include_str!("settler.wgsl")].concat();     // calls plush_distance(p, rig)
-queue.write_buffer(&rig, 0, &plush_wgsl::rig_bytes(&plush, &skeleton, &channels, &place));
+queue.write_buffer(&rig, 0, &wgsl_writer::rig_bytes(&plush, &skeleton, &channels, &place));
 ```
 
 The engine's baker will also take a WGSL module with one fixed signature. The adapter writes that wrapper
 around `plush_distance`. If the signature leaves no room for a uniform, the posed rig has to be written into
-the text as a constant: a small addition to `plush-wgsl`, filed when a game takes that path.
+the text as a constant: a small addition to `wgsl-writer`, filed when a game takes that path.
 
 Its voice is the same notes and the same synth, fed to the game's own audio callback:
 
@@ -168,13 +168,13 @@ synth.render(&mut frames);
 | Materials, palette, proportions, gait, rig marks | `plush.spec()`, `plush.materials()` | `plush.info()` |
 | The skeleton in a pose, and the box around it | `plush.skeleton(&pose, look)`, `plush.bounds(&skeleton)` | `plush.skeleton(pose:look:)` |
 | The SDF on the CPU: distance, part, surface | `plush.sample(p, &skeleton, &channels)` | `plush.sample(at:pose:channels:)` |
-| The SDF as shader text | `plush_wgsl::shader(&plush).wgsl` | `plush.shader().wgsl` and `.msl` |
-| The rig's uniform bytes for that text | `plush_wgsl::rig_bytes(…)` | `plush.rig(pose:channels:place:)` |
+| The SDF as shader text | `wgsl_writer::shader(&plush).wgsl` | `plush.shader().wgsl` and `.msl` |
+| The rig's uniform bytes for that text | `wgsl_writer::rig_bytes(…)` | `plush.rig(pose:channels:place:)` |
 | A mesh | not plush's: the adapter gives `sample` to the engine's baker | the stage bakes its own, in Metal, inside `PlushMetal` |
 | The walk: where the figure stands, and its pose with the feet placed | `Walker::step`, over the host's `Ground` | `Walker.step`, or the stage with `stage.ground` |
 | A scene: camera, lights, walk spots, sky, placed props | `SceneSpec::from_json_str`; a game's engine builds its own world | `scene(json:)`, drawn by the stage |
 | A prop: a body and a look | `Prop::read`, `prop.sample` | `Prop(json:)`, drawn by the stage |
-| A scene's props as shader text, and their bytes | `plush_wgsl::props_shader`, `placed_bytes` | `propsShader(scene:props:)`, `placed(…)` |
+| A scene's props as shader text, and their bytes | `wgsl_writer::props_shader`, `placed_bytes` | `propsShader(scene:props:)`, `placed(…)` |
 | Animalese: voice, notes, samples, mouth shapes | `plush_animalese` | `AnimaleseVoice` |
 | The speech voice hint | `plush.spec().voice.tts_voice` | `plush.info().voice.ttsVoice` |
 
@@ -210,7 +210,7 @@ Twenty-two issues in plush, one PR each, in this order. Each leaves the gates gr
 6. **Scene 2 and the prop.** `prop.schema.json` and `Prop`; scene version 2 and its version 1 step;
    `plush-convert` takes scenes and checks props; the `studio`, block and yard fixtures; the core's tests of
    shapes §13.
-7. **The WGSL helpers and the rig.** `plush-wgsl`: the helper functions, the `PlushRig` struct, `rig_bytes`,
+7. **The WGSL helpers and the rig.** `wgsl-writer`: the helper functions, the `PlushRig` struct, `rig_bytes`,
    and the test that reads the struct's layout back through naga. naga arrives here, as a test dependency.
 8. **The body writer.** `shader()`: the four functions and the part constants. Each fixture plush, bare and
    dressed, validates in naga; a core function with no WGSL fails.

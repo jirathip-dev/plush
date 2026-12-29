@@ -4,8 +4,9 @@ use plush_sewn::pattern::Build;
 use plush_sewn::toy::seated;
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Prop, Sewn, Stuff};
 
+use super::dents::beside;
 use super::solid::{Solid, away};
-use super::{idle, plain, slim};
+use super::{faced, idle, plain, slim};
 use crate::{outfits, toys};
 
 #[test]
@@ -43,10 +44,7 @@ fn nothing_floats_off_a_body_or_its_face() {
         let mut poses = vec![idle(), seated(&pattern.shape(), &idle(), 0.0)];
         poses.push(plush_loom::portrait_pose(Expression::Focused));
         for (pose, expression) in poses.iter().zip(looks) {
-            let look = plush_loom::Look {
-                face: expression.face(),
-                ..plain()
-            };
+            let look = faced(expression.face());
             let palette = toy.palette(pose, &look);
             let all = Solid::of(toy.meshes(true), |_| true)
                 .posed(&palette)
@@ -147,16 +145,15 @@ fn small() -> Pattern {
 
 #[test]
 fn a_toy_wearing_and_holding_everything_keeps_within_its_budget() {
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all().into_iter().chain([("small", small())]) {
-            scope.spawn(move || {
-                for torn in [0.0, 1.0] {
-                    let toy = Sewn::dressed(&pattern, &everything(torn));
-                    let meshes = toy.meshes(true).iter();
-                    let count: usize = meshes.map(plush_sewn::SewnMesh::triangles).sum();
-                    assert!(count <= 25_000, "{name} torn {torn}: {count}");
-                }
-            });
-        }
-    });
+    beside(
+        toys::all().into_iter().chain([("small", small())]),
+        |(name, pattern)| {
+            for torn in [0.0, 1.0] {
+                let toy = Sewn::dressed(&pattern, &everything(torn));
+                let meshes = toy.meshes(true).iter();
+                let count: usize = meshes.map(plush_sewn::SewnMesh::triangles).sum();
+                assert!(count <= 25_000, "{name} torn {torn}: {count}");
+            }
+        },
+    );
 }

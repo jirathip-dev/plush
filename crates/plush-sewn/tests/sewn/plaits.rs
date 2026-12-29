@@ -1,18 +1,12 @@
 use loom_render::Vec3;
 use plush_sewn::pattern::{Bone, Build, Form, Hair, Human, Piece};
-use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn, SewnMesh, Stuff};
+use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn, SewnMesh};
 
+use super::dents::beside;
+use super::locks::{blue, dyed};
 use super::people::{HEAD, person};
 use super::solid::Solid;
 use crate::outfits;
-
-fn dyed() -> Stuff {
-    Fabric::VINYL.dyed([0.0, 0.0, 0.9])
-}
-
-fn blue([r, g, b, _]: [u8; 4]) -> bool {
-    b > r.saturating_add(20) && b > g.saturating_add(20)
-}
 
 fn locks(toy: &Sewn, near: bool) -> Vec<Solid> {
     Solid::dyed(toy.meshes(near), blue).pieces()
@@ -84,11 +78,7 @@ fn a_thin_lock_stays_in_one_piece_near_and_far() {
             one_piece(&format!("{name} flat"), own.with([bar.flat(0.3)]), 0.45);
         }
     };
-    std::thread::scope(|scope| {
-        for round in [0.04, 0.03, 0.025, 0.02, 0.015, 0.002] {
-            scope.spawn(move || hang(round));
-        }
-    });
+    beside([0.04, 0.03, 0.025, 0.02, 0.015, 0.002], hang);
 }
 
 #[test]
@@ -154,16 +144,12 @@ fn a_toy_with_big_hair_keeps_within_its_budget() {
     worn.retain(|(name, _)| *name == "plate");
     worn.push(("bare", Outfit::default()));
     worn.push(("everything", super::body::everything(0.0)));
-    std::thread::scope(|scope| {
-        for (name, hair) in &hairs {
-            for (wears, outfit) in &worn {
-                scope.spawn(move || {
-                    let toy = Sewn::dressed(&person(hair.clone()), outfit);
-                    let meshes = toy.meshes(true).iter();
-                    let near: usize = meshes.map(SewnMesh::triangles).sum();
-                    assert!(near <= 25_000, "{name} {wears}: {near}");
-                });
-            }
-        }
+    let all = hairs
+        .iter()
+        .flat_map(|hair| worn.iter().map(move |worn| (hair, worn)));
+    beside(all, |((name, hair), (wears, outfit))| {
+        let toy = Sewn::dressed(&person(hair.clone()), outfit);
+        let near: usize = toy.meshes(true).iter().map(SewnMesh::triangles).sum();
+        assert!(near <= 25_000, "{name} {wears}: {near}");
     });
 }

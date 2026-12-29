@@ -2,6 +2,7 @@ use loom_render::Vec3;
 use plush_sewn::pattern::{Bone, Build, Piece};
 use plush_sewn::{Fabric, Pattern, Place, Sewn, Surface};
 
+use super::dents::beside;
 use super::places::at_rest;
 
 fn sunk(sunk: f32) -> Pattern {
@@ -24,25 +25,24 @@ fn faces(surface: &Surface, place: Place) -> [Vec3; 2] {
 
 #[test]
 fn a_belly_or_back_that_the_head_hides_stays_on_its_own_side() {
-    std::thread::scope(|scope| {
-        for (deep, most) in [(0.65, 0.035), (0.70, 0.03), (0.80, 0.05), (0.90, 0.05)] {
-            scope.spawn(move || {
-                let toy = Sewn::new(&sunk(deep));
-                let surfaces = both(&toy);
-                for (place, side) in [(Place::Belly, 1.0), (Place::Back, -1.0)] {
-                    let [near, far] = surfaces.each_ref().map(|surface| {
-                        let [at, out] = faces(surface, place);
-                        let told = format!("{place:?} sunk {deep}: {at} faces {out}");
-                        assert!(at.z * side > 0.20 && out.z * side > 0.0, "{told}");
-                        assert!(at.x.abs() < 0.05, "{told}");
-                        at
-                    });
-                    let off = near.distance(far) / toy.height();
-                    assert!(off < most, "{place:?} sunk {deep}: {off} apart");
-                }
-            });
-        }
-    });
+    beside(
+        [(0.65, 0.035), (0.70, 0.03), (0.80, 0.05), (0.90, 0.05)],
+        |(deep, most)| {
+            let toy = Sewn::new(&sunk(deep));
+            let surfaces = both(&toy);
+            for (place, side) in [(Place::Belly, 1.0), (Place::Back, -1.0)] {
+                let [near, far] = surfaces.each_ref().map(|surface| {
+                    let [at, out] = faces(surface, place);
+                    let told = format!("{place:?} sunk {deep}: {at} faces {out}");
+                    assert!(at.z * side > 0.20 && out.z * side > 0.0, "{told}");
+                    assert!(at.x.abs() < 0.05, "{told}");
+                    at
+                });
+                let off = near.distance(far) / toy.height();
+                assert!(off < most, "{place:?} sunk {deep}: {off} apart");
+            }
+        },
+    );
 }
 
 #[test]

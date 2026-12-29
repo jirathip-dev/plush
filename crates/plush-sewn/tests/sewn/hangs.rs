@@ -3,25 +3,23 @@ use plush_sewn::pattern::Bone;
 use plush_sewn::{Finished, Probe};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::idle;
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps};
-use crate::{outfits, toys};
+use crate::outfits;
 
 const SWAY: f32 = 7.0;
 
 pub(super) fn gowned() -> Actor {
     let gown = outfits::all().into_iter().find(|(name, _)| *name == "gown");
-    let person = toys::all().into_iter().find(|(name, _)| *name == "person");
-    let Some(((_, gown), (_, pattern))) = gown.zip(person) else {
-        unreachable!("no gown for a person");
-    };
+    let (_, gown) = gown.unwrap_or_else(|| unreachable!("no gown"));
     let on = |high: f32, way: Vec3| Probe::new(Bone::Hips, Vec3::Y * high, way);
     let marks = [
         ("hem", on(-0.35, Vec3::Z)),
         ("train", on(-0.30, Vec3::NEG_Z)),
         ("side", on(-0.25, Vec3::X)),
     ];
-    Actor::new(pattern, &gown, &marks)
+    Actor::new(crate::named("person"), &gown, &marks)
 }
 
 fn told(actor: &Actor, name: &str, done: &Finished, to: Vec3) -> f32 {
@@ -50,18 +48,13 @@ fn a_place_on_hanging_cloth_meets_where_a_pose_has_brought_it() {
         (0.0, -15.0),
         (8.0, -6.0),
     ];
-    std::thread::scope(|scope| {
-        for name in ["hem", "train", "side"] {
-            let actor = &actor;
-            scope.spawn(move || {
-                for (lean, roll) in bends {
-                    let to = actor.drawn(name, &bent(lean, roll), Mat4::IDENTITY);
-                    let asked = [actor.contact(name).meets(to, HOLDS)];
-                    let done = actor.finished(&idle(), &asked, HELD);
-                    let off = told(actor, name, &done, to);
-                    assert!(off < TOGETHER, "{name} is {off} off for {lean} {roll}");
-                }
-            });
+    beside(["hem", "train", "side"], |name| {
+        for (lean, roll) in bends {
+            let to = actor.drawn(name, &bent(lean, roll), Mat4::IDENTITY);
+            let asked = [actor.contact(name).meets(to, HOLDS)];
+            let done = actor.finished(&idle(), &asked, HELD);
+            let off = told(&actor, name, &done, to);
+            assert!(off < TOGETHER, "{name} is {off} off for {lean} {roll}");
         }
     });
     let from = actor.drawn("hem", &idle(), Mat4::IDENTITY);

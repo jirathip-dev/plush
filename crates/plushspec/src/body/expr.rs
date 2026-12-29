@@ -1,4 +1,5 @@
 use super::BodyError;
+use std::ops::Range;
 
 /// One expression of the body language (BODY.md §3); numbers keep their source text.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,16 +64,8 @@ fn lex(source: &str) -> Result<Vec<Token>, BodyError> {
             out.push(Token::Number(lexeme));
             i = j;
         } else if c.is_alphabetic() || c == '_' {
-            let mut j = i;
-            while chars
-                .get(j)
-                .is_some_and(|d| d.is_alphanumeric() || *d == '_')
-            {
-                j += 1;
-            }
-            out.push(Token::Ident(
-                chars.get(i..j).unwrap_or_default().iter().collect(),
-            ));
+            let j = past(&chars, i, |d| d.is_alphanumeric() || *d == '_');
+            out.push(Token::Ident(text(&chars, i..j)));
             i = j;
         } else if let Some(s) = SYMBOLS.iter().find(|s| starts_with(&chars, i, s)) {
             out.push(Token::Symbol(s));
@@ -90,27 +83,24 @@ fn starts_with(chars: &[char], at: usize, s: &str) -> bool {
         .all(|(k, c)| chars.get(at + k) == Some(&c))
 }
 
+fn past(chars: &[char], from: usize, is: impl Fn(&char) -> bool) -> usize {
+    let rest = chars.iter().skip(from);
+    from + rest.take_while(|c| is(c)).count()
+}
+
+fn text(chars: &[char], at: Range<usize>) -> String {
+    chars.get(at).unwrap_or_default().iter().collect()
+}
+
 fn number(chars: &[char], start: usize) -> (String, usize) {
-    let mut j = start;
-    while chars
-        .get(j)
-        .is_some_and(|c| c.is_ascii_digit() || *c == '.')
-    {
-        j += 1;
-    }
+    let mut j = past(chars, start, |c| c.is_ascii_digit() || *c == '.');
     if chars.get(j).is_some_and(|c| *c == 'e' || *c == 'E') {
-        let mut k = j + 1;
-        if chars.get(k).is_some_and(|c| *c == '-' || *c == '+') {
-            k += 1;
-        }
-        if chars.get(k).is_some_and(char::is_ascii_digit) {
-            j = k;
-            while chars.get(j).is_some_and(char::is_ascii_digit) {
-                j += 1;
-            }
-        }
+        let signed = chars.get(j + 1).is_some_and(|c| *c == '-' || *c == '+');
+        let digits = j + 1 + usize::from(signed);
+        let end = past(chars, digits, char::is_ascii_digit);
+        j = if end > digits { end } else { j };
     }
-    (chars.get(start..j).unwrap_or_default().iter().collect(), j)
+    (text(chars, start..j), j)
 }
 
 struct Parser<'a> {
@@ -197,15 +187,12 @@ impl Parser<'_> {
     }
 
     fn arguments(&mut self) -> Result<Vec<Expr>, BodyError> {
-        let mut args = Vec::new();
         if self.take(")") {
-            return Ok(args);
+            return Ok(Vec::new());
         }
-        loop {
+        let mut args = vec![self.ternary()?];
+        while self.take(",") {
             args.push(self.ternary()?);
-            if !self.take(",") {
-                break;
-            }
         }
         if !self.take(")") {
             return Err(self.fail("expected `)` after the arguments"));
@@ -219,18 +206,14 @@ impl Parser<'_> {
 
     fn take(&mut self, symbol: &str) -> bool {
         let hit = self.peek(symbol);
-        if hit {
-            self.at += 1;
-        }
+        self.at += usize::from(hit);
         hit
     }
 
     fn next(&mut self) -> Option<Token> {
-        let t = self.tokens.get(self.at).cloned();
-        if t.is_some() {
-            self.at += 1;
-        }
-        t
+        let token = self.tokens.get(self.at).cloned();
+        self.at += usize::from(token.is_some());
+        token
     }
 
     fn fail(&self, why: &str) -> BodyError {

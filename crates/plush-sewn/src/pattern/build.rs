@@ -60,7 +60,7 @@ impl Build {
             arm: self.arm.map(within),
             leg: self.leg.map(within),
             foot: size(self.foot),
-            square: crate::count::finite(self.square, 0.0).clamp(0.0, 1.0),
+            square: crate::count::unit(self.square),
         }
     }
 

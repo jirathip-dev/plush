@@ -3,8 +3,8 @@ use plush_sewn::pattern::Bone;
 use plush_sewn::{Outfit, Probe};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps, rough};
-use crate::toys;
 
 const STILL: f32 = 0.002;
 const STEP: f32 = 0.008;
@@ -44,9 +44,7 @@ fn tailed([lean, roll, tail]: [f32; 3]) -> PlushRigPose {
 
 #[test]
 fn a_place_on_the_torso_by_a_hip_leaves_both_soles_where_they_are() {
-    let mut all = toys::all().into_iter();
-    let velvet = all.find(|(name, _)| *name == "velvet");
-    let (_, pattern) = velvet.unwrap_or_else(|| unreachable!("no velvet"));
+    let pattern = crate::named("velvet");
     let seam = Vec3::from(pattern.shape().rig.hip_joint) - Vec3::from(pattern.rig.hips);
     let mut marks = Vec::new();
     for (names, way) in [
@@ -141,29 +139,24 @@ fn two_hands_that_follow_moving_goals_never_jump() {
             arms([-120.0, 0.0, 30.0], [-70.0, 50.0, 0.0]),
         ],
     ];
-    std::thread::scope(|scope| {
-        for toy in ["velvet", "shaggy", "robot"] {
-            let paths = &paths;
-            scope.spawn(move || {
-                let actor = Actor::named(toy);
-                for [from, to] in paths {
-                    let at = |part: f32| {
-                        let mut there = from.clone();
-                        there.arm_l = Vec2::from(from.arm_l).lerp(to.arm_l.into(), part).into();
-                        there.arm_r = Vec2::from(from.arm_r).lerp(to.arm_r.into(), part).into();
-                        there.elbow_l += (to.elbow_l - from.elbow_l) * part;
-                        there.elbow_r += (to.elbow_r - from.elbow_r) * part;
-                        held(&actor, &PALMS, &there)
-                    };
-                    let mut was = at(0.0);
-                    for step in 1..=200_u8 {
-                        let now = at(f32::from(step) / 200.0);
-                        let far = apart(&actor, &was, &now);
-                        assert!(far < STEP, "{toy} jumps {far} at {step} of {from:?}");
-                        was = now;
-                    }
-                }
-            });
+    beside(["velvet", "shaggy", "robot"], |toy| {
+        let actor = Actor::named(toy);
+        for [from, to] in &paths {
+            let at = |part: f32| {
+                let mut there = from.clone();
+                there.arm_l = Vec2::from(from.arm_l).lerp(to.arm_l.into(), part).into();
+                there.arm_r = Vec2::from(from.arm_r).lerp(to.arm_r.into(), part).into();
+                there.elbow_l += (to.elbow_l - from.elbow_l) * part;
+                there.elbow_r += (to.elbow_r - from.elbow_r) * part;
+                held(&actor, &PALMS, &there)
+            };
+            let mut was = at(0.0);
+            for step in 1..=200_u8 {
+                let now = at(f32::from(step) / 200.0);
+                let far = apart(&actor, &was, &now);
+                assert!(far < STEP, "{toy} jumps {far} at {step} of {from:?}");
+                was = now;
+            }
         }
     });
 }

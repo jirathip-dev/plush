@@ -1,14 +1,13 @@
-use super::{assert_close, load_neutral_plush};
+use super::{Checked, assert_close, load_neutral_plush};
 use plushspec::{
     GaitPose, Idle, PlushGait, PlushRigPose, blend, cycle, gait_fraction, overlay, pose_library,
     sample_gait, walking_pose,
 };
-use std::error::Error;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 const TOL: f32 = 1e-5;
 
-fn gait() -> PlushGait {
+pub(super) fn gait() -> PlushGait {
     PlushGait {
         stride_length: 0.5,
         step_height: 0.15,
@@ -89,7 +88,7 @@ fn idle_breathes_sways_and_blinks_on_its_own_clocks() {
 }
 
 #[test]
-fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() -> Result<(), Box<dyn Error>> {
+fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() -> Checked {
     let base = PlushRigPose {
         y: 0.5,
         roll: 1.0,
@@ -134,7 +133,7 @@ fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() -> Result<(), Box<dy
 }
 
 #[test]
-fn a_cycle_swings_and_bobs_about_its_mid_pose() -> Result<(), Box<dyn Error>> {
+fn a_cycle_swings_and_bobs_about_its_mid_pose() -> Checked {
     let library = pose_library(
         r#"{ "hop": { "y": 0.5, "lean": 4, "tail": 1, "eyes": "wide" },
              "hop.swing": { "y": 0.75, "lean": 10, "tail": 1, "eyes": "shut" },
@@ -162,7 +161,7 @@ fn a_cycle_swings_and_bobs_about_its_mid_pose() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_blend_takes_every_flag_and_label_of_the_nearer_pose() -> Result<(), Box<dyn Error>> {
+fn a_blend_takes_every_flag_and_label_of_the_nearer_pose() -> Checked {
     let library = pose_library(
         r#"{ "a": { "label": "A" },
              "b": { "label": "B", "eyes": "shut", "tongue": true, "mouth": true, "chalky": true, "lie": true } }"#,

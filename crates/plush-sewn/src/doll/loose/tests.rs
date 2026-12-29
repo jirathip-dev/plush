@@ -167,7 +167,7 @@ fn a_loose_pin_along_its_own_z_is_drawn_round() {
         let turn = Vec3::new(-30.0, 20.0, 0.0);
         let piece = Piece::new(Bone::Head, Vec3::new(0.3, 0.8, 0.0), form).turned(turn);
         for right in [true, false].into_iter().take(1 + usize::from(pair)) {
-            let own = |v: Vec3| if right { v } else { mirrored(v) };
+            let own = |v: Vec3| sided(v, right);
             let spot = laid(&piece, &crate::form::solid::placed(&piece), own);
             let axes = [spot.up, spot.ahead, spot.aside];
             for (i, a) in axes.iter().enumerate() {

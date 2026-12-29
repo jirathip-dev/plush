@@ -4,7 +4,7 @@ use crate::count::{float, step};
 use crate::face::lips::{Lips, lip_columns};
 use crate::face::mask::{Anchor, Part, ROWS, part};
 use crate::form::joints::joint;
-use crate::form::weigh::skin;
+use crate::form::weigh::{rigid, skin};
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit};
 use crate::pattern::{Bone, MouthMark};
@@ -18,11 +18,7 @@ struct Sewing<'a> {
 
 pub(super) fn mouth(goods: &mut Goods, lips: &Lips, mark: &MouthMark, near: bool) {
     let own = Sewing { lips, mark, near };
-    let mut kit = Kit {
-        goods,
-        stuff: Fabric::FELT.dyed(mark.colour),
-        nap: 0.0,
-    };
+    let mut kit = Kit::of(goods, Fabric::FELT.dyed(mark.colour), 0.0);
     own.lining(&mut kit);
     kit.stuff.colour = mark.colour;
     own.threads(&mut kit);
@@ -79,7 +75,7 @@ impl Sewing<'_> {
             at: a.at + a.out * (thread * 0.2),
             up: a.out,
             round: thread * 0.8,
-            skin: skin([(joint(Bone::Head, false), 1.0)]),
+            skin: rigid(Bone::Head, false),
         };
         let beads: Vec<Bead> = self.lips.cleft.iter().step_by(4).map(bead).collect();
         kit.tube(&beads, self.sides(), false);

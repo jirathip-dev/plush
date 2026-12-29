@@ -21,7 +21,7 @@ fn a_sleeve_is_slim_on_a_thin_arm_down_to_a_half() {
 fn a_face_is_as_large_as_its_eyes_brows_and_mouth_need() {
     let skull = Vec3::new(0.82, 0.74, 0.74);
     let measured = |change: fn(&mut Pattern)| {
-        let mut own = body(Build::default());
+        let mut own = velvet();
         let face = &mut own.face;
         (face.eye.at, face.eye.size) = (Vec2::new(0.25, 0.05), 0.1);
         if let Some(brow) = &mut face.brow {

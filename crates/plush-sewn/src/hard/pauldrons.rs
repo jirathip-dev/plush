@@ -1,31 +1,14 @@
 use loom_render::Vec3;
 
-use super::made::{Made, Prop, rim};
-use crate::count::{float, mirrored};
+use super::made::{Prop, rim};
+use crate::count::{float, sided};
 use crate::doll::Doll;
-use crate::form::joints::Link;
 use crate::form::weigh::skin;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Kit, Spot};
 use crate::pattern::Bone;
-use crate::stuff::Stuff;
 
-const MADE: Made = Made {
-    name: "pauldrons",
-    sew: pauldrons,
-    flattens: None,
-    sits: None,
-};
-
-impl Prop {
-    /// A pair of layered shoulder plates.
-    #[must_use]
-    pub const fn pauldrons(stuff: Stuff, trim: Stuff) -> Self {
-        Self::of(&MADE, stuff, trim)
-    }
-}
-
-fn pauldrons(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
+pub(super) fn sew(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
     let unit = doll.field.unit;
     let arm = doll.field.frame(Bone::Arm);
     let round = (doll.tape.shape.arm.size.x * 0.5 + 0.045 * unit) * 1.32 * size;
@@ -34,8 +17,8 @@ fn pauldrons(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool)
     let up = (Vec3::new(0.62, 0.86, -0.05) - down * 0.10).normalize_or(Vec3::Y);
     let (rings, sides) = if near { (4, 16) } else { (2, 7) };
     for right in [false, true] {
-        let own = |v: Vec3| if right { v } else { mirrored(v) };
-        let bent = |rung| skin([(Link::Shoulder.rung(right, rung), 1.0)]);
+        let own = |v: Vec3| sided(v, right);
+        let bent = |rung| skin([(Bone::Arm.rung(right, rung), 1.0)]);
         goods.stiff(|goods| {
             for (layer, rung_at) in [(1_u8, 3_usize), (0, 2)] {
                 let step_out = f32::from(layer);
@@ -49,11 +32,7 @@ fn pauldrons(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool)
                 };
                 let mut rows: Vec<[f32; 2]> = (0..=rings).map(ring).collect();
                 rows.push([round * 0.86, -round * 0.02]);
-                let mut kit = Kit {
-                    goods: &mut *goods,
-                    stuff: prop.stuff,
-                    nap: 0.0,
-                };
+                let mut kit = Kit::of(goods, prop.stuff, 0.0);
                 kit.lathe(&spot, &rows, sides);
                 if near {
                     kit.stuff = prop.trim;
@@ -66,16 +45,10 @@ fn pauldrons(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool)
 
 #[cfg(test)]
 mod tests {
-    use super::super::made::made;
-    use super::*;
-    use crate::stuff::Fabric;
+    use super::super::made::{Prop, lies};
 
     #[test]
     fn they_stand_at_the_shoulders() {
-        let metal = Fabric::METAL.dyed([0.5; 3]);
-        let goods = made(&Prop::pauldrons(metal, metal));
-        let mesh = goods.by.values().next();
-        let all = mesh.map_or(&[][..], |mesh| &mesh.vertices);
-        assert!(!all.is_empty() && all.iter().all(|v| v.at[0].abs() > 0.03));
+        assert!(lies(Prop::pauldrons, |at| at[0].abs() > 0.03));
     }
 }

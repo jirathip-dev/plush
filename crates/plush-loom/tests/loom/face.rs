@@ -1,11 +1,12 @@
 use loom_render::{Mat4, Vec3};
 use plush_loom::{
-    Activity, BodyShape, Control, Expression, Face, Gaze, Look, PartSlot, Sides, activity_pose,
+    Activity, BodyShape, Control, Expression, Face, Gaze, PartSlot, Sides, activity_pose,
     frame_mat4,
 };
 use plushspec::PlushRigPose;
 
 use crate::articulation::EXPRESSIONS;
+use crate::faced;
 
 fn idle() -> PlushRigPose {
     activity_pose(Activity::Idle, Expression::Neutral, 0.0)
@@ -202,11 +203,7 @@ fn a_head_set_at_the_hips_eases_through_a_near_point_too() {
 fn a_part_based_figure_blinks_and_lifts_a_brow_on_one_side() {
     let shape = BodyShape::standard();
     let sizes = |face: Face, slot| {
-        let look = Look {
-            face,
-            ..Look::default()
-        };
-        let parts = shape.articulate(&idle(), &look).parts;
+        let parts = shape.articulate(&idle(), &faced(face)).parts;
         let own = parts.into_iter().filter(|part| part.slot == slot);
         own.map(|part| (part.size, part.local)).collect::<Vec<_>>()
     };
@@ -238,11 +235,7 @@ fn a_part_based_brow_scowls_and_worries_opposite_ways_on_its_own_side() {
             knit,
             ..Face::default()
         };
-        let look = Look {
-            face,
-            ..Look::default()
-        };
-        let parts = shape.articulate(&pose, &look).parts;
+        let parts = shape.articulate(&pose, &faced(face)).parts;
         let brows = parts.iter().filter(|part| part.slot == PartSlot::Brow);
         let rise = brows.map(|part| {
             let own = head * part.local;

@@ -1,6 +1,6 @@
 use loom_render::{Mat4, Vec3};
 
-use crate::count::{mirrored, step};
+use crate::count::{sided, step};
 use crate::doll::Doll;
 use crate::pattern::{Bone, Form};
 
@@ -17,7 +17,7 @@ impl<'a> Posed<'a> {
         let parts = sides.flat_map(|bone| {
             let both = [true, false].into_iter();
             both.filter(move |right| *right || bone.paired())
-                .map(move |right| (bone, motion(bone, right).inverse(), !right))
+                .map(move |right| (bone, motion(bone, right).inverse(), right))
         });
         let hips = motion(Bone::Hips, false);
         let middle = hips.transform_point3(doll.field.frame(Bone::Hips).w_axis.truncate());
@@ -37,7 +37,7 @@ impl<'a> Posed<'a> {
         let (foot, long) = (at(Bone::Foot), at(Bone::Leg).distance(at(Bone::Foot)));
         let front = still.z_axis.truncate().with_y(0.0).normalize_or(Vec3::Z);
         let ahead = [true, false].map(|right| {
-            let foot = if right { foot } else { mirrored(foot) };
+            let foot = sided(foot, right);
             let now = motion(Bone::Foot, right).transform_point3(foot);
             (now - still.transform_point3(foot)).dot(front)
         });
@@ -55,9 +55,8 @@ impl<'a> Posed<'a> {
         parts.fold(most, |d, part| self.near(part, p, d))
     }
 
-    fn near(&self, (bone, undo, left): &(Bone, Mat4, bool), p: Vec3, most: f32) -> f32 {
-        let q = undo.transform_point3(p);
-        let q = if *left { mirrored(q) } else { q };
+    fn near(&self, (bone, undo, right): &(Bone, Mat4, bool), p: Vec3, most: f32) -> f32 {
+        let q = sided(undo.transform_point3(p), *right);
         most.min(self.doll.field.part(*bone, q, most))
     }
 
@@ -79,10 +78,9 @@ fn lap(doll: &Doll, aside: f32, right: bool, motion: &impl Fn(Bone, bool) -> Mat
     let (foot, leg) = (doll.tape.shape.foot, doll.tape.shape.leg);
     let end = foot.size.y * 0.55;
     let toes = foot.at + foot.size * Vec3::new(aside, 0.1, 0.5) - Vec3::Z * end * 0.5;
-    let own = |v: Vec3| if right { v } else { mirrored(v) };
     let on = |bone: Bone, p: Vec3| {
         let rest = doll.field.frame(bone).transform_point3(p);
-        motion(bone, right).transform_point3(own(rest))
+        motion(bone, right).transform_point3(sided(rest, right))
     };
     let from = on(Bone::Leg, Vec3::ZERO);
     let form = Form::Bar {

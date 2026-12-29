@@ -1,13 +1,11 @@
 use super::schemas::{json, validate};
+use super::soft::MOTION;
+use super::{Checked, edited, raw};
 use plushspec::{PlushSpecError, SoftMark, SoftMotion, SoftPlace};
 use serde_json::{Value, json};
-use std::error::Error;
 
-type Checked = Result<(), Box<dyn Error>>;
-
-fn fixture() -> Result<SoftMotion, Box<dyn Error>> {
-    let own = json("fixtures/neutral-press.motion.json")?;
-    Ok(SoftMotion::from_json_str(&own.to_string())?)
+fn fixture() -> Checked<SoftMotion> {
+    Ok(SoftMotion::from_json_str(&raw(MOTION)?)?)
 }
 
 fn refused(what: &str, why: &str, change: impl Fn(&mut SoftMotion)) -> Checked {
@@ -116,9 +114,8 @@ fn no_other_version_is_written() -> Checked {
     Ok(())
 }
 
-fn taken(at: &str, value: Value) -> Result<[bool; 2], Box<dyn Error>> {
-    let mut doc = json("fixtures/neutral-press.motion.json")?;
-    *doc.pointer_mut(at).ok_or(at)? = value;
+fn taken(at: &str, value: Value) -> Checked<[bool; 2]> {
+    let doc = edited(MOTION, &[(at, value)])?;
     let schema = json("schemas/motion.schema.json")?;
     let read = SoftMotion::from_json_str(&doc.to_string());
     Ok([validate(&schema, &doc).is_ok(), read.is_ok()])

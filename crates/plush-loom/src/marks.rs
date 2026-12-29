@@ -25,7 +25,8 @@ pub struct Mark {
 }
 
 impl Mark {
-    pub(crate) const fn new(cue: Cue, at: f32) -> Self {
+    #[must_use]
+    pub const fn new(cue: Cue, at: f32) -> Self {
         Self { cue, at }
     }
 }

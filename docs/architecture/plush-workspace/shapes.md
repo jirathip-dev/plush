@@ -1,4 +1,4 @@
-> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-wgsl`, `plush-animalese`, `plush-loom`).
+> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, `ci/xcframework`) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-animalese`, `plush-loom`). On 2026-12-29 the WGSL writer crate, `wgsl-writer` below, was removed too (#138).
 
 # Shapes: layout, boundaries, types, states, format, migration, release, golden renders, the walk, scenes and props
 
@@ -16,7 +16,7 @@ crates/
   plushspec/                 format and core: read, convert, resolve, evaluate, rig, poses, gait, walk, scenes, props
     src/convert/             one file a kind and version step
     src/bin/plush-convert.rs the converter as a command
-  plush-wgsl/                a plush's body and a scene's props to WGSL, the shared helpers, the uniform bytes
+  wgsl-writer/               a plush's body and a scene's props to WGSL, the shared helpers, the uniform bytes
   plush-msl/                 WGSL to Metal source, through naga
   plush-animalese/           voice to notes, notes to samples and mouth shapes
   plush-ffi/                 UniFFI: the one crate Swift links
@@ -42,7 +42,7 @@ mesher crate: the engine's generic baker meshes what `Plush::sample` describes.
 | Module | May use | Never |
 |---|---|---|
 | `plushspec` | serde, serde_json | any other plush crate, naga, uniffi |
-| `plush-wgsl` | `plushspec` | naga outside its tests, uniffi |
+| `wgsl-writer` | `plushspec` | naga outside its tests, uniffi |
 | `plush-msl` | naga | every plush crate: it takes text and gives text |
 | `plush-animalese` | `plushspec` | an audio device |
 | `plush-ffi` | all four, uniffi | |
@@ -54,7 +54,7 @@ mesher crate: the engine's generic baker meshes what `Plush::sample` describes.
 | Swift `PlushAnimalese` | `PlushCore`, AVFAudio | Metal |
 | all of it | | an engine, a GPU device opened from Rust, the cast, a speech-to-text or text-to-speech library, the terrain (only `Ground::at`), a room of its own |
 
-A Rust game depends on `plushspec` and whichever of `plush-wgsl` and `plush-animalese` it uses. It never
+A Rust game depends on `plushspec` and whichever of `wgsl-writer` and `plush-animalese` it uses. It never
 builds naga or uniffi through plush. `adr.md` ends with the `arch.toml` lines that enforce the table.
 
 ## 3. Rust types
@@ -91,7 +91,7 @@ pub enum PlushSpecError { /* as today, and: */ LookNotWritten { what: String } }
 
 pub struct Placement { pub world: Frame, pub squash: f32 }                 // where the figure stands: the host's, or the walker's
 
-// plush-wgsl
+// wgsl-writer
 pub struct Shader { pub wgsl: String, pub materials: Vec<String> }
 pub const RIG_BYTES: usize;
 pub fn shader(plush: &Plush) -> Shader;
@@ -127,7 +127,7 @@ to look; any margin is the adapter's.
 
 ## 4. The shader text
 
-`plush_wgsl::shader` gives one WGSL text: the helpers, then the plush's own functions. The host joins its own
+`wgsl_writer::shader` gives one WGSL text: the helpers, then the plush's own functions. The host joins its own
 WGSL after it. No binding is declared: the rig is a parameter, so one pass can ask about a rest rig and a posed
 rig, and every binding is the host's.
 
@@ -149,10 +149,10 @@ fn plush_surface(p: vec3<f32>, part: i32, rig: PlushRig) -> PlushSurface   // th
 same in both. The kit's own Metal shaders (fur shells, face, backdrop) stay hand-written and call these four;
 a test builds the joined library on a Mac. naga wraps a fixed array in a struct (`rig.leg.inner[0]`), so
 hand-written Metal reads a rig field through a generated helper, not by its layout.
-The rig struct is written once, in `plush-wgsl`; a test reads its size and offsets back through naga and
+The rig struct is written once, in `wgsl-writer`; a test reads its size and offsets back through naga and
 compares them with `rig_bytes`, so Swift never mirrors a GPU struct by hand again.
 
-A scene's props (§13) are a second text, `plush_wgsl::props_shader`, joined after the first:
+A scene's props (§13) are a second text, `wgsl_writer::props_shader`, joined after the first:
 
 ```wgsl
 struct PlushPlaced { to_prop: mat4x4<f32>, bound: vec4<f32>, knobs: vec4<f32> }   // one placement; placed_bytes() fills it
@@ -398,8 +398,8 @@ new head and the later slices use the same one.
 
 | In plush-kit | In plush | |
 |---|---|---|
-| `PlushRig/PlushBodyCompiler*.swift` (3) | not copied | `plush-wgsl` writes the body |
-| `PlushRig/PlushKitShader*.swift` (3) | not copied | its helpers are written once more, as WGSL, in `plush-wgsl` |
+| `PlushRig/PlushBodyCompiler*.swift` (3) | not copied | `wgsl-writer` writes the body |
+| `PlushRig/PlushKitShader*.swift` (3) | not copied | its helpers are written once more, as WGSL, in `wgsl-writer` |
 | `PlushRig/PlushRig.swift`, `PlushRigUniforms.swift` | not copied | `rig_bytes`; the look becomes `Channels` and `Placement` |
 | `PlushRig/` face anchors, face state, rig state, skin rig | `Sources/PlushRig/` | on `PlushCore`'s types |
 | `PlushMetal/` (18 files, its Metal mesh baker among them) | `Sources/PlushMetal/` | its shader strings call the four generated functions; every shader name with the first character's prefix becomes `plush_…` |
@@ -680,7 +680,7 @@ pub struct ScenePlacement { pub prop: String, pub at: [f32; 3], pub yaw: f32, pu
 pub struct SceneSpec { /* as today, and: */ pub backdrop: SceneBackdrop, pub props: Vec<ScenePlacement> }
 pub fn convert::scene(json: &str) -> Result<Converted, PlushSpecError>;
 
-// plush-wgsl
+// wgsl-writer
 pub const PLACED_BYTES: usize;
 pub fn props_shader(scene: &SceneSpec, props: &[&Prop]) -> Result<Shader, PropMissing>;
 pub fn placed_bytes(scene: &SceneSpec, props: &[&Prop], time_of_day: f32) -> Result<Vec<u8>, PropMissing>;

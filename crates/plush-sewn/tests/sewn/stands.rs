@@ -5,18 +5,16 @@ use plush_sewn::toy::seated;
 use plush_sewn::{Outfit, Pattern, Probe};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::idle;
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps, rough};
-use crate::toys;
 
 const TURNS: f32 = 0.004;
 const SOLES: [&str; 2] = ["left sole", "right sole"];
 const TOES: [&str; 2] = ["left toe", "right toe"];
 
 fn on_toes(wanted: &str) -> Actor {
-    let mut all = toys::all().into_iter();
-    let found = all.find(|(name, _)| *name == wanted);
-    let (_, pattern) = found.unwrap_or_else(|| unreachable!("{wanted}"));
+    let pattern = crate::named(wanted);
     let foot = pattern.shape().foot;
     let toe = foot.at + Vec3::Z * (foot.size.z * 0.35);
     let toe = Probe::new(Bone::Foot, toe, Vec3::NEG_Y);
@@ -69,46 +67,38 @@ fn reached(actor: &Actor, base: &PlushRigPose, by: Vec3) -> PlushRigPose {
 
 #[test]
 fn soles_stay_on_the_ground_however_the_legs_are_set() {
-    std::thread::scope(|scope| {
-        for toy in ["velvet", "robot", "person"] {
-            scope.spawn(move || {
-                let actor = on_toes(toy);
-                for (stance, base) in stances(&actor.pattern) {
-                    let done = reached(&actor, &base, Vec3::new(0.0, -0.1, 0.1));
-                    assert!(done.y < base.y - 1e-3, "{toy}, {stance}: no lower");
-                    stays(&actor, [&base, &done], &format!("{toy}, {stance}"));
-                }
-            });
+    beside(["velvet", "robot", "person"], |toy| {
+        let actor = on_toes(toy);
+        for (stance, base) in stances(&actor.pattern) {
+            let done = reached(&actor, &base, Vec3::new(0.0, -0.1, 0.1));
+            assert!(done.y < base.y - 1e-3, "{toy}, {stance}: no lower");
+            stays(&actor, [&base, &done], &format!("{toy}, {stance}"));
         }
     });
 }
 
 #[test]
 fn soles_stay_with_a_leg_set_aside_and_nearly_straight() {
-    std::thread::scope(|scope| {
-        for toy in ["velvet", "robot", "person"] {
-            scope.spawn(move || {
-                let actor = on_toes(toy);
-                let palm = actor.contact("right palm");
-                let rig = actor.pattern.shape().rig;
-                let (thigh, shin) = (Vec3::from(rig.knee), Vec3::from(rig.ankle));
-                let straight = (thigh.z / thigh.y).atan() - (shin.z / shin.y).atan();
-                let straight = straight.to_degrees();
-                for bent in [-0.2, 0.0, 0.02, 0.05, 0.1, 0.4, 1.4, 5.0] {
-                    for leg in [[10.0, 14.0], [-5.0, 8.0], [0.0, 20.0]] {
-                        let mut base = rough(-40.0, 0.0);
-                        (base.leg_r, base.knee_r) = (leg, straight + bent);
-                        let from = actor.drawn("right palm", &base, Mat4::IDENTITY);
-                        let asked = [palm.meets(from + Vec3::new(0.0, -0.1, 0.1), HOLDS)];
-                        for seconds in [0.6, 0.75, 0.9, HELD] {
-                            let done = actor.finished(&base, &asked, seconds);
-                            let told = format!("{toy}, {leg:?}, {bent} at {seconds}");
-                            stays(&actor, [&base, &done.pose], &told);
-                            assert!(seconds < HELD || gaps(&done) < TOGETHER, "{told}");
-                        }
-                    }
+    beside(["velvet", "robot", "person"], |toy| {
+        let actor = on_toes(toy);
+        let palm = actor.contact("right palm");
+        let rig = actor.pattern.shape().rig;
+        let (thigh, shin) = (Vec3::from(rig.knee), Vec3::from(rig.ankle));
+        let straight = (thigh.z / thigh.y).atan() - (shin.z / shin.y).atan();
+        let straight = straight.to_degrees();
+        for bent in [-0.2, 0.0, 0.02, 0.05, 0.1, 0.4, 1.4, 5.0] {
+            for leg in [[10.0, 14.0], [-5.0, 8.0], [0.0, 20.0]] {
+                let mut base = rough(-40.0, 0.0);
+                (base.leg_r, base.knee_r) = (leg, straight + bent);
+                let from = actor.drawn("right palm", &base, Mat4::IDENTITY);
+                let asked = [palm.meets(from + Vec3::new(0.0, -0.1, 0.1), HOLDS)];
+                for seconds in [0.6, 0.75, 0.9, HELD] {
+                    let done = actor.finished(&base, &asked, seconds);
+                    let told = format!("{toy}, {leg:?}, {bent} at {seconds}");
+                    stays(&actor, [&base, &done.pose], &told);
+                    assert!(seconds < HELD || gaps(&done) < TOGETHER, "{told}");
                 }
-            });
+            }
         }
     });
 }

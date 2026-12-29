@@ -1,10 +1,11 @@
-use super::spec_root;
+use super::convert_edges::holder;
+use super::{Checked, edited, raw, spec_root, tree};
 use plushspec::convert::{self, Converted, OLDEST_CONVERTED, OLDEST_SCENE_CONVERTED};
 use plushspec::{
     Plush, PlushOutfit, PlushSpecError, SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION,
 };
 use serde_json::Value;
-use std::error::Error;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,21 +18,14 @@ const KINDS: [(&str, Convert); 2] = [
 ];
 const SCENE: &str = "neutral-scene.scene.json";
 
-fn raw(path: &str) -> Result<String, Box<dyn Error>> {
-    Ok(fs::read_to_string(spec_root().join("fixtures").join(path))?)
-}
-
-fn without(path: &str, at: &str, key: &str) -> Result<String, Box<dyn Error>> {
-    let mut tree: Value = serde_json::from_str(&raw(path)?)?;
-    let holder = tree.pointer_mut(at).and_then(Value::as_object_mut);
-    holder.ok_or(at)?.remove(key).ok_or(key)?;
+fn without(path: &str, at: &str, key: &str) -> Checked<String> {
+    let mut tree = tree(path)?;
+    holder(&mut tree, at)?.remove(key).ok_or(key)?;
     Ok(tree.to_string())
 }
 
-fn version(path: &str, v: i64) -> Result<String, Box<dyn Error>> {
-    let mut tree: Value = serde_json::from_str(&raw(path)?)?;
-    *tree.get_mut("schema_version").ok_or(path)? = v.into();
-    Ok(tree.to_string())
+fn version(path: &str, v: i64) -> Checked<String> {
+    Ok(edited(path, &[("/schema_version", v.into())])?.to_string())
 }
 
 fn not_written<T>(got: Result<T, PlushSpecError>, want: &str) {
@@ -44,11 +38,11 @@ fn not_written<T>(got: Result<T, PlushSpecError>, want: &str) {
 }
 
 #[test]
-fn version_2_fixtures_convert_to_the_version_3_ones() -> Result<(), Box<dyn Error>> {
+fn version_2_fixtures_convert_to_the_version_3_ones() -> Checked {
     for (name, step) in KINDS {
         let once = step(&raw(&format!("v2/{name}"))?)?;
         assert_eq!(once.from, 2, "{name}");
-        let want: Value = serde_json::from_str(&raw(name)?)?;
+        let want = tree(name)?;
         assert_eq!(serde_json::from_str::<Value>(&once.json)?, want, "{name}");
         let twice = step(&once.json)?;
         assert_eq!(
@@ -71,7 +65,7 @@ fn folder(v: u32, current: u32) -> String {
 }
 
 #[test]
-fn every_converted_version_has_its_fixtures_and_step() -> Result<(), Box<dyn Error>> {
+fn every_converted_version_has_its_fixtures_and_step() -> Checked {
     for v in OLDEST_CONVERTED..=SUPPORTED_SCHEMA_VERSION {
         let folder = folder(v, SUPPORTED_SCHEMA_VERSION);
         for (name, step) in KINDS {
@@ -90,7 +84,7 @@ fn every_converted_version_has_its_fixtures_and_step() -> Result<(), Box<dyn Err
 }
 
 #[test]
-fn versions_without_a_step_are_refused_by_number() -> Result<(), Box<dyn Error>> {
+fn versions_without_a_step_are_refused_by_number() -> Checked {
     for v in [1, 4] {
         let plush = Plush::read(&version("neutral-plush.plush.json", v)?);
         assert!(
@@ -126,7 +120,7 @@ fn only_a_version_outside_the_step_chain_is_refused_as_unsupported() {
 }
 
 #[test]
-fn the_voice_hint_is_optional_and_carried_over() -> Result<(), Box<dyn Error>> {
+fn the_voice_hint_is_optional_and_carried_over() -> Checked {
     let silent = Plush::read(&without("neutral-plush.plush.json", "/voice", "tts_voice")?)?;
     assert_eq!(silent.spec().voice.tts_voice, None);
     let old = Plush::read(&raw("v2/neutral-plush.plush.json")?)?;
@@ -139,7 +133,7 @@ fn the_voice_hint_is_optional_and_carried_over() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_look_left_out_is_refused_by_name() -> Result<(), Box<dyn Error>> {
+fn a_look_left_out_is_refused_by_name() -> Checked {
     let plush = "neutral-plush.plush.json";
     for (at, key, want) in [
         ("/palette", "shoe_accent", "palette: `shoe_accent`"),
@@ -165,15 +159,12 @@ fn a_look_left_out_is_refused_by_name() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn wearing_refuses_an_outfit_listing_a_plush_material() -> Result<(), Box<dyn Error>> {
+fn wearing_refuses_an_outfit_listing_a_plush_material() -> Checked {
     let plush = Plush::read(&raw("neutral-plush.plush.json")?)?;
-    let mut tree: Value = serde_json::from_str(&raw("neutral-outfit.outfit.json")?)?;
+    let mut tree = tree("neutral-outfit.outfit.json")?;
     let skin = plush.spec().body.paint.get("skin").ok_or("skin")?;
-    let paint = tree
-        .pointer_mut("/body/paint")
-        .and_then(Value::as_object_mut)
-        .ok_or("paint")?;
-    paint.insert("skin".into(), serde_json::json!({ "base": skin.base }));
+    let skin = serde_json::json!({ "base": skin.base });
+    holder(&mut tree, "/body/paint")?.insert("skin".into(), skin);
     let listed = tree
         .pointer_mut("/body/materials")
         .and_then(Value::as_array_mut)
@@ -187,7 +178,7 @@ fn wearing_refuses_an_outfit_listing_a_plush_material() -> Result<(), Box<dyn Er
     Ok(())
 }
 
-fn scratch(name: &str) -> Result<PathBuf, Box<dyn Error>> {
+fn scratch(name: &str) -> Checked<PathBuf> {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     if dir.exists() {
         fs::remove_dir_all(&dir)?;
@@ -196,7 +187,7 @@ fn scratch(name: &str) -> Result<PathBuf, Box<dyn Error>> {
     Ok(dir)
 }
 
-fn command(args: &[&Path]) -> Result<(Option<i32>, String), Box<dyn Error>> {
+pub(super) fn command(args: &[impl AsRef<OsStr>]) -> Checked<(Option<i32>, String)> {
     let out = Command::new(env!("CARGO_BIN_EXE_plush-convert"))
         .args(args)
         .output()?;
@@ -204,8 +195,7 @@ fn command(args: &[&Path]) -> Result<(Option<i32>, String), Box<dyn Error>> {
 }
 
 #[test]
-fn the_command_rewrites_version_2_files_as_the_fixtures_and_then_changes_nothing()
--> Result<(), Box<dyn Error>> {
+fn the_command_rewrites_version_2_files_as_the_fixtures_and_then_changes_nothing() -> Checked {
     let dir = scratch("convert-rewrite")?;
     let mut files = Vec::new();
     let old = KINDS.map(|(name, _)| (name, "v2/")).into_iter();
@@ -228,7 +218,7 @@ fn the_command_rewrites_version_2_files_as_the_fixtures_and_then_changes_nothing
 }
 
 #[test]
-fn check_names_each_file_not_at_its_current_version() -> Result<(), Box<dyn Error>> {
+fn check_names_each_file_not_at_its_current_version() -> Checked {
     let fixtures = spec_root().join("fixtures");
     let kinds = KINDS.map(|(n, _)| n);
     let others = [SCENE, "neutral-yard.scene.json", "neutral-block.prop.json"];
@@ -257,12 +247,9 @@ fn check_names_each_file_not_at_its_current_version() -> Result<(), Box<dyn Erro
 }
 
 #[test]
-fn a_key_the_schema_does_not_know_stops_the_command_by_name() -> Result<(), Box<dyn Error>> {
-    let mut tree: Value = serde_json::from_str(&raw("neutral-plush.plush.json")?)?;
-    tree.pointer_mut("/rig")
-        .and_then(Value::as_object_mut)
-        .ok_or("rig")?
-        .insert("whiskers".into(), 3.into());
+fn a_key_the_schema_does_not_know_stops_the_command_by_name() -> Checked {
+    let mut tree = tree("neutral-plush.plush.json")?;
+    holder(&mut tree, "/rig")?.insert("whiskers".into(), 3.into());
     let text = tree.to_string();
     assert!(matches!(
         convert::plush(&text),

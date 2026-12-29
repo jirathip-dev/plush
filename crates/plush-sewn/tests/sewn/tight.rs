@@ -3,11 +3,10 @@ use std::f64::consts::PI;
 
 use loom_render::{Mat4, Vec3, Vertex};
 use plush_sewn::{Bent, Fabric, Outfit, Prop, Sewn};
-use plushspec::{SoftFrame, SoftMotion, SoftPlace};
+use plushspec::{SoftMotion, SoftPlace};
 
 use super::dents::beside;
-use super::follows::cast;
-use super::pressed::SECONDS;
+use super::follows::{cast, filmed, pushed};
 use super::{idle, plain};
 use crate::toys;
 
@@ -21,17 +20,7 @@ fn spun(about: Vec3, axis: Vec3, angle: f64, grain: f32) -> SoftMotion {
         let by = (to - off).as_vec3().to_array();
         SoftPlace { on, by }
     });
-    let frame = SoftFrame {
-        moved: moved.collect(),
-        ..SoftFrame::default()
-    };
-    SoftMotion {
-        schema_version: 1,
-        id: "spun".into(),
-        seconds: SECONDS,
-        grain,
-        frames: vec![frame],
-    }
+    filmed("spun", grain, vec![pushed(moved.collect())])
 }
 
 type Key = (u32, [u8; 4], [u32; 4]);

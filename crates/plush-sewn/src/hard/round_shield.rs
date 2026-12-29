@@ -1,34 +1,14 @@
-use super::made::{Made, Prop, rim};
+use super::made::{Prop, rim};
 use crate::count::float;
 use crate::doll::Doll;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Kit, Spot};
-use crate::stuff::Stuff;
 
-const MADE: Made = Made {
-    name: "round shield",
-    sew: round_shield,
-    flattens: None,
-    sits: None,
-};
-
-impl Prop {
-    /// A round shield with a boss, on the left forearm.
-    #[must_use]
-    pub const fn round_shield(stuff: Stuff, trim: Stuff) -> Self {
-        Self::of(&MADE, stuff, trim)
-    }
-}
-
-fn round_shield(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
+pub(super) fn sew(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
     let (stand, own) = super::made::guard(doll);
     let round = 0.235 * size * doll.field.unit;
     let sides = if near { 32 } else { 14 };
-    let mut kit = Kit {
-        goods,
-        stuff: prop.stuff,
-        nap: 0.0,
-    };
+    let mut kit = Kit::of(goods, prop.stuff, 0.0);
     let spot = stand.spot(own);
     let face = [
         [0.0, 0.20],
@@ -64,16 +44,10 @@ fn round_shield(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bo
 
 #[cfg(test)]
 mod tests {
-    use super::super::made::made;
-    use super::*;
-    use crate::stuff::Fabric;
+    use super::super::made::{Prop, lies};
 
     #[test]
     fn it_is_on_the_left() {
-        let metal = Fabric::METAL.dyed([0.5; 3]);
-        let goods = made(&Prop::round_shield(metal, metal));
-        let mesh = goods.by.values().next();
-        let all = mesh.map_or(&[][..], |mesh| &mesh.vertices);
-        assert!(!all.is_empty() && all.iter().all(|v| v.at[0] < 0.1));
+        assert!(lies(Prop::round_shield, |at| at[0] < 0.1));
     }
 }

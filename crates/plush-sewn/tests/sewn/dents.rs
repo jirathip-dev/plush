@@ -7,9 +7,9 @@ use plush_sewn::pattern::Build;
 use plush_sewn::{Fabric, Place, Sewn, Surface};
 use plushspec::{PlushSpecError, SoftFrame, SoftLate, SoftMotion, SoftPlace};
 
-use super::follows::{cast, dented};
+use super::follows::{cast, dented, pushed};
 use super::pressed::SECONDS;
-use super::{idle, plain};
+use super::{idle, needed, plain};
 
 const DEEP: f32 = 0.03;
 
@@ -41,12 +41,8 @@ fn everywhere(tall: f32, places: &[Named]) -> SoftMotion {
         on,
         by: by.to_array(),
     });
-    let dent = SoftFrame {
-        moved: moved.collect(),
-        ..SoftFrame::default()
-    };
     SoftMotion {
-        frames: vec![SoftFrame::default(), dent],
+        frames: vec![SoftFrame::default(), pushed(moved.collect())],
         ..dented(Vec3::ZERO, Vec3::Z, 0.12 * tall, 0.0)
     }
 }
@@ -113,11 +109,12 @@ fn dent(name: &str, toy: &Sewn, near: bool) -> usize {
 
 /// What `own` makes of each of `all`, side by side. One that fails fails them all.
 pub fn beside<T: Send, O: Send>(
-    all: impl Iterator<Item = T>,
+    all: impl IntoIterator<Item = T>,
     own: impl Fn(T) -> O + Sync,
 ) -> Vec<O> {
     let own = &own;
     std::thread::scope(|scope| {
+        let all = all.into_iter();
         let all: Vec<_> = all.map(|one| scope.spawn(move || own(one))).collect();
         let told = all.into_iter().map(ScopedJoinHandle::join);
         told.map(|own| own.unwrap_or_else(|why| resume_unwind(why)))
@@ -144,8 +141,7 @@ fn every_named_place_is_touched_where_the_dented_skin_has_it() {
 fn a_very_fine_grain_loses_no_motion_on_either_side() {
     let toy = Sewn::new(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
     let grain = 1e-5;
-    let recorder = toy.recorder("fine", SECONDS, grain);
-    let mut recorder = recorder.unwrap_or_else(|e| unreachable!("{e}"));
+    let mut recorder = needed(toy.recorder("fine", SECONDS, grain));
     let palette = toy.palette(&idle(), &plain());
     let by = Vec3::new(0.01, 0.02, -0.01);
     let went: Vec<_> = recorder.places().map(|at| [at, at + by]).collect();

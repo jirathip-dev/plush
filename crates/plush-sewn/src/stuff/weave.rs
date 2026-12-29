@@ -59,7 +59,7 @@ pub struct Weave {
     pub far: bool,
 }
 
-/// What a surface is made of. Each kind is an associated constant in its own file: `Fabric::FELT`, `Fabric::KNIT`.
+/// What a surface is made of. Each kind is an associated constant: `Fabric::FELT`, `Fabric::KNIT`.
 #[derive(Clone, Copy, Debug)]
 pub struct Fabric(&'static Weave);
 

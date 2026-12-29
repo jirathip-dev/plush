@@ -1,10 +1,8 @@
+use super::Checked;
 use super::schemas::{json, validate};
-use super::soft_doors::taken as by_every_way;
+use super::soft_doors::{taken as by_every_way, with};
 use plushspec::{PlushSpecError, SoftMotion};
 use serde_json::Value;
-use std::error::Error;
-
-type Checked = Result<(), Box<dyn Error>>;
 
 const SHARES: [&str; 2] = ["/frames/1/marks/0/pressed", "/frames/1/marks/1/wet"];
 const SIZES: [&str; 2] = ["/seconds", "/grain"];
@@ -19,9 +17,7 @@ const WAYS: [&str; 6] = [
 ];
 
 fn judged(at: &str, told: &str, taken: bool) -> Checked {
-    let mut doc = json("fixtures/neutral-press.motion.json")?;
-    *doc.pointer_mut(at).ok_or(at)? = "here".into();
-    let text = doc.to_string().replacen("\"here\"", told, 1);
+    let text = with(at, told)?;
     let doc: Value = serde_json::from_str(&text)?;
     let schema = json("schemas/motion.schema.json")?;
     let by_schema = validate(&schema, &doc).is_ok();

@@ -25,9 +25,17 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 
+use plush_loom::{Face, Look};
 use plushspec::{Plush, PlushOutfit, PlushRigPose, pose_library};
 
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
+
+fn faced(face: Face) -> Look {
+    Look {
+        face,
+        ..Look::default()
+    }
+}
 
 fn read(name: &str) -> Result<String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../spec/fixtures");

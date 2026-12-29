@@ -4,7 +4,7 @@ use plush_sewn::{Bent, Fabric, Follower, Sewn};
 use plushspec::{SoftFrame, SoftLate, SoftMark, SoftMotion, SoftPlace};
 
 use super::pressed::SECONDS;
-use super::{idle, plain};
+use super::{idle, needed, plain};
 
 const SHARE: f32 = 0.002;
 
@@ -18,8 +18,7 @@ type Colours = Vec<[f32; 3]>;
 impl Seen {
     fn new() -> Self {
         let toy = Sewn::new(&Build::default().pattern(Fabric::LAMBSWOOL.dyed([0.8, 0.5, 0.3])));
-        let motion = SoftMotion::new("vast", SECONDS, 0.1);
-        let motion = motion.unwrap_or_else(|e| unreachable!("{e}"));
+        let motion = needed(SoftMotion::new("vast", SECONDS, 0.1));
         let follower = toy.follower(&motion, true);
         Self { toy, follower }
     }
@@ -33,8 +32,7 @@ impl Seen {
     }
 
     fn film(&self, marks: Vec<SoftMark>) -> (Vec<[f32; 4]>, Colours) {
-        let grown = self.follower.fibres(&self.toy, &self.bent(marks), SHARE);
-        let grown = grown.unwrap_or_else(|e| unreachable!("{e}"));
+        let grown = needed(self.follower.fibres(&self.toy, &self.bent(marks), SHARE));
         let points = grown.iter().flat_map(|own| own.points.iter().copied());
         let colours = grown.iter().flat_map(|own| own.colours.iter().copied());
         (points.collect(), colours.collect())
@@ -128,8 +126,7 @@ fn whatever_finite_way_a_place_went_the_record_can_be_written_and_read() {
     let palette = toy.palette(&idle(), &plain());
     for far in [0.01, 1e10, 1e33, 1e34, 1e38, f32::MAX] {
         for side in [1.0, -1.0] {
-            let recorder = toy.recorder("far", SECONDS, 0.2 * toy.height());
-            let mut recorder = recorder.unwrap_or_else(|e| unreachable!("{e}"));
+            let mut recorder = needed(toy.recorder("far", SECONDS, 0.2 * toy.height()));
             let to = Vec3::splat(far * side);
             for free in [Vec3::ZERO, -to] {
                 let went = vec![[free, to]; recorder.places().count()];
@@ -150,8 +147,7 @@ fn whatever_finite_way_a_place_went_the_record_can_be_written_and_read() {
 #[test]
 fn a_mark_out_of_its_range_does_not_spoil_the_record() {
     let toy = Seen::new().toy;
-    let recorder = toy.recorder("marked", SECONDS, 0.2 * toy.height());
-    let mut recorder = recorder.unwrap_or_else(|e| unreachable!("{e}"));
+    let mut recorder = needed(toy.recorder("marked", SECONDS, 0.2 * toy.height()));
     for (pressed, wet) in [(3.0, -1.0), (f32::NAN, 0.5), (0.5, f32::MAX)] {
         recorder
             .marks

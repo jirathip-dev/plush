@@ -8,7 +8,8 @@ use crate::cloth::{Drape, Garment, ROWS, columns};
 use crate::count::float;
 use crate::doll::{COARSE, Cover, Doll};
 use crate::face::FACE;
-use crate::form::joints::{BODY, JAW, Link, RUNGS};
+use crate::form::joints::{BODY, JAW, RUNGS};
+use crate::form::weigh::pulls;
 use crate::hard::Prop;
 use crate::needle::goods::{Goods, SewnMesh};
 use crate::pattern::{Bone, Pattern};
@@ -149,8 +150,8 @@ impl Sewing {
 fn chews(meshes: &[SewnMesh], doll: &Doll) -> bool {
     let pivot = doll.rest.origin(Bone::Jaw, false);
     let least = SEEN * doll.top() / JAW;
-    let turn = |joint: u8| {
-        let own = |rung: &usize| Link::Jaw.rung(false, *rung) == usize::from(joint);
+    let turn = |slot: usize| {
+        let own = |rung: &usize| Bone::Jaw.rung(false, *rung) == slot;
         let rung = (1..=RUNGS).find(own).unwrap_or(0);
         float(rung) / float(RUNGS)
     };
@@ -158,8 +159,7 @@ fn chews(meshes: &[SewnMesh], doll: &Doll) -> bool {
         .iter()
         .flat_map(|mesh| mesh.vertices.iter().zip(&mesh.skins));
     corners.any(|(vertex, skin)| {
-        let pulls = skin.joints.into_iter().zip(skin.weights);
-        let share: f32 = pulls.map(|(joint, weight)| turn(joint) * weight).sum();
+        let share: f32 = pulls(skin).map(|(slot, by)| turn(slot) * by).sum();
         let off = Vec3::from(vertex.at) - pivot;
         share > 0.0 && share * off.with_x(0.0).length() > least
     })

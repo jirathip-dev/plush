@@ -1,8 +1,10 @@
 use plushspec::PlushRigPose;
 
+use crate::face;
 use crate::gesture::ease;
 use crate::ground::{Ankle, Posture, sole};
 use crate::reaction_keys::{DEFEAT, DODGE, DOWN, GET_UP, KNOCKDOWN, Key, Place, STAGGER};
+use crate::talk::part;
 use crate::{BodyShape, Cue, Foot, Mark};
 
 /// Whole-body motion over a host's pose that keeps the feet and hips on the ground and leaves the face alone.
@@ -62,11 +64,7 @@ impl Reaction {
     /// Samples the motion on `base`, clamping progress to [0, 1]; a base that already lies returns unchanged.
     #[must_use]
     pub fn sample(self, shape: &BodyShape, base: &PlushRigPose, progress: f32) -> PlushRigPose {
-        let t = if progress.is_finite() {
-            progress.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+        let t = face::part(progress);
         let leaves_base = !matches!(self, Self::Downed | Self::GetUp);
         let returns = matches!(self, Self::Dodge | Self::Stagger | Self::GetUp);
         if base.lie.0 || (leaves_base && t <= 0.0) || (returns && t >= 1.0) {
@@ -82,21 +80,24 @@ impl Reaction {
         for key in self.keys() {
             let to = key.posture(shape, &stand);
             if t < key.at {
-                let part = (t - from.0) / (key.at - from.0);
-                let weight = if key.falls { part * part } else { ease(part) };
+                let through = (t - from.0) / (key.at - from.0);
+                let weight = if key.falls {
+                    through * through
+                } else {
+                    ease(through)
+                };
                 return from.1.toward(&to, weight).grounded(shape);
             }
             from = (key.at, to);
         }
         let mut last = from.1;
         if returns {
-            let part = (t - from.0) / (1.0 - from.0);
-            last = last.toward(&stand, ease(part));
+            let through = (t - from.0) / (1.0 - from.0);
+            last = last.toward(&stand, ease(through));
         } else if matches!(self, Self::Downed) {
             let breath = 0.5 - 0.5 * (t * std::f32::consts::TAU).cos();
             last.pose.head[0] -= 3.0 * breath;
-            last.pose.arm_l[1] -= 2.0 * breath;
-            last.pose.arm_r[1] += 2.0 * breath;
+            part(&mut last.pose, 2.0 * breath);
         }
         last.grounded(shape)
     }
@@ -132,7 +133,7 @@ impl Key {
 
 fn place(shape: &BodyShape, stand: Ankle, place: Place, side: f32) -> Ankle {
     let rig = &shape.rig;
-    let length = rig.knee[1].hypot(rig.knee[2]) + rig.ankle[1].hypot(rig.ankle[2]);
+    let length = shape.leg_length();
     let mut ankle = stand;
     match place {
         Place::Back(by) => ankle.at.z -= by * length,

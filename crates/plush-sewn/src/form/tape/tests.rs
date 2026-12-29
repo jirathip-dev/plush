@@ -1,4 +1,5 @@
 use super::*;
+use crate::count::tests::{near as close, velvet};
 use crate::form::joints::Frames;
 use crate::pattern::Build;
 use crate::stuff::Fabric;
@@ -8,10 +9,6 @@ mod property_tape;
 mod sizes;
 
 const ROUND: f32 = 0.05;
-
-fn close(a: f32, b: f32) -> bool {
-    (a - b).abs() < 1e-5
-}
 
 fn body(build: Build) -> Pattern {
     build.pattern(Fabric::VELVET.dyed([0.5; 3]))
@@ -28,9 +25,15 @@ fn beads() -> Pattern {
     let pattern = Pattern {
         pieces,
         ear: Vec3::new(0.3, 0.3, 0.0),
-        ..body(Build::default())
+        ..velvet()
     };
     pattern.with([far.loose(Fabric::FELT.dyed([0.5; 3]))])
+}
+
+fn eased(share: f32, bent: &mut usize) -> f32 {
+    *bent += usize::from(share > 0.0 && share < 1.0);
+    let share = share.clamp(0.0, 1.0);
+    share * share * (3.0 - 2.0 * share)
 }
 
 struct Beads {
@@ -71,7 +74,7 @@ impl Beads {
 
 #[test]
 fn a_tape_measures_the_default_body_where_its_build_puts_it() {
-    let pattern = body(Build::default());
+    let pattern = velvet();
     let field = field(&pattern);
     let tape = Tape::new(&pattern, &field);
     let bottom = 0.085 + 0.30 - 0.13 * 0.9;
@@ -136,10 +139,8 @@ fn cloth_thins_in_the_armpit_below_the_shoulder_alone() {
             ));
             continue;
         }
-        let share = ((near(p) - 0.04) / 0.16).clamp(0.0, 1.0);
-        let wanted = 0.12 + 0.88 * share * share * (3.0 - 2.0 * share);
-        assert!(close(fit.pit(p), wanted), "{t}");
-        bent += usize::from(share > 0.0 && share < 1.0);
+        let share = eased((near(p) - 0.04) / 0.16, &mut bent);
+        assert!(close(fit.pit(p), 0.12 + 0.88 * share), "{t}");
     }
     assert!(bent > 2, "no point lay in the soft part of the pit");
     let shoulder = own.between(Bone::Hips, Bone::Arm, 1.0);
@@ -160,10 +161,8 @@ fn cloth_is_cropped_towards_the_ears() {
     for t in (0..=200_u16).map(|i| f32::from(i) / 200.0) {
         let p = own.between(Bone::Head, Bone::Ear, t);
         let off = own.off(p, &[Bone::Ear]) - own.off(p, &[Bone::Head, Bone::Jaw]);
-        let share = ((off / own.tape.unit + 0.02) / 0.06).clamp(0.0, 1.0);
-        let wanted = 0.42 + 0.58 * share * share * (3.0 - 2.0 * share);
-        assert!(close(fit.cropped(p), wanted), "{t}");
-        bent += usize::from(share > 0.0 && share < 1.0);
+        let share = eased((off / own.tape.unit + 0.02) / 0.06, &mut bent);
+        assert!(close(fit.cropped(p), 0.42 + 0.58 * share), "{t}");
     }
     assert!(bent > 3, "no point lay between the ear and the head");
 }
@@ -195,10 +194,8 @@ fn a_sleeve_narrows_along_the_arm_and_at_its_end() {
     let mut bent = 0;
     for t in (0..=100_u16).map(|i| f32::from(i) / 100.0) {
         let p = own.between(Bone::Hips, Bone::Fore, t);
-        let share = ((even(t) + 0.02) / 0.07).clamp(0.0, 1.0);
-        let wanted = 1.0 - 0.2 * share * share * (3.0 - 2.0 * share);
-        assert!(close(fit.snug(p, 0.0), wanted), "{t}");
-        bent += usize::from(share > 0.0 && share < 1.0);
+        let share = eased((even(t) + 0.02) / 0.07, &mut bent);
+        assert!(close(fit.snug(p, 0.0), 1.0 - 0.2 * share), "{t}");
     }
     assert!(bent > 1, "no point lay between the arm and the body");
 }
@@ -228,7 +225,7 @@ fn nothing_is_snug_above_the_shoulder() {
 
 #[test]
 fn a_sole_is_the_bottom_of_the_foot_on_both_sides() {
-    let mut pattern = body(Build::default());
+    let mut pattern = velvet();
     let foot = |piece: &&mut Piece| piece.bone == Bone::Foot;
     for piece in pattern.pieces.iter_mut().filter(foot) {
         piece.at.y = 0.03;

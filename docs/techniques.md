@@ -1,4 +1,4 @@
-> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, the xcframework build script) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-wgsl`, `plush-animalese`, `plush-loom`).
+> **Amendment (2026-12-19 — Pure Rust + `wgpu`):** `plush-msl`, `plush-ffi`, and the Swift/Metal `PlushKit` (`Sources/`, `Tests/`, `Package.swift`, the xcframework build script) have been retired and removed (`a397b6812`). `plush` is now pure Rust + `wgpu` (`plushspec`, `plush-animalese`, `plush-loom`). On 2026-12-29 the WGSL writer crate, `wgsl-writer` below, was removed too (#138).
 
 # Rendering techniques
 
@@ -16,7 +16,7 @@ A recipe is maths, not a model file. The stage runs that maths twice:
 The scene's props behind the character are ray-marched, and they write depth so the mesh sits among them.
 
 ```
-recipe (JSON) ──► resolved body ──► WGSL ──► Metal            (plush-wgsl, plush-msl)
+recipe (JSON) ──► resolved body ──► WGSL ──► Metal            (wgsl-writer, plush-msl)
                                                   │
               load time ──────────────────────────┤
                  sample rest-pose body on a 64×80×64 grid      (sampleRestBodySDF)
@@ -37,7 +37,7 @@ recipe (JSON) ──► resolved body ──► WGSL ──► Metal            
 
 ### Body sampling
 
-`plush-wgsl` writes `plush_coarse`: the body without the fleece (Worley) displacement, so the mesh is
+`wgsl-writer` writes `plush_coarse`: the body without the fleece (Worley) displacement, so the mesh is
 the smooth plush underneath the fur. It also reports which material won, so worn parts such as shoes join the mesh but grow no fur. A compute kernel evaluates it
 in the rest pose over a 64×80×64 grid sized from the skeleton's points plus padding.
 
@@ -181,7 +181,7 @@ re-implements the steps. What carries over:
 | Step | Shared as | Port effort |
 |---|---|---|
 | Recipe, body language, rig, poses, walk | `plushspec`, the Rust core; Swift reads it through the bindings | none |
-| Body sampling | `Plush::sample` on a grid, or the WGSL from `plush-wgsl` | small |
+| Body sampling | `Plush::sample` on a grid, or the WGSL from `wgsl-writer` | small |
 | Surface Nets | ~100 lines of plain loops | small |
 | Face anchors | ~120 lines of plain maths | small |
 | Per-vertex bake | the table above | medium |

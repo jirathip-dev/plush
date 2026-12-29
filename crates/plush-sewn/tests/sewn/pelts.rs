@@ -1,4 +1,4 @@
-use loom_render::{Root, Vec3, Vertex};
+use loom_render::{Coat, Root, Vec3, Vertex};
 use plush_sewn::fleece::POINTS;
 use plush_sewn::stuff::{Pile, Weave};
 use plush_sewn::{Fabric, Fibres, Hard, Pelt, Wool};
@@ -66,7 +66,17 @@ fn strands(fibres: &Fibres) -> impl Iterator<Item = (Vec3, &[[f32; 4]])> {
     })
 }
 
-fn mean(colours: impl Iterator<Item = [f32; 3]>) -> Vec3 {
+pub fn rooted(coat: Option<&(Coat, Vec<Root>)>) -> impl Iterator<Item = (&Coat, &Root)> {
+    let all = coat.into_iter();
+    all.flat_map(|(coat, roots)| roots.iter().map(move |root| (coat, root)))
+}
+
+pub fn light(root: &Root) -> [f32; 3] {
+    let [r, g, b, _] = root.colour.map(|c| f32::from(c) / 255.0);
+    [r, g, b]
+}
+
+pub fn mean(colours: impl Iterator<Item = [f32; 3]>) -> Vec3 {
     let (sum, count) = colours.fold((Vec3::ZERO, 0.0), |(sum, count), colour| {
         (sum + Vec3::from(colour), count + 1.0)
     });
@@ -93,10 +103,7 @@ fn a_straight_live_fibre_keeps_its_whole_length_clear() {
     let hard = lid(height);
     let coat = skin.pelt(&hard).coat(Fabric::new(&BRISTLE), true);
     let mut seen = 0;
-    for (coat, root) in coat
-        .iter()
-        .flat_map(|(coat, roots)| roots.iter().map(move |root| (coat, root)))
-    {
+    for (coat, root) in rooted(coat.as_ref()) {
         let gap = height - coat.length * root.length;
         assert!((0.010..0.012).contains(&gap), "{gap} from the part");
         seen += 1;
@@ -159,7 +166,7 @@ fn a_live_fibre_keeps_clear_or_three_quarters_of_its_own_distance() {
         let coat = skin.pelt(&hard).coat(Fabric::LAMBSWOOL, true);
         let most = (height * 0.25).max(height - clear);
         let mut roots = 0;
-        for (coat, root) in coat.iter().flat_map(|(c, r)| r.iter().map(move |r| (c, r))) {
+        for (coat, root) in rooted(coat.as_ref()) {
             let long = 0.8 * coat.length * root.length;
             assert!(long <= most + 1e-6, "{long} long, {height} off");
             roots += 1;
@@ -257,10 +264,7 @@ fn a_dye_is_the_same_in_a_film_and_live() {
         for dye in dyes {
             let skin = Swatch::new(0.3, dye, 1.0);
             let coat = skin.pelt(&Hard::default()).coat(fabric, true);
-            let live = coat.iter().flat_map(|(_, roots)| roots).map(|root| {
-                let [r, g, b, _] = root.colour.map(|c| f32::from(c) / 255.0);
-                [r, g, b]
-            });
+            let live = coat.iter().flat_map(|(_, roots)| roots).map(light);
             let wool = fabric.weave().wool.unwrap_or(Wool::LAMBSWOOL);
             let film = skin.fibres(&wool);
             let (film, live) = (mean(film.colours.iter().copied()), mean(live));

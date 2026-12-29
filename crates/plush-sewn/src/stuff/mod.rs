@@ -1,17 +1,5 @@
-mod boiled;
-mod cloth;
-mod corduroy;
-mod felt;
-mod gloss;
-mod knit;
-mod lambswool;
-mod leather;
-mod metal;
+mod fabrics;
 mod palette;
-mod shaggy;
-mod tin;
-mod velvet;
-mod vinyl;
 mod weave;
 mod wool;
 

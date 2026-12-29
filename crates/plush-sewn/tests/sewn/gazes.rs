@@ -1,9 +1,9 @@
 use loom_render::{Mat4, Vec3};
-use plush_loom::{Control, Expression, Face, Gaze, Look, Sides};
+use plush_loom::{Control, Expression, Face, Gaze, Sides};
 use plushspec::PlushRigPose;
 
 use super::acted::{CAST, apart, most, only};
-use super::{idle, plain};
+use super::{faced, idle};
 
 #[test]
 fn both_eyes_look_at_a_point_wherever_the_toy_stands() {
@@ -57,10 +57,7 @@ fn eyes_look_ahead_and_not_at_each_other_as_a_point_passes_behind() {
     };
     for toy in CAST.iter() {
         let tall = toy.sewn.height();
-        let drawn = |face: Face| {
-            let look = Look { face, ..plain() };
-            toy.face.posed(&toy.sewn.palette(&upright, &look)).at
-        };
+        let drawn = |face: Face| toy.face.posed(&toy.sewn.palette(&upright, &faced(face))).at;
         let shows = |x: f32, z: f32| {
             let at = Vec3::new(x * tall, toy.sewn.eye_height(), z * tall);
             drawn(Face::default().looking(Gaze { at, pull: 1.0 }))
@@ -95,10 +92,7 @@ fn eyes_lead_and_come_back_to_the_middle_as_the_head_follows() {
         let gaze = Gaze::at(point, &Mat4::IDENTITY);
         let aside = |follow: f32| {
             let pose = gaze.followed(&toy.pattern.rig, &idle(), follow);
-            let at = |face: Face| {
-                let look = Look { face, ..plain() };
-                toy.face.posed(&toy.sewn.palette(&pose, &look)).at
-            };
+            let at = |face: Face| toy.face.posed(&toy.sewn.palette(&pose, &faced(face))).at;
             let (rest, now) = (at(Face::default()), at(Face::default().looking(gaze)));
             most(&apart(&rest, &now, toy.sewn.height()))
         };

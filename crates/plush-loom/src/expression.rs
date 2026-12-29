@@ -28,93 +28,33 @@ pub enum Expression {
 
 impl Expression {
     pub(crate) fn still(self) -> PlushRigPose {
-        let name = match self {
-            Self::Neutral => "expression.neutral",
-            Self::Focused => "expression.focused",
-            Self::Happy => "expression.happy",
-            Self::Alert => "expression.alert",
-            Self::Tired => "expression.tired",
-            Self::Strain => "expression.strain",
-            Self::Sleepy => "expression.sleepy",
-            Self::Sad => "expression.sad",
-            Self::Angry => "expression.angry",
-            Self::Surprised => "expression.surprised",
-        };
-        LIBRARY.get(name).cloned().unwrap_or_default()
+        let name = format!("expression.{self:?}").to_lowercase();
+        LIBRARY.get(&name).cloned().unwrap_or_default()
     }
 
     /// The preset as a setting of the face's controls.
     #[must_use]
     pub fn face(self) -> Face {
-        let both = Sides::both;
-        let rest = Face::default();
-        match self {
-            Self::Neutral => rest,
-            Self::Focused => Face {
-                wide: both(-0.32),
-                knit: both(0.366_667),
-                ..rest
-            },
-            Self::Happy => Face {
-                squint: both(0.48),
-                raise: both(0.3),
-                open: 1.0,
-                smile: both(0.5),
-                ..rest
-            },
-            Self::Alert => Face {
-                wide: both(0.466_667),
-                raise: both(0.4),
-                open: 1.0,
-                smile: both(0.5),
-                ..rest
-            },
-            Self::Tired => Face {
-                wide: both(-0.42),
-                raise: both(0.266_667),
-                ..rest
-            },
-            Self::Strain => Face {
-                wide: both(-0.55),
-                knit: both(0.566_667),
-                open: 1.0,
-                ..rest
-            },
-            Self::Sleepy => Face {
-                wide: both(-0.78),
-                raise: both(0.2),
-                ..rest
-            },
-            Self::Sad | Self::Angry | Self::Surprised => self.mood(),
-        }
-    }
-
-    fn mood(self) -> Face {
-        let both = Sides::both;
-        let rest = Face::default();
-        match self {
-            Self::Sad => Face {
-                wide: both(-0.22),
-                raise: both(0.1),
-                knit: both(-0.6),
-                smile: both(-0.9),
-                ..rest
-            },
-            Self::Angry => Face {
-                wide: both(-0.24),
-                squint: both(0.2),
-                knit: both(0.55),
-                smile: both(-0.75),
-                ..rest
-            },
-            Self::Surprised => Face {
-                wide: both(0.9),
-                raise: both(0.8),
-                open: 0.7,
-                smile: both(-0.45),
-                ..rest
-            },
-            _ => rest,
+        let [wide, squint, raise, knit, open, smile] = match self {
+            Self::Neutral => [0.0; 6],
+            Self::Focused => [-0.32, 0.0, 0.0, 0.366_667, 0.0, 0.0],
+            Self::Happy => [0.0, 0.48, 0.3, 0.0, 1.0, 0.5],
+            Self::Alert => [0.466_667, 0.0, 0.4, 0.0, 1.0, 0.5],
+            Self::Tired => [-0.42, 0.0, 0.266_667, 0.0, 0.0, 0.0],
+            Self::Strain => [-0.55, 0.0, 0.0, 0.566_667, 1.0, 0.0],
+            Self::Sleepy => [-0.78, 0.0, 0.2, 0.0, 0.0, 0.0],
+            Self::Sad => [-0.22, 0.0, 0.1, -0.6, 0.0, -0.9],
+            Self::Angry => [-0.24, 0.2, 0.0, 0.55, 0.0, -0.75],
+            Self::Surprised => [0.9, 0.0, 0.8, 0.0, 0.7, -0.45],
+        };
+        Face {
+            wide: Sides::both(wide),
+            squint: Sides::both(squint),
+            raise: Sides::both(raise),
+            knit: Sides::both(knit),
+            open,
+            smile: Sides::both(smile),
+            ..Face::default()
         }
     }
 }
@@ -132,24 +72,11 @@ pub enum Activity {
     Sleep,
 }
 
-impl Activity {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Idle => "activity.idle",
-            Self::Walk => "activity.walk",
-            Self::Carry => "activity.carry",
-            Self::Work => "activity.work",
-            Self::Celebrate => "activity.celebrate",
-            Self::Rest => "activity.rest",
-            Self::Sleep => "activity.sleep",
-        }
-    }
-}
-
 /// The neutral library's cycle of `activity` at `phase` radians; its own eyes or open mouth win over `expression`.
 #[must_use]
 pub fn activity_pose(activity: Activity, expression: Expression, phase: f32) -> PlushRigPose {
-    let mut pose = cycle(&LIBRARY, activity.name(), phase).unwrap_or_default();
+    let name = format!("activity.{activity:?}").to_lowercase();
+    let mut pose = cycle(&LIBRARY, &name, phase).unwrap_or_default();
     let face = expression.still();
     if pose.eyes == "open" {
         pose.eyes = face.eyes;

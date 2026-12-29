@@ -1,82 +1,38 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-fn stand_view() -> f32 {
-    30.0
-}
-
-fn stand_splay() -> f32 {
-    22.0
-}
-
-fn stand_arm_l() -> [f32; 2] {
-    [-52.0, -14.0]
-}
-
-fn stand_arm_r() -> [f32; 2] {
-    [-52.0, 14.0]
-}
-
 /// A pose's on/off switch (`tongue`, `mouth`, `chalky`, `lie`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Flag(pub bool);
 
-fn open_eyes() -> String {
-    "open".into()
-}
-
 /// One pose of the rig in degrees (BODY.md §2); a missing field keeps the stand's value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct PlushRigPose {
-    #[serde(default)]
     pub label: String,
-    #[serde(default = "stand_view")]
     pub view: f32,
-    #[serde(default)]
     pub y: f32,
-    #[serde(default)]
     pub lean: f32,
-    #[serde(default)]
     pub roll: f32,
-    #[serde(default = "stand_splay")]
     pub splay: f32,
-    #[serde(default)]
     pub head: [f32; 3],
-    #[serde(default = "stand_arm_l", rename = "armL")]
     pub arm_l: [f32; 2],
-    #[serde(default = "stand_arm_r", rename = "armR")]
     pub arm_r: [f32; 2],
-    #[serde(default, rename = "legL")]
     pub leg_l: [f32; 2],
-    #[serde(default, rename = "legR")]
     pub leg_r: [f32; 2],
-    #[serde(default, rename = "ankleL")]
     pub ankle_l: f32,
-    #[serde(default, rename = "ankleR")]
     pub ankle_r: f32,
-    #[serde(default)]
     pub tail: f32,
-    #[serde(default, rename = "elbowL")]
     pub elbow_l: f32,
-    #[serde(default, rename = "elbowR")]
     pub elbow_r: f32,
-    #[serde(default, rename = "kneeL")]
     pub knee_l: f32,
-    #[serde(default, rename = "kneeR")]
     pub knee_r: f32,
-    #[serde(default)]
     pub squash: f32,
-    #[serde(default = "open_eyes")]
     pub eyes: String,
-    #[serde(default)]
     pub tongue: Flag,
-    #[serde(default)]
     pub mouth: Flag,
-    #[serde(default)]
     pub chalky: Flag,
-    #[serde(default)]
     pub lie: Flag,
 }
 
@@ -84,14 +40,14 @@ impl Default for PlushRigPose {
     fn default() -> Self {
         Self {
             label: String::new(),
-            view: stand_view(),
+            view: 30.0,
             y: 0.0,
             lean: 0.0,
             roll: 0.0,
-            splay: stand_splay(),
+            splay: 22.0,
             head: [0.0; 3],
-            arm_l: stand_arm_l(),
-            arm_r: stand_arm_r(),
+            arm_l: [-52.0, -14.0],
+            arm_r: [-52.0, 14.0],
             leg_l: [0.0; 2],
             leg_r: [0.0; 2],
             ankle_l: 0.0,
@@ -102,12 +58,30 @@ impl Default for PlushRigPose {
             knee_l: 0.0,
             knee_r: 0.0,
             squash: 0.0,
-            eyes: open_eyes(),
+            eyes: "open".into(),
             tongue: Flag(false),
             mouth: Flag(false),
             chalky: Flag(false),
             lie: Flag(false),
         }
+    }
+}
+
+impl PlushRigPose {
+    /// Every number of the pose: the body, head, left limbs, right limbs and tail, then the view, splay and squash.
+    #[rustfmt::skip]
+    pub fn numbers_mut(&mut self) -> [&mut f32; 24] {
+        let Self {
+            y, lean, roll, head: [nod, turn, tilt],
+            arm_l: [swing_l, out_l], elbow_l, leg_l: [kick_l, wide_l], knee_l, ankle_l,
+            arm_r: [swing_r, out_r], elbow_r, leg_r: [kick_r, wide_r], knee_r, ankle_r,
+            tail, view, splay, squash, ..
+        } = self;
+        [
+            y, lean, roll, nod, turn, tilt, swing_l, out_l, elbow_l, kick_l, wide_l, knee_l,
+            ankle_l, swing_r, out_r, elbow_r, kick_r, wide_r, knee_r, ankle_r, tail, view, splay,
+            squash,
+        ]
     }
 }
 
@@ -154,30 +128,16 @@ pub fn cycle(
     Some(pose)
 }
 
-fn shift(pose: &mut PlushRigPose, from: &PlushRigPose, to: &PlushRigPose, t: f32) {
-    let add = |x: &mut f32, a: f32, b: f32| *x += (b - a) * t;
-    add(&mut pose.view, from.view, to.view);
-    add(&mut pose.y, from.y, to.y);
-    add(&mut pose.lean, from.lean, to.lean);
-    add(&mut pose.roll, from.roll, to.roll);
-    add(&mut pose.splay, from.splay, to.splay);
-    for ((x, a), b) in pose.head.iter_mut().zip(from.head).zip(to.head) {
-        add(x, a, b);
-    }
-    let pair = |x: &mut [f32; 2], a: [f32; 2], b: [f32; 2]| {
-        add(&mut x[0], a[0], b[0]);
-        add(&mut x[1], a[1], b[1]);
+macro_rules! shifted {
+    ($pose:ident, $from:ident, $to:ident, $t:ident: $($of:ident $([$n:literal])?)*) => {
+        $($pose.$of $([$n])? += ($to.$of $([$n])? - $from.$of $([$n])?) * $t;)*
     };
-    pair(&mut pose.arm_l, from.arm_l, to.arm_l);
-    pair(&mut pose.arm_r, from.arm_r, to.arm_r);
-    pair(&mut pose.leg_l, from.leg_l, to.leg_l);
-    pair(&mut pose.leg_r, from.leg_r, to.leg_r);
-    add(&mut pose.ankle_l, from.ankle_l, to.ankle_l);
-    add(&mut pose.ankle_r, from.ankle_r, to.ankle_r);
-    add(&mut pose.tail, from.tail, to.tail);
-    add(&mut pose.elbow_l, from.elbow_l, to.elbow_l);
-    add(&mut pose.elbow_r, from.elbow_r, to.elbow_r);
-    add(&mut pose.knee_l, from.knee_l, to.knee_l);
-    add(&mut pose.knee_r, from.knee_r, to.knee_r);
-    add(&mut pose.squash, from.squash, to.squash);
+}
+
+fn shift(pose: &mut PlushRigPose, from: &PlushRigPose, to: &PlushRigPose, t: f32) {
+    shifted! { pose, from, to, t:
+        view y lean roll splay squash tail head[0] head[1] head[2]
+        arm_l[0] arm_l[1] arm_r[0] arm_r[1] elbow_l elbow_r
+        leg_l[0] leg_l[1] leg_r[0] leg_r[1] knee_l knee_r ankle_l ankle_r
+    }
 }

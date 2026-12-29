@@ -199,12 +199,12 @@ impl Doll {
                     || over.iter().any(|other| other.tucks(&fit, *at))
             };
             for run in path.split(gone).filter(|run| run.len() > 2) {
-                Kit {
-                    goods: &mut *goods,
-                    stuff: garment.trim.unwrap_or(garment.stuff),
-                    nap: 0.6,
-                }
-                .hem(run, line.closed && run.len() == path.len(), round, skin);
+                Kit::of(goods, garment.trim.unwrap_or(garment.stuff), 0.6).hem(
+                    run,
+                    line.closed && run.len() == path.len(),
+                    round,
+                    skin,
+                );
             }
         }
     }

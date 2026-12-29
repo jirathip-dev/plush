@@ -92,31 +92,26 @@ impl Talk {
                 pose.arm_l[1] -= 12.0;
             }
             Self::Explain => {
-                (pose.arm_l, pose.arm_r) = ([-60.0, -26.0], [-60.0, 26.0]);
-                (pose.elbow_l, pose.elbow_r) = (38.0, 38.0);
+                arms(pose, [-60.0, 26.0], 38.0);
                 pose.lean += 4.0;
             }
             Self::Refuse => {
-                (pose.arm_l, pose.arm_r) = ([-62.0, -14.0], [-62.0, 14.0]);
-                (pose.elbow_l, pose.elbow_r) = (30.0, 30.0);
+                arms(pose, [-62.0, 14.0], 30.0);
                 pose.head = [6.0, 0.0, 0.0];
                 pose.lean -= 6.0;
             }
             Self::Agree => {
                 pose.head = [6.0, 0.0, 0.0];
-                pose.arm_l[1] -= 12.0;
-                pose.arm_r[1] += 12.0;
+                part(pose, 12.0);
                 pose.lean += 5.0;
             }
             Self::Plead => {
-                (pose.arm_l, pose.arm_r) = ([-66.0, 6.0], [-66.0, -6.0]);
-                (pose.elbow_l, pose.elbow_r) = (40.0, 40.0);
+                arms(pose, [-66.0, -6.0], 40.0);
                 pose.head = [-12.0, 0.0, 8.0];
                 pose.lean += 12.0;
             }
             Self::Laugh => {
-                (pose.arm_l, pose.arm_r) = ([-48.0, -20.0], [-48.0, 20.0]);
-                (pose.elbow_l, pose.elbow_r) = (52.0, 52.0);
+                arms(pose, [-48.0, 20.0], 52.0);
                 pose.head = [-14.0, 0.0, 0.0];
                 pose.lean -= 8.0;
             }
@@ -141,8 +136,7 @@ impl Talk {
             }
             Self::Refuse => {
                 pose.head[1] += 24.0 * wave(3.0);
-                pose.arm_l[1] -= 7.0 * wave(3.0).abs();
-                pose.arm_r[1] += 7.0 * wave(3.0).abs();
+                part(pose, 7.0 * wave(3.0).abs());
             }
             Self::Agree => pose.head[0] += 13.0 * wave(3.0),
             Self::Plead => {
@@ -153,8 +147,7 @@ impl Talk {
             Self::Laugh => {
                 pose.lean += 3.0 * wave(5.0);
                 pose.head[0] += 6.0 * wave(5.0);
-                pose.arm_l[1] -= 4.0 * wave(5.0).abs();
-                pose.arm_r[1] += 4.0 * wave(5.0).abs();
+                part(pose, 4.0 * wave(5.0).abs());
             }
             Self::Think => {
                 pose.head[2] += 4.0 * wave(2.0);
@@ -162,6 +155,16 @@ impl Talk {
             }
         }
     }
+}
+
+fn arms(pose: &mut PlushRigPose, [swing, out]: [f32; 2], elbow: f32) {
+    (pose.arm_l, pose.arm_r) = ([swing, -out], [swing, out]);
+    (pose.elbow_l, pose.elbow_r) = (elbow, elbow);
+}
+
+pub(crate) fn part(pose: &mut PlushRigPose, by: f32) {
+    pose.arm_l[1] -= by;
+    pose.arm_r[1] += by;
 }
 
 fn envelope(progress: f32) -> f32 {

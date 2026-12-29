@@ -1,9 +1,8 @@
-use super::{assert_abs_close, assert_close, spec_root};
+use super::{Checked, assert_abs_close, assert_close, fixture};
 use plushspec::walk::Stance;
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::fs;
 
 #[derive(Deserialize)]
 pub(super) struct WalkFixture {
@@ -33,7 +32,7 @@ pub(super) struct Recorded {
     pub(super) step: usize,
     pub(super) origin: [f32; 3],
     pub(super) rotation: [[f32; 3]; 3],
-    pub(super) pose: serde_json::Value,
+    pub(super) pose: Value,
     pub(super) ears: f32,
     pub(super) speed: f32,
     pub(super) arrived: bool,
@@ -45,9 +44,9 @@ enum Tol {
     Fixed(f32),
 }
 
-fn close(got: &serde_json::Value, want: &serde_json::Value, tol: Tol, ik: f32, at: &str) {
+fn close(got: &Value, want: &Value, tol: Tol, ik: f32, at: &str) {
     match (got, want) {
-        (serde_json::Value::Object(g), serde_json::Value::Object(w)) => {
+        (Value::Object(g), Value::Object(w)) => {
             assert_eq!(g.len(), w.len(), "{at}");
             for (key, w) in w {
                 let field_tol = if matches!(key.as_str(), "legL" | "legR" | "kneeL" | "kneeR") {
@@ -58,14 +57,14 @@ fn close(got: &serde_json::Value, want: &serde_json::Value, tol: Tol, ik: f32, a
                 close(&g[key], w, field_tol, ik, &format!("{at}.{key}"));
             }
         }
-        (serde_json::Value::Array(g), serde_json::Value::Array(w)) => {
+        (Value::Array(g), Value::Array(w)) => {
             assert_eq!(g.len(), w.len(), "{at}");
             for (g, w) in g.iter().zip(w) {
                 close(g, w, tol, ik, at);
             }
         }
-        (serde_json::Value::Number(_), serde_json::Value::Number(_)) => {
-            let number = |v: &serde_json::Value| serde_json::from_value::<f32>(v.clone()).ok();
+        (Value::Number(_), Value::Number(_)) => {
+            let number = |v: &Value| serde_json::from_value::<f32>(v.clone()).ok();
             match (number(got), number(want), tol) {
                 (Some(g), Some(w), Tol::Scaled(t)) => assert_close(g, w, t, at),
                 (Some(g), Some(w), Tol::Fixed(t)) => assert_abs_close(g, w, t, at),
@@ -76,9 +75,8 @@ fn close(got: &serde_json::Value, want: &serde_json::Value, tol: Tol, ik: f32, a
     }
 }
 
-pub(super) fn read() -> Result<WalkFixture, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-conformance-v2.json"))?;
-    Ok(serde_json::from_str(&raw)?)
+pub(super) fn read() -> Checked<WalkFixture> {
+    fixture("walk-conformance-v2.json")
 }
 
 impl WalkFixture {
@@ -87,7 +85,7 @@ impl WalkFixture {
         name: &str,
         stances: &[Stance],
         want: &[Recorded],
-    ) -> Result<(), Box<dyn Error>> {
+    ) -> Checked {
         let (tol, ik) = (self.tolerance, self.ik_angle_tolerance);
         assert_eq!(stances.len() / self.every, want.len(), "{name}");
         for w in want {
@@ -115,17 +113,17 @@ impl WalkFixture {
 #[test]
 #[should_panic(expected = "pose.kneeR")]
 fn ik_angle_tolerance_does_not_scale_with_large_angles() {
-    let want = serde_json::json!({ "kneeR": 123.7_f32, "legL": [-100.7_f32, 0.0_f32] });
-    let within = serde_json::json!({ "kneeR": 123.704_f32, "legL": [-100.704_f32, 0.004_f32] });
+    let want = json!({ "kneeR": 123.7_f32, "legL": [-100.7_f32, 0.0_f32] });
+    let within = json!({ "kneeR": 123.704_f32, "legL": [-100.704_f32, 0.004_f32] });
     close(&within, &want, Tol::Scaled(1e-5), 0.005, "within");
-    let over = serde_json::json!({ "kneeR": 123.71_f32, "legL": [-100.7_f32, 0.0_f32] });
+    let over = json!({ "kneeR": 123.71_f32, "legL": [-100.7_f32, 0.0_f32] });
     close(&over, &want, Tol::Scaled(1e-5), 0.005, "pose");
 }
 
 #[test]
 #[should_panic(expected = "pose.legL")]
 fn ik_array_tolerance_does_not_scale_with_large_angles() {
-    let want = serde_json::json!({ "legL": [-100.7_f32, 0.0_f32] });
-    let got = serde_json::json!({ "legL": [-100.71_f32, 0.0_f32] });
+    let want = json!({ "legL": [-100.7_f32, 0.0_f32] });
+    let got = json!({ "legL": [-100.71_f32, 0.0_f32] });
     close(&got, &want, Tol::Scaled(1e-5), 0.005, "pose");
 }

@@ -105,46 +105,24 @@ pub struct PlushPrimitive {
 impl PlushPrimitive {
     /// Validates that all fields required by `self.kind` are present.
     pub fn validate(&self) -> Result<(), PlushSpecError> {
-        let req = |present: bool, field: &'static str| -> Result<(), PlushSpecError> {
-            if present {
-                Ok(())
-            } else {
-                Err(PlushSpecError::MissingPrimitiveField {
-                    id: self.id.clone(),
-                    field,
-                })
-            }
+        let center = ("center", self.center.is_some());
+        let (a, b) = (("a", self.a.is_some()), ("b", self.b.is_some()));
+        let (r, h) = (("r", self.r.is_some()), ("h", self.h.is_some()));
+        let (r1, r2) = (("r1", self.r1.is_some()), ("r2", self.r2.is_some()));
+        let needs: &[(&'static str, bool)] = match self.kind {
+            PrimitiveKind::Sphere => &[center, r],
+            PrimitiveKind::Ellipsoid => &[center, ("radii", self.radii.is_some())],
+            PrimitiveKind::RoundBox => &[center, ("half_extents", self.half_extents.is_some()), r],
+            PrimitiveKind::Capsule => &[a, b, r],
+            PrimitiveKind::RoundCone => &[a, b, r1, r2],
+            PrimitiveKind::Cylinder => &[center, r, h],
         };
-        match self.kind {
-            PrimitiveKind::Sphere => {
-                req(self.center.is_some(), "center")?;
-                req(self.r.is_some(), "r")
-            }
-            PrimitiveKind::Ellipsoid => {
-                req(self.center.is_some(), "center")?;
-                req(self.radii.is_some(), "radii")
-            }
-            PrimitiveKind::RoundBox => {
-                req(self.center.is_some(), "center")?;
-                req(self.half_extents.is_some(), "half_extents")?;
-                req(self.r.is_some(), "r")
-            }
-            PrimitiveKind::Capsule => {
-                req(self.a.is_some(), "a")?;
-                req(self.b.is_some(), "b")?;
-                req(self.r.is_some(), "r")
-            }
-            PrimitiveKind::RoundCone => {
-                req(self.a.is_some(), "a")?;
-                req(self.b.is_some(), "b")?;
-                req(self.r1.is_some(), "r1")?;
-                req(self.r2.is_some(), "r2")
-            }
-            PrimitiveKind::Cylinder => {
-                req(self.center.is_some(), "center")?;
-                req(self.r.is_some(), "r")?;
-                req(self.h.is_some(), "h")
-            }
+        match needs.iter().find(|(_, given)| !given) {
+            Some((field, _)) => Err(PlushSpecError::MissingPrimitiveField {
+                id: self.id.clone(),
+                field,
+            }),
+            None => Ok(()),
         }
     }
 }
@@ -186,18 +164,11 @@ impl PlushSpec {
         }
         let mut dressed = self.clone();
         dressed.body = self.body.merged(&outfit.body);
-        if let Some(chalk) = outfit.chalk {
-            dressed.chalk = chalk;
-        }
-        if let Some(c) = outfit.palette.shoe_upper {
-            dressed.palette.shoe_upper = c;
-        }
-        if let Some(c) = outfit.palette.shoe_sole {
-            dressed.palette.shoe_sole = c;
-        }
-        if let Some(c) = outfit.palette.shoe_accent {
-            dressed.palette.shoe_accent = c;
-        }
+        dressed.chalk = outfit.chalk.unwrap_or(self.chalk);
+        let (own, new) = (&mut dressed.palette, outfit.palette);
+        own.shoe_upper = new.shoe_upper.unwrap_or(own.shoe_upper);
+        own.shoe_sole = new.shoe_sole.unwrap_or(own.shoe_sole);
+        own.shoe_accent = new.shoe_accent.unwrap_or(own.shoe_accent);
         Ok(dressed)
     }
 }

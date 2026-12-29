@@ -1,11 +1,9 @@
 use super::kernels::emitting;
-use super::spec_root;
-use plushspec::body::typing::{BodyType, FUNCTIONS, base_env, function_result, infer, prop_env};
+use super::{Checked, tree};
+use plushspec::body::typing::{BodyType, base_env, function_result, infer, prop_env};
 use plushspec::{BodyError, Expr, Prop};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::fs;
 
 const FLOAT: BodyType = BodyType::Float;
 const VEC2: BodyType = BodyType::Vec2;
@@ -226,18 +224,7 @@ fn an_eye_reads_its_channels_by_name_and_refuses_one_of_another_type() -> Result
 }
 
 #[test]
-fn a_function_spells_its_wgsl_by_its_result_type() {
-    let spelled = |name: &str, ty| {
-        let row = FUNCTIONS.iter().find(|b| b.name == name);
-        row.map(|b| b.wgsl(ty))
-    };
-    assert_eq!(spelled("normalize", FLOAT), Some("($0 / abs($0))"));
-    assert_eq!(spelled("normalize", VEC3), Some("normalize($0)"));
-    assert_eq!(spelled("sqrt", FLOAT), Some("sqrt($0)"));
-}
-
-#[test]
-fn bodies_that_call_different_functions_differ() -> Result<(), Box<dyn Error>> {
+fn bodies_that_call_different_functions_differ() -> Checked {
     let calling = |f: &str| emitting(&format!("{f}(p, p)"));
     assert_eq!(calling("min")?, calling("min")?);
     assert_ne!(calling("min")?.body(), calling("max")?.body());
@@ -245,9 +232,8 @@ fn bodies_that_call_different_functions_differ() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn the_first_of_two_equal_parts_wins() -> Result<(), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-block.prop.json"))?;
-    let mut tree: Value = serde_json::from_str(&raw)?;
+fn the_first_of_two_equal_parts_wins() -> Checked {
+    let mut tree = tree("neutral-block.prop.json")?;
     let part = |m: &str, d: &str| json!({ "material": m, "d": d, "layer": 0.0 });
     let base = tree.pointer("/body/paint/wood").cloned().ok_or("wood")?;
     *tree.get_mut("body").ok_or("body")? = json!({

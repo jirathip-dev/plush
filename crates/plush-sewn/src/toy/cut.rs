@@ -5,13 +5,15 @@ use loom_render::{Coat, Mat4, Root, Skin, Vec3, Vertex};
 use super::dent::{Dent, Grip};
 use super::hull::ANCHORS;
 use crate::count::{cell, index, slot};
+use crate::form::joints::motion;
+use crate::form::weigh::pulls;
 use crate::needle::goods::SewnMesh;
 
 const MOST: usize = 256 - ANCHORS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Pull {
-    Joint(u8),
+    Joint(usize),
     Stiff(usize, [u8; 4], [u32; 4]),
     Soft(u32),
 }
@@ -60,9 +62,7 @@ impl Cloth<'_> {
         let skin = self.mesh.skins.get(slot(corner)).copied();
         let skin = skin.unwrap_or_default();
         if !self.moves(corner) {
-            let pulls = skin.joints.into_iter().zip(skin.weights);
-            let pulls = pulls.filter(|(_, share)| *share > 0.0);
-            return pulls.map(|(joint, _)| Pull::Joint(joint)).collect();
+            return pulls(&skin).map(|(joint, _)| Pull::Joint(joint)).collect();
         }
         match self.mesh.parts.get(slot(corner)) {
             Some(&part) if part > 0 => {
@@ -149,10 +149,10 @@ impl Cutter {
             weights: [0.0; 4],
         };
         let old = mesh.skins.get(slot(corner)).copied().unwrap_or_default();
-        let weights = old.weights.into_iter().filter(|share| *share > 0.0);
         let alone = !matches!(pulls.first(), Some(Pull::Joint(_)));
         let slots = skin.joints.iter_mut().zip(&mut skin.weights);
-        for ((joint, weight), (pull, share)) in slots.zip(pulls.iter().zip(weights)) {
+        for ((joint, weight), (pull, (_, share))) in slots.zip(pulls.iter().zip(self::pulls(&old)))
+        {
             let new = u8::try_from(self.own.pulls.len()).unwrap_or(0);
             *joint = *self.pulls.entry(*pull).or_insert_with(|| {
                 self.own.pulls.push(*pull);
@@ -175,10 +175,7 @@ impl Cut {
 
     pub(super) fn palette(&self, cloth: Cloth, dent: &Dent, palette: &[Mat4]) -> Vec<Mat4> {
         let own = |pull: &Pull| match *pull {
-            Pull::Joint(joint) => {
-                let own = palette.get(usize::from(joint));
-                own.copied().unwrap_or(Mat4::IDENTITY)
-            }
+            Pull::Joint(joint) => motion(palette, joint),
             Pull::Stiff(part, joints, weights) => {
                 let weights = weights.map(f32::from_bits);
                 dent.stiff(part, &Skin { joints, weights }, palette)

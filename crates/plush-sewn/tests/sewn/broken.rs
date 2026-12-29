@@ -3,7 +3,7 @@ use plush_loom::Expression;
 use plush_sewn::pattern::{Bone, Build, Ears, FaceMarks, Form, Piece};
 use plush_sewn::{Fabric, Outfit, Pattern, Sewn};
 
-use super::{idle, plain};
+use super::{faced, idle, plain};
 use crate::toys;
 
 fn unfinished(pattern: &Pattern) -> usize {
@@ -190,10 +190,7 @@ fn a_broken_face_still_gives_finite_meshes_and_joints() {
         let mut pattern = whole.clone();
         spoil(&mut pattern.face, bad);
         assert_eq!(unfinished(&pattern), 0, "{what} {bad}");
-        let look = plush_loom::Look {
-            face: Expression::Happy.face(),
-            ..plain()
-        };
+        let look = faced(Expression::Happy.face());
         let palette = Sewn::new(&pattern).palette(&idle(), &look);
         assert!(palette.iter().all(Mat4::is_finite), "{what} {bad}");
     }
@@ -210,10 +207,7 @@ fn a_broken_root_still_gives_finite_meshes_and_joints() {
         ("wing fold", |own, bad| own.wing_fold = bad),
         ("wing stand-off", |own, bad| own.wing_out = bad),
     ];
-    let Some((_, whole)) = toys::all().into_iter().find(|(name, _)| *name == "winged") else {
-        return;
-    };
-    let whole = whole.ears(&Ears::default());
+    let whole = crate::named("winged").ears(&Ears::default());
     for (what, spoil) in spoils {
         for bad in [f32::NAN, f32::INFINITY] {
             let mut pattern = whole.clone();

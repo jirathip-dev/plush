@@ -1,20 +1,16 @@
-use super::spec_root;
+use super::{Checked, edited};
 use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose};
-use serde_json::Value;
-use std::error::Error;
-use std::fs;
 
 const DT: f32 = 1.0 / 60.0;
 const HELD: f32 = 1e-4;
 
-pub(super) fn plush(stride: f32, pace: f32) -> Result<Plush, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
-    let mut tree: Value = serde_json::from_str(&raw)?;
-    let gait = tree.pointer_mut("/gait").and_then(Value::as_object_mut);
-    let gait = gait.ok_or("the plush has no gait")?;
-    gait.insert("stride_length".into(), stride.into());
-    gait.insert("pace".into(), pace.into());
+pub(super) fn plush(stride: f32, pace: f32) -> Checked<Plush> {
+    let gait = [
+        ("/gait/stride_length", stride.into()),
+        ("/gait/pace", pace.into()),
+    ];
+    let tree = edited("neutral-plush.plush.json", &gait)?;
     Ok(Plush::read(&tree.to_string())?)
 }
 
@@ -79,7 +75,7 @@ impl Straight {
 }
 
 #[test]
-fn bug_91_planted_feet_stay_put_from_spot_to_spot() -> Result<(), Box<dyn Error>> {
+fn bug_91_planted_feet_stay_put_from_spot_to_spot() -> Checked {
     for (stride, pace) in [(0.2, 0.62), (0.12, 0.62), (0.2, 1.5)] {
         for gap in [0.1, 0.3, 0.6, 1.0] {
             let mut walk = Straight::new(plush(stride, pace)?, 0.0);
@@ -99,7 +95,7 @@ fn bug_91_planted_feet_stay_put_from_spot_to_spot() -> Result<(), Box<dyn Error>
 }
 
 #[test]
-fn bug_91_planted_feet_stay_put_through_a_pause() -> Result<(), Box<dyn Error>> {
+fn bug_91_planted_feet_stay_put_through_a_pause() -> Checked {
     for (stride, pace) in [(0.2, 0.62), (0.15, 1.0)] {
         for before in 20..100 {
             for pause in [1, 8, 30, 200] {
@@ -119,8 +115,7 @@ fn bug_91_planted_feet_stay_put_through_a_pause() -> Result<(), Box<dyn Error>> 
 }
 
 #[test]
-fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches()
--> Result<(), Box<dyn Error>> {
+fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches() -> Checked {
     for (stride, pace) in [(0.25, 0.62), (0.2, 2.5), (0.1, 0.3), (0.15, 1.0)] {
         let mut walk = Straight::new(plush(stride, pace)?, 0.0);
         for _ in 0..400 {
@@ -132,7 +127,7 @@ fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches()
 }
 
 #[test]
-fn a_figure_with_no_stride_keeps_its_standing_foot_under_it() -> Result<(), Box<dyn Error>> {
+fn a_figure_with_no_stride_keeps_its_standing_foot_under_it() -> Checked {
     let mut walk = Straight::new(plush(0.0, 0.62)?, 0.0);
     let [rest, _] = walk.step(0.0, None).pose.leg_r;
     for _ in 0..200 {

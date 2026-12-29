@@ -1,6 +1,7 @@
 use super::load_neutral_plush;
+use super::walk_grounds::{SPOT, to};
 use plushspec::body::{hash1, hash3};
-use plushspec::walk::{Feet, Level, Walk, Walker};
+use plushspec::walk::{Level, Walker};
 use plushspec::{
     GaitPose, LightingInput, PlushGait, PlushPrimitive, PlushRigPose, PrimitiveKind, Vec3,
     evaluate_plush_lighting, evaluate_primitive, sample_gait, sd_capsule, sd_cylinder,
@@ -263,11 +264,7 @@ fn a_walk_on_level_ground_never_lifts_the_figure() -> Result<(), Box<dyn std::er
                 y,
                 ..PlushRigPose::default()
             };
-            let walk = Walk {
-                towards: Some([0.4, 1.5]),
-                pose: &pose,
-                feet: Feet::Placed,
-            };
+            let walk = to(SPOT, &pose);
             let mut walker = Walker::new(&plush, [0.0, 0.0], 0.0);
             for step in 0..240 {
                 let stance = walker.step(1.0 / 60.0, &walk, &Level(height));

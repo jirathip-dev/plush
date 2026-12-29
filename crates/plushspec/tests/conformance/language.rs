@@ -1,8 +1,7 @@
-use super::load_neutral_plush;
+use super::{Checked, load_neutral_plush};
 use plushspec::body::typing::{BodyType, infer};
 use plushspec::{BodyError, Expr};
 use std::collections::BTreeMap;
-use std::error::Error;
 
 fn n(s: &str) -> Expr {
     Expr::Name(s.into())
@@ -96,7 +95,7 @@ fn typer_infers_and_refuses() -> Result<(), BodyError> {
 }
 
 #[test]
-fn sides_expand_left_then_right() -> Result<(), Box<dyn Error>> {
+fn sides_expand_left_then_right() -> Checked {
     let plush = load_neutral_plush()?;
     let body = plush.body();
     let names: Vec<&str> = body.lets.iter().map(|l| l.name.as_str()).collect();

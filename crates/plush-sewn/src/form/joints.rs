@@ -1,7 +1,7 @@
 use loom_render::{Mat4, Vec3};
 use plushspec::rig::PlushRigPose;
 
-use crate::count::{finite, float, mirrored, mix, step};
+use crate::count::{finite, float, mix, sided, step, unit};
 use crate::pattern::{Bone, Pattern};
 use plush_loom::{Look, frame_mat4};
 
@@ -15,67 +15,34 @@ const DRAWN: f32 = 0.38;
 pub(crate) const JAW_REST: f32 = 0.0;
 const WING_REST: f32 = 0.62;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Link {
-    Neck,
-    Jaw,
-    Tail,
-    Ear,
-    Shoulder,
-    Elbow,
-    Hip,
-    Knee,
-    Ankle,
-    Wing,
-    Tip,
-}
+impl Bone {
+    pub(super) fn links() -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().skip(1)
+    }
 
-impl Link {
-    pub(super) const ALL: [Self; 11] = [
-        Self::Neck,
-        Self::Jaw,
-        Self::Tail,
-        Self::Ear,
-        Self::Shoulder,
-        Self::Elbow,
-        Self::Hip,
-        Self::Knee,
-        Self::Ankle,
-        Self::Wing,
-        Self::Tip,
-    ];
-
-    pub(super) const fn ends(self) -> (Bone, Bone) {
+    pub(super) const fn parent(self) -> Self {
         match self {
-            Self::Neck => (Bone::Hips, Bone::Head),
-            Self::Jaw => (Bone::Head, Bone::Jaw),
-            Self::Tail => (Bone::Hips, Bone::Tail),
-            Self::Ear => (Bone::Head, Bone::Ear),
-            Self::Shoulder => (Bone::Hips, Bone::Arm),
-            Self::Elbow => (Bone::Arm, Bone::Fore),
-            Self::Hip => (Bone::Hips, Bone::Leg),
-            Self::Knee => (Bone::Leg, Bone::Shin),
-            Self::Ankle => (Bone::Shin, Bone::Foot),
-            Self::Wing => (Bone::Hips, Bone::Wing),
-            Self::Tip => (Bone::Wing, Bone::Tip),
+            Self::Jaw | Self::Ear => Self::Head,
+            Self::Fore => Self::Arm,
+            Self::Shin => Self::Leg,
+            Self::Foot => Self::Shin,
+            Self::Tip => Self::Wing,
+            _ => Self::Hips,
         }
     }
 
     fn first(self) -> usize {
-        let before = Self::ALL.iter().take_while(|link| **link != self);
-        before
-            .map(|link| if link.ends().1.paired() { 2 } else { 1 })
-            .sum()
+        let before = Self::links().take_while(|link| *link != self);
+        before.map(|link| if link.paired() { 2 } else { 1 }).sum()
     }
 
     pub(crate) fn rung(self, right: bool, rung: usize) -> usize {
-        let (parent, child) = self.ends();
         if rung == 0 {
-            joint(parent, right)
+            joint(self.parent(), right)
         } else if rung >= RUNGS {
-            joint(child, right)
+            joint(self, right)
         } else {
-            let side = usize::from(right && child.paired());
+            let side = usize::from(right && self.paired());
             BONES + (self.first() + side) * (RUNGS - 1) + rung - 1
         }
     }
@@ -99,16 +66,23 @@ pub(crate) fn joint(bone: Bone, right: bool) -> usize {
     first + usize::from(right && bone.paired())
 }
 
+pub(crate) fn motion(palette: &[Mat4], slot: usize) -> Mat4 {
+    palette.get(slot).copied().unwrap_or(Mat4::IDENTITY)
+}
+
 pub(crate) fn bone_of(slot: usize) -> Option<(Bone, bool)> {
     let sides = |bone: Bone| [false, true].map(|right| (bone, right && bone.paired()));
     let mut bones = Bone::ALL.into_iter().flat_map(sides);
     bones
         .find(|(bone, right)| joint(*bone, *right) == slot)
         .or_else(|| {
-            let steps = (1..RUNGS).flat_map(|rung| Link::ALL.map(|link| (link, rung)));
+            let steps = (1..RUNGS).flat_map(|rung| Bone::links().map(move |link| (link, rung)));
             let mut steps = steps.flat_map(|(link, rung)| {
-                let (parent, child) = link.ends();
-                let near = if rung < RUNGS / 2 { parent } else { child };
+                let near = if rung < RUNGS / 2 {
+                    link.parent()
+                } else {
+                    link
+                };
                 [false, true].map(|right| (link.rung(right, rung), near, right))
             });
             let (_, bone, right) = steps.find(|(own, ..)| *own == slot)?;
@@ -126,7 +100,6 @@ impl Frames {
     pub(crate) fn of(pattern: &Pattern, pose: &PlushRigPose, look: &Look) -> Self {
         let rig = &pattern.rig;
         let sk = rig.skeleton(pose, 0.0, 0.0);
-        let unit = |x: f32| finite(x, 0.0).clamp(0.0, 1.0);
         let breath = 1.0 + finite(look.idle.breath, 0.0).clamp(-1.0, 1.0) * 0.012;
         let sway = finite(look.idle.sway, 0.0).clamp(-1.0, 1.0);
         let still = frame_mat4(&sk.hips);
@@ -151,7 +124,7 @@ impl Frames {
         let spread = unit(look.wing_spread);
         for right in [false, true] {
             let side = if right { 1.0 } else { -1.0 };
-            let on = |p: Vec3| Mat4::from_translation(if right { p } else { mirrored(p) });
+            let on = |p: Vec3| Mat4::from_translation(sided(p, right));
             let ear = on(pattern.ear) * Mat4::from_rotation_x(flick);
             set(Bone::Ear, right, head * ear);
             let limbs = [
@@ -199,8 +172,7 @@ impl Frames {
     }
 
     pub(crate) fn bone(&self, bone: Bone, right: bool) -> Mat4 {
-        let slot = self.at.get(joint(bone, right));
-        slot.copied().unwrap_or(Mat4::IDENTITY)
+        motion(&self.at, joint(bone, right))
     }
 
     pub(crate) fn turn(&mut self, bone: Bone, right: bool, by: Mat4) {
@@ -226,16 +198,14 @@ impl Frames {
     pub(crate) fn palette(&self, rest: &Self) -> Vec<Mat4> {
         let moved = self.at.iter().zip(&rest.at);
         let mut palette: Vec<Mat4> = moved.map(|(now, was)| *now * was.inverse()).collect();
-        for link in Link::ALL {
-            let (parent, child) = link.ends();
-            let sides: &[bool] = if child.paired() {
+        for link in Bone::links() {
+            let sides: &[bool] = if link.paired() {
                 &[false, true]
             } else {
                 &[false]
             };
             for &right in sides {
-                let own = |slot: usize| palette.get(slot).copied().unwrap_or(Mat4::IDENTITY);
-                let ends = [own(joint(parent, right)), own(joint(child, right))];
+                let ends = [link.parent(), link].map(|bone| motion(&palette, joint(bone, right)));
                 let steps: [Mat4; RUNGS - 1] =
                     std::array::from_fn(|rung| self.between(rest, (link, right), ends, rung + 1));
                 palette.extend(steps);
@@ -247,11 +217,11 @@ impl Frames {
     pub(super) fn between(
         &self,
         rest: &Self,
-        (link, right): (Link, bool),
+        (link, right): (Bone, bool),
         ends: [Mat4; 2],
         rung: usize,
     ) -> Mat4 {
-        let raised = if link == Link::Shoulder {
+        let raised = if link == Bone::Arm {
             let down = -self.bone(Bone::Arm, right).y_axis.truncate();
             let hips = self.bone(Bone::Hips, false).y_axis.truncate();
             step(0.1, 0.9, down.dot(hips))
@@ -260,7 +230,7 @@ impl Frames {
         };
         let t = float(rung) / float(RUNGS);
         let drawn = 1.0 - DRAWN * raised * 4.0 * t * (1.0 - t);
-        between(ends, rest.origin(link.ends().1, right), t, drawn)
+        between(ends, rest.origin(link, right), t, drawn)
     }
 }
 

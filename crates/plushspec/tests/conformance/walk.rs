@@ -1,20 +1,11 @@
-use super::{assert_abs_close, assert_close, load_neutral_plush, spec_root};
+use super::walk_grounds::{Counting, DT, SPOT, TURN_FROM, TURN_TO, grounds, to, turned, walked};
+use super::{Checked, assert_close, load_neutral_plush, walk_fixture};
 use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose, sample_gait};
 use std::cell::Cell;
-use std::error::Error;
-
-#[path = "walk_fixture.rs"]
-mod walk_fixture;
-#[path = "walk_grounds.rs"]
-mod walk_grounds;
-#[path = "walk_noise.rs"]
-mod walk_noise;
-
-use walk_grounds::{Counting, DT, SPOT, TURN_FROM, TURN_TO, grounds, turned, walked};
 
 #[test]
-fn walks_match_the_fixture() -> Result<(), Box<dyn Error>> {
+fn walks_match_the_fixture() -> Checked {
     let fixture = walk_fixture::read()?;
     assert_eq!(fixture.schema_version, 2);
     assert_eq!(fixture.plush, "neutral-plush.plush.json");
@@ -50,7 +41,7 @@ fn planted(stance: &Stance) -> [bool; 2] {
 }
 
 #[test]
-fn planted_feet_stay_put_on_the_ground_they_land_on() -> Result<(), Box<dyn Error>> {
+fn planted_feet_stay_put_on_the_ground_they_land_on() -> Checked {
     let plush = load_neutral_plush()?;
     let rig = &plush.spec().rig;
     let rest = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
@@ -67,20 +58,11 @@ fn planted_feet_stay_put_on_the_ground_they_land_on() -> Result<(), Box<dyn Erro
                     continue;
                 }
                 let floor = ground.at(to[0], to[2]).height + rest;
-                assert_close(
-                    to[1],
-                    floor,
-                    1e-4,
-                    &format!("{name}: a planted ankle sits on the ground"),
-                );
+                let told = format!("{name}: a planted ankle sits on the ground and does not move");
+                assert_close(to[1], floor, 1e-4, &told);
                 if was {
                     for (a, b) in from.iter().zip(to) {
-                        assert_close(
-                            b,
-                            *a,
-                            1e-4,
-                            &format!("{name}: a planted foot does not move"),
-                        );
+                        assert_close(b, *a, 1e-4, &told);
                     }
                 } else {
                     landings += 1;
@@ -93,15 +75,11 @@ fn planted_feet_stay_put_on_the_ground_they_land_on() -> Result<(), Box<dyn Erro
 }
 
 #[test]
-fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Result<(), Box<dyn Error>> {
+fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Checked {
     let plush = load_neutral_plush()?;
     let gait = plush.spec().gait;
     let pose = PlushRigPose::default();
-    let walk = Walk {
-        towards: Some([0.0, 50.0]),
-        pose: &pose,
-        feet: Feet::Placed,
-    };
+    let walk = to([0.0, 50.0], &pose);
     let mut walker = Walker::new(&plush, [0.0, 0.0], 0.0);
     let mut checked = 0;
     for _ in 0..240 {
@@ -113,18 +91,10 @@ fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Result<(), 
         let cos = (stance.pose.tail - pose.tail).to_radians() / gait.tail_sway;
         let want = sample_gait(&gait, sin.atan2(cos), 1.0);
         let tol = 1e-4;
-        assert_close(
-            (stance.pose.arm_r[0] - pose.arm_r[0]).to_radians(),
-            want.arm_r_swing,
-            tol,
-            "arm",
-        );
-        assert_close(
-            (stance.pose.roll - pose.roll).to_radians(),
-            want.torso_roll,
-            tol,
-            "roll",
-        );
+        let arm = (stance.pose.arm_r[0] - pose.arm_r[0]).to_radians();
+        let roll = (stance.pose.roll - pose.roll).to_radians();
+        assert_close(arm, want.arm_r_swing, tol, "arm");
+        assert_close(roll, want.torso_roll, tol, "roll");
         assert_close(stance.pose.y - pose.y, want.pelvis_y_offset, tol, "bob");
         assert_close(stance.ears, want.ear_bounce, tol, "ears");
         checked += 1;
@@ -134,7 +104,7 @@ fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Result<(), 
 }
 
 #[test]
-fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Result<(), Box<dyn Error>> {
+fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Checked {
     let plush = load_neutral_plush()?;
     let sit = PlushRigPose {
         y: -0.25,
@@ -147,34 +117,25 @@ fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Result<(), Box
                 asked: Cell::new(0),
             };
             let walk = Walk {
-                towards: Some(SPOT),
-                pose: &sit,
                 feet,
+                ..to(SPOT, &sit)
             };
             let mut walker = Walker::new(&plush, [0.0, 0.0], 0.0);
             let mut last = None;
             for _ in 0..600 {
                 counting.asked.set(0);
                 last = Some(walker.step(DT, &walk, &counting));
-                assert!(
-                    counting.asked.get() <= 3,
-                    "{name}: asked {}",
-                    counting.asked.get()
-                );
+                let asked = counting.asked.get();
+                assert!(asked <= 3, "{name}: asked {asked}");
             }
             let stance = last.ok_or("no step")?;
             assert!(stance.arrived, "{name} {feet:?}");
             assert!(stance.speed <= 0.0, "{name} {feet:?}: still moving");
-            let [x, _, z] = stance.place.world.origin;
+            let [x, y, z] = stance.place.world.origin;
             assert!((x - SPOT[0]).hypot(z - SPOT[1]) <= 0.03, "{name} {feet:?}");
             if feet == Feet::AsPosed {
                 assert_eq!(stance.pose, sit, "{name}: the legs are the pose's");
-                assert_close(
-                    stance.place.world.origin[1],
-                    ground.at(x, z).height,
-                    1e-6,
-                    name,
-                );
+                assert_close(y, ground.at(x, z).height, 1e-6, name);
             }
         }
     }

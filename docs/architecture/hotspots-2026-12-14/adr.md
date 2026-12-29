@@ -30,7 +30,7 @@ independent, but two PRs appending to the same spot conflict. The other sections
     base.toml                     packs, integration, [cache], [scope], [docs], [pin]
     exported/
       plushspec.walk.ground.toml  "crates/plushspec/src/walk/ground.rs" = "public ground query: ..."
-      plush-wgsl.shader.toml      ...
+      plushspec.lib.toml          ...
 ```
 
 A part's name is its path without `crates/` and `src/`, `/` as `.`, no `.rs`. `assemble` refuses a part

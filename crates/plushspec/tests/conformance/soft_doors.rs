@@ -1,18 +1,13 @@
-use super::schemas::json;
+use super::soft::MOTION;
+use super::{Checked, edited, tree};
 use plushspec::{SoftFrame, SoftLate, SoftMark, SoftMotion, SoftPlace};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::error::Error;
 use std::fmt::Debug;
 
-type Checked = Result<(), Box<dyn Error>>;
-
-const FILE: &str = "fixtures/neutral-press.motion.json";
-
-pub fn with(at: &str, told: &str) -> Result<String, Box<dyn Error>> {
-    let mut doc = json(FILE)?;
-    *doc.pointer_mut(at).ok_or(at)? = "here".into();
+pub fn with(at: &str, told: &str) -> Checked<String> {
+    let doc = edited(MOTION, &[(at, "here".into())])?;
     Ok(doc.to_string().replacen("\"here\"", told, 1))
 }
 
@@ -44,7 +39,7 @@ const AT: &str = "/frames/1/marks/0/at/2";
 
 #[test]
 fn every_way_in_refuses_the_same_files() -> Checked {
-    assert!(taken(&json(FILE)?.to_string())?);
+    assert!(taken(&tree(MOTION)?.to_string())?);
     let twice = json!([{ "on": [1, 2, 3], "by": [0, 0, 1] }, { "on": [1, 2, 3], "by": [0, 1, 0] }]);
     for (at, value, why) in [
         ("/schema_version", json!(0), "schema version: 0"),
@@ -64,7 +59,7 @@ fn every_way_in_refuses_the_same_files() -> Checked {
         (RADIUS, json!(-1), "frame 1, marks"),
         (AT, json!(-1e39), "frame 1, marks"),
     ] {
-        let mut doc = json(FILE)?;
+        let mut doc = tree(MOTION)?;
         let own = match at {
             "/frames/2/moved" | "/frames/0/late" => {
                 let (frame, key) = at.rsplit_once('/').ok_or(at)?;
@@ -139,7 +134,7 @@ fn unwritten<T: Serialize + Debug>(own: &T) {
 
 #[test]
 fn serde_writes_only_what_can_be_read() -> Checked {
-    let own = SoftMotion::from_json_str(&json(FILE)?.to_string())?;
+    let own = SoftMotion::from_json_str(&tree(MOTION)?.to_string())?;
     let text = serde_json::to_string(&own)?;
     assert_eq!(text, own.to_json()?);
     assert_eq!(serde_json::from_str::<SoftMotion>(&text)?, own);
@@ -194,4 +189,33 @@ fn serde_writes_only_what_can_be_read() -> Checked {
         });
     }
     Ok(())
+}
+
+macro_rules! called_by_name {
+    ($($own:ident $text:literal;)*) => {$(
+        let mut from = serde_json::Deserializer::from_str($text);
+        let read = $own::deserialize(&mut from);
+        assert!(read.is_err(), "{}: {read:?}", $text);
+    )*};
+}
+
+#[test]
+fn a_part_whose_own_serde_calls_are_named_is_judged_too() {
+    called_by_name! {
+        SoftMotion r#"{"schema_version": 9, "id": "a", "seconds": 1, "grain": 1, "frames": []}"#;
+        SoftFrame r#"{"late": {"tail": [0, 0, 0, 0]}}"#;
+        SoftPlace "[[0, 0, 0], [0, 0, 0]]";
+        SoftLate r#"{"tail": [0, 0, 0, 0]}"#;
+        SoftMark r#"{"at": [0, 0, 0], "radius": -1}"#;
+    }
+    let late = SoftLate {
+        tail: [0.0; 4],
+        ..SoftLate::default()
+    };
+    let frame = SoftFrame {
+        late,
+        ..SoftFrame::default()
+    };
+    assert!(late.serialize(serde_json::value::Serializer).is_err());
+    assert!(frame.serialize(serde_json::value::Serializer).is_err());
 }

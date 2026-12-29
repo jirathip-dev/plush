@@ -11,7 +11,7 @@ proptest! {
         pose in pose(),
         look in look(),
     ) {
-        let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
+        let pattern = velvet();
         let rest = Frames::rest(&pattern);
         let now = Frames::of(&pattern, &pose, &look);
         for (slot, whole) in now.palette(&rest).into_iter().enumerate() {

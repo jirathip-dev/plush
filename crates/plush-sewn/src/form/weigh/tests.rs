@@ -1,4 +1,5 @@
 use super::*;
+use crate::count::tests::near as close;
 use crate::form::joints::{Frames, bone_of};
 use crate::pattern::{Build, Piece};
 use crate::stuff::Fabric;
@@ -6,10 +7,6 @@ use crate::stuff::Fabric;
 mod pinned;
 #[cfg(not(target_family = "wasm"))]
 mod property_weigh;
-
-fn close(a: f32, b: f32) -> bool {
-    (a - b).abs() < 1e-5
-}
 
 fn body() -> Pattern {
     let build = Build {
@@ -53,7 +50,7 @@ fn same(a: &[Pull], b: &[Pull], off: f32) -> bool {
 #[test]
 fn a_joint_bends_over_its_own_half_on_either_side() {
     let bend = Bend {
-        link: Link::Knee,
+        link: Bone::Shin,
         at: Vec3::Y,
         along: Vec3::NEG_Y,
         half: 0.1,
@@ -72,7 +69,7 @@ fn a_joint_bends_over_its_own_half_on_either_side() {
 
 #[test]
 fn a_ladder_shares_a_pull_between_the_two_rungs_beside_it() {
-    let link = Link::Elbow;
+    let link = Bone::Fore;
     let of = |rung| link.rung(true, rung);
     for (t, low, part) in [(0.0, 0, 0.0), (0.375, 1, 0.5), (0.8, 3, 0.2), (1.0, 3, 1.0)] {
         let wanted = [(of(low), 0.8 * (1.0 - part)), (of(low + 1), 0.8 * part)];
@@ -114,9 +111,9 @@ fn a_joint_is_weighed_where_its_child_begins_and_as_far_as_its_bones_are_long() 
     pattern.rig.ankle = [0.0, -0.2, 0.0];
     weighed(&pattern, |own| {
         let bones = [
-            (Link::Elbow, Bone::Arm, Bone::Fore, 0.1),
-            (Link::Knee, Bone::Leg, Bone::Shin, 0.055),
-            (Link::Tip, Bone::Wing, Bone::Tip, 0.12),
+            (Bone::Fore, Bone::Arm, Bone::Fore, 0.1),
+            (Bone::Shin, Bone::Leg, Bone::Shin, 0.055),
+            (Bone::Tip, Bone::Wing, Bone::Tip, 0.12),
         ];
         for (bend, (link, parent, child, half)) in own.joints.iter().zip(bones) {
             let [from, to] = [parent, child].map(|bone| own.field.frame(bone));
@@ -198,7 +195,7 @@ fn a_limb_that_is_not_worn_is_as_good_as_not_there() {
 fn a_joint_that_does_not_bend_here_takes_no_slot() {
     weighed(&body(), |own| {
         let arm = own.field.frame(Bone::Arm).transform_point3(Vec3::Y * -0.1);
-        let last = Link::Shoulder.rung(true, RUNGS - 1);
+        let last = Bone::Arm.rung(true, RUNGS - 1);
         let wanted = [joint(Bone::Arm, true), last, 0, 0];
         assert_eq!(own.skin(arm).joints.map(usize::from), wanted);
     });

@@ -1,16 +1,9 @@
-use super::spec_root;
+use super::convert::command;
+use super::{Checked, tree};
 use plushspec::{Plush, PlushOutfit, PlushSpecError, SceneSpec, convert};
 use serde_json::{Value, json};
-use std::error::Error;
-use std::fs;
-use std::process::Command;
 
-fn tree(path: &str) -> Result<Value, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures").join(path))?;
-    Ok(serde_json::from_str(&raw)?)
-}
-
-fn holder<'a>(
+pub(super) fn holder<'a>(
     tree: &'a mut Value,
     at: &str,
 ) -> Result<&'a mut serde_json::Map<String, Value>, String> {
@@ -19,7 +12,7 @@ fn holder<'a>(
 }
 
 #[test]
-fn a_version_1_scene_gets_its_backdrops_lamp_and_prop() -> Result<(), Box<dyn Error>> {
+fn a_version_1_scene_gets_its_backdrops_lamp_and_prop() -> Checked {
     let lamps = tree("v1/backdrop-lamps.json")?;
     for (name, lamp) in lamps.as_object().ok_or("lamps")? {
         if name == "description" {
@@ -40,7 +33,7 @@ fn a_version_1_scene_gets_its_backdrops_lamp_and_prop() -> Result<(), Box<dyn Er
 }
 
 #[test]
-fn what_a_version_2_file_already_writes_is_kept() -> Result<(), Box<dyn Error>> {
+fn what_a_version_2_file_already_writes_is_kept() -> Checked {
     let mut old = tree("v2/neutral-plush.plush.json")?;
     let accent = json!([0.9, 0.1, 0.2]);
     holder(&mut old, "/palette")?.insert("shoe_accent".into(), accent);
@@ -59,7 +52,7 @@ fn what_a_version_2_file_already_writes_is_kept() -> Result<(), Box<dyn Error>> 
 }
 
 #[test]
-fn an_unknown_key_is_named_however_deep() -> Result<(), Box<dyn Error>> {
+fn an_unknown_key_is_named_however_deep() -> Checked {
     for (at, want) in [
         ("", "/extra"),
         ("/body/parts/1", "/body/parts/1/extra"),
@@ -75,7 +68,7 @@ fn an_unknown_key_is_named_however_deep() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn an_outfit_layers_new_rules_lets_and_base_fields() -> Result<(), Box<dyn Error>> {
+fn an_outfit_layers_new_rules_lets_and_base_fields() -> Checked {
     let plush = Plush::read(&tree("neutral-plush.plush.json")?.to_string())?;
     let mut outfit = tree("neutral-outfit.outfit.json")?;
     let glow = json!([{ "when": "p.x > 9.0", "set": { "spec": "0.1" } }, { "name": "glow", "set": { "spec": "0.2" } }]);
@@ -96,7 +89,7 @@ fn an_outfit_layers_new_rules_lets_and_base_fields() -> Result<(), Box<dyn Error
 }
 
 #[test]
-fn a_written_surface_keeps_its_fields_in_order() -> Result<(), Box<dyn Error>> {
+fn a_written_surface_keeps_its_fields_in_order() -> Checked {
     let json = convert::plush(&tree("neutral-plush.plush.json")?.to_string())?.json;
     let base = json.split("\"base\": {").nth(1).ok_or("base")?;
     let keys = ["alb", "spec", "gloss", "wrap", "sheen", "emit"];
@@ -106,21 +99,16 @@ fn a_written_surface_keeps_its_fields_in_order() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn the_command_says_how_it_is_used_and_names_a_file_it_cannot_take() -> Result<(), Box<dyn Error>> {
-    let run = |args: &[&str]| -> Result<(Option<i32>, String), Box<dyn Error>> {
-        let out = Command::new(env!("CARGO_BIN_EXE_plush-convert"));
-        let out = { out }.args(args).output()?;
-        Ok((out.status.code(), String::from_utf8(out.stderr)?))
-    };
+fn the_command_says_how_it_is_used_and_names_a_file_it_cannot_take() -> Checked {
     for args in [&[][..], &["--check"], &["--fix", "a.plush.json"]] {
-        let (code, said) = run(args)?;
+        let (code, said) = command(args)?;
         assert_eq!(code, Some(2), "{args:?}");
         assert!(
             said.starts_with("usage: plush-convert [--check] FILE"),
             "{said}"
         );
     }
-    let (code, said) = run(&["notes.txt"])?;
+    let (code, said) = command(&["notes.txt"])?;
     assert_eq!(code, Some(1));
     let want = "notes.txt: not a .plush.json, .outfit.json, .scene.json or .prop.json file\n";
     assert_eq!(said, want);

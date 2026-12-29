@@ -3,6 +3,7 @@ use plush_sewn::toy::seated;
 use plush_sewn::{Finished, When};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::idle;
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps, rough};
 
@@ -153,33 +154,29 @@ fn two_places_that_a_pose_brings_together_are_both_met() {
         ("shaggy", "nose", [-18.0, -18.0, 30.0, -20.0]),
         ("shaggy", "right palm", [8.0, 18.0, 30.0, 30.0]),
     ];
-    std::thread::scope(|scope| {
-        for (toy, other, own) in goals {
-            scope.spawn(move || {
-                let actor = Actor::named(toy);
-                let base = rough(-40.0, 0.0);
-                let mut there = base.clone();
-                [there.lean, there.roll, there.tail, there.head[1]] = own;
-                let asked = ["tail tip", other].map(|name| {
-                    let to = actor.drawn(name, &there, Mat4::IDENTITY);
-                    actor.contact(name).meets(to, HOLDS)
-                });
-                let done = actor.finished(&base, &asked, HELD);
-                assert!(gaps(&done) < TOGETHER, "{toy} {own:?}: {}", gaps(&done));
-                let trunk = |pose: &PlushRigPose| {
-                    let [nod, turn, tilt] = pose.head;
-                    [pose.lean, pose.roll, nod, turn, tilt, pose.tail]
-                };
-                let mut was = trunk(&base);
-                for step in 0..=60_u8 {
-                    let seconds = 0.5 + f32::from(step) / 120.0;
-                    let now = trunk(&actor.finished(&base, &asked, seconds).pose);
-                    let far = was.iter().zip(&now).map(|(a, b)| (a - b).abs());
-                    let far = far.fold(0.0, f32::max);
-                    assert!(far < SWING, "{toy} {own:?} swings {far} at {seconds}");
-                    was = now;
-                }
-            });
+    beside(goals, |(toy, other, own)| {
+        let actor = Actor::named(toy);
+        let base = rough(-40.0, 0.0);
+        let mut there = base.clone();
+        [there.lean, there.roll, there.tail, there.head[1]] = own;
+        let asked = ["tail tip", other].map(|name| {
+            let to = actor.drawn(name, &there, Mat4::IDENTITY);
+            actor.contact(name).meets(to, HOLDS)
+        });
+        let done = actor.finished(&base, &asked, HELD);
+        assert!(gaps(&done) < TOGETHER, "{toy} {own:?}: {}", gaps(&done));
+        let trunk = |pose: &PlushRigPose| {
+            let [nod, turn, tilt] = pose.head;
+            [pose.lean, pose.roll, nod, turn, tilt, pose.tail]
+        };
+        let mut was = trunk(&base);
+        for step in 0..=60_u8 {
+            let seconds = 0.5 + f32::from(step) / 120.0;
+            let now = trunk(&actor.finished(&base, &asked, seconds).pose);
+            let far = was.iter().zip(&now).map(|(a, b)| (a - b).abs());
+            let far = far.fold(0.0, f32::max);
+            assert!(far < SWING, "{toy} {own:?} swings {far} at {seconds}");
+            was = now;
         }
     });
 }

@@ -1,8 +1,6 @@
-use super::spec_root;
+use super::{Checked, tree};
 use plushspec::{PlushPrimitive, PlushSpecError};
 use serde_json::Value;
-use std::error::Error;
-use std::fs;
 
 fn needs(kind: &str) -> &'static [&'static str] {
     match kind {
@@ -17,10 +15,8 @@ fn needs(kind: &str) -> &'static [&'static str] {
 }
 
 #[test]
-fn a_primitive_without_a_field_math_md_3_requires_is_refused_by_name() -> Result<(), Box<dyn Error>>
-{
-    let raw = fs::read_to_string(spec_root().join("fixtures/kernel-conformance-v1.json"))?;
-    let tree: Value = serde_json::from_str(&raw)?;
+fn a_primitive_without_a_field_math_md_3_requires_is_refused_by_name() -> Checked {
+    let tree = tree("kernel-conformance-v1.json")?;
     let cases = tree.get("primitives").and_then(Value::as_array);
     for shape in cases
         .ok_or("primitives")?

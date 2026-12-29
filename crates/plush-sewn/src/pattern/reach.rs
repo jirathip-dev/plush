@@ -1,4 +1,4 @@
-use crate::count::finite;
+use crate::count::{finite, unit};
 use plush_loom::{Control, Face, Gaze, Look, Sides};
 
 const MOST: f32 = 2.0;
@@ -65,12 +65,12 @@ impl Reach {
         let own = |sides: Sides, by: f32, low: f32| {
             sides.map(|value| (finite(value, 0.0) * by).clamp(low, 1.0))
         };
-        let idle = finite(look.idle.blink, 0.0).clamp(0.0, 1.0);
+        let idle = unit(look.idle.blink);
         let shut = own(face.blink, 1.0, 0.0).map(|own| 1.0 - (1.0 - own) * (1.0 - idle));
         Face {
             gaze: Gaze {
                 at: face.gaze.at,
-                pull: finite(face.gaze.pull, 0.0).clamp(0.0, 1.0) * self.gaze,
+                pull: unit(face.gaze.pull) * self.gaze,
             },
             blink: own(shut, self.blink, 0.0),
             wide: own(face.wide, self.lids, -1.0),

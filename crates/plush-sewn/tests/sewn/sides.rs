@@ -1,21 +1,12 @@
-use loom_render::{Level, Mat4, Touch, Touchable, Vec3, touch};
+use loom_render::{Touch, Vec3};
 use plush_sewn::pattern::{Area, Bone, Build, Ears, Edge, Form, Human, Patch, Piece};
 use plush_sewn::stuff::{Pile, Weave};
 use plush_sewn::{Fabric, Pattern, Place, Sewn, Surface};
 
-use super::places::at_rest;
+use super::places::{self, at_rest, bare, both, head_of};
 
 const FELT: Fabric = Fabric::FELT;
 const LEVELS: [bool; 2] = [true, false];
-
-fn bare() -> Pattern {
-    Build::default().pattern(FELT.dyed([0.5; 3]))
-}
-
-fn both(pattern: &Pattern) -> [(bool, Surface); 2] {
-    let toy = Sewn::new(pattern);
-    LEVELS.map(|near| (near, toy.surface(near)))
-}
 
 fn one_sided(mut pattern: Pattern, bone: Bone) -> Pattern {
     let own = pattern
@@ -66,7 +57,7 @@ fn an_ear_on_the_left_of_the_head_alone_is_the_left_one() {
             Place::RightEar,
             &format!("{near}"),
         );
-        let head = Vec3::from(bare().rig.hips) + Vec3::from(bare().rig.head);
+        let head = head_of(&bare());
         let off = at_rest(&surface, Place::LeftEar).distance(head - Vec3::X * 0.50);
         assert!(off < 0.02, "near={near}: {off}");
     }
@@ -78,7 +69,7 @@ fn ears_of_two_lengths_are_each_named_at_their_own_tip() {
     let mut long = up(0.50);
     long.pair = false;
     let pattern = bare().with([up(0.20), long]);
-    let root = Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head) + pattern.ear;
+    let root = head_of(&pattern) + pattern.ear;
     for (near, surface) in both(&pattern) {
         for (place, high) in [(Place::RightEar, 0.57), (Place::LeftEar, 0.27)] {
             let at = at_rest(&surface, place).y - root.y;
@@ -168,7 +159,7 @@ fn an_ear_that_shows_only_ahead_is_named_there_and_not_on_the_head() {
     let at = Vec3::new(0.34, 0.0, 0.15);
     let long = Piece::new(Bone::Head, at, Form::Block { size, round: 0.02 });
     let pattern = bare().with([long]);
-    let head = Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head);
+    let head = head_of(&pattern);
     let end = head + Vec3::new(0.34, 0.0, 0.45);
     for (near, surface) in both(&pattern) {
         let off = at_rest(&surface, Place::RightEar).distance(end);
@@ -176,17 +167,19 @@ fn an_ear_that_shows_only_ahead_is_named_there_and_not_on_the_head() {
     }
 }
 
+/// Of a cloth that grows none of the fibres it tells of.
+pub const NONE: Pile = Pile {
+    length: 0.04,
+    width: 0.0024,
+    curl: 0.7,
+    lean: 0.6,
+    density: 0.0,
+    clear: 0.0,
+    wool: 0.0,
+};
 const BALD: Weave = Weave {
     name: "bald",
-    pile: Some(Pile {
-        length: 0.04,
-        width: 0.0024,
-        curl: 0.7,
-        lean: 0.6,
-        density: 0.0,
-        clear: 0.0,
-        wool: 0.0,
-    }),
+    pile: Some(NONE),
     far: true,
     ..*FELT.weave()
 };
@@ -199,12 +192,8 @@ const SMOOTH: Weave = Weave {
 fn met(pattern: &Pattern, near: bool) -> Touch {
     let surface = Sewn::new(pattern).surface(near);
     let belly = at_rest(&surface, Place::Belly);
-    let ball = Touchable::hull(&[belly + Vec3::Z * 0.10], &[[0; 3]], 0.01);
-    let ball = ball.pose(Mat4::IDENTITY, &[]);
     let patch = surface.around(Place::Belly, 0.05);
-    let patch = patch.and_then(|patch| patch.pose(Mat4::IDENTITY, &[]));
-    let met = patch.zip(ball);
-    let met = met.and_then(|(patch, ball)| touch(&patch, &ball, 1.0, Level::Exact));
+    let met = patch.and_then(|patch| places::met(&places::still(&patch)?, belly + Vec3::Z * 0.10));
     met.unwrap_or_else(|| unreachable!("the belly is out of reach"))
 }
 

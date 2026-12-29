@@ -1,27 +1,10 @@
 use super::load_neutral_plush;
 use super::property_files::{config, fail};
-use plushspec::walk::{Feet, Ground, GroundPoint, Level, Walk, Walker};
+use super::walk_grounds::{Slope, to};
+use plushspec::walk::{Feet, Ground, Level, Walk, Walker};
 use plushspec::{PlushGait, PlushRigPose, sample_gait};
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
-
-mod cycles;
-mod property_gait;
-
-#[derive(Debug, Clone, Copy)]
-struct Slope {
-    height: f32,
-    rise: [f32; 2],
-}
-
-impl Ground for Slope {
-    fn at(&self, x: f32, z: f32) -> GroundPoint {
-        GroundPoint {
-            height: self.height + self.rise[0] * x + self.rise[1] * z,
-            slope: self.rise,
-        }
-    }
-}
 
 fn slope() -> impl Strategy<Value = Slope> {
     (-1.0_f32..1.0, -0.15_f32..0.15, -0.15_f32..0.15).prop_map(|(height, x, z)| Slope {
@@ -117,13 +100,7 @@ fn never_sinks(
         for shoe in plush.skeleton(&stance.pose, [0.0, 0.0]).shoe {
             let [x, y, z] = stance.place.world.then(&shoe).origin;
             let floor = ground.at(x, z).height + rest;
-            prop_assert!(
-                y >= floor - 1e-4,
-                "step {}: ankle {} under {}",
-                step,
-                y,
-                floor
-            );
+            prop_assert!(y >= floor - 1e-4, "step {step}: ankle {y} under {floor}");
         }
     }
     Ok(())
@@ -222,11 +199,7 @@ fn bug_91_a_sharp_turn_does_not_drop_the_hips_to_the_floor() -> Result<(), TestC
     let ankle = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
     let pose = PlushRigPose::default();
     for heading in (-30_i8..=30).map(|i| 0.1 * f32::from(i)) {
-        let walk = Walk {
-            towards: Some([0.0, 0.5]),
-            pose: &pose,
-            feet: Feet::Placed,
-        };
+        let walk = to([0.0, 0.5], &pose);
         let mut walker = Walker::new(&plush, [0.0, 0.0], heading);
         for step in 0..120 {
             let stance = walker.step(1.0 / 60.0, &walk, &Level(0.0));

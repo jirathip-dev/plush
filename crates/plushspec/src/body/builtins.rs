@@ -32,14 +32,13 @@ pub(crate) enum Cpu {
     Choose,
 }
 
-/// One function or operator of the body language (BODY.md §3): its types, its CPU code and its WGSL.
+/// One function or operator of the body language (BODY.md §3): its types and its CPU code.
 #[derive(Debug)]
 pub struct Builtin {
     pub name: &'static str,
     pub(crate) takes: Takes,
     pub(crate) reads: &'static [&'static str],
     pub(crate) cpu: Cpu,
-    wgsl: &'static str,
 }
 
 impl PartialEq for Builtin {
@@ -48,13 +47,12 @@ impl PartialEq for Builtin {
     }
 }
 
-const fn row(name: &'static str, takes: Takes, cpu: Cpu, wgsl: &'static str) -> Builtin {
+const fn row(name: &'static str, takes: Takes, cpu: Cpu) -> Builtin {
     Builtin {
         name,
         takes,
         reads: &[],
         cpu,
-        wgsl,
     }
 }
 
@@ -65,67 +63,67 @@ const fn reading(reads: &'static [&'static str], row: Builtin) -> Builtin {
 /// Every function the body language knows; a name outside it does not type-check.
 #[rustfmt::skip]
 pub static FUNCTIONS: [Builtin; 33] = [
-    row("abs", Takes::One, Run(|w, a| map(w, a.v(0), f32::abs)), "abs($0)"),
-    row("fract", Takes::One, Run(|w, a| map(w, a.v(0), fract)), "plush_fract$N($0)"),
-    row("floor", Takes::One, Run(|w, a| map(w, a.v(0), f32::floor)), "floor($0)"),
-    row("sqrt", Takes::One, Run(|w, a| map(w, a.v(0), f32::sqrt)), "sqrt($0)"),
-    row("sin", Takes::One, Run(|w, a| map(w, a.v(0), f32::sin)), "sin($0)"),
-    row("cos", Takes::One, Run(|w, a| map(w, a.v(0), f32::cos)), "cos($0)"),
-    row("exp", Takes::One, Run(|w, a| map(w, a.v(0), f32::exp)), "exp($0)"),
-    row("lin", Takes::One, Run(|w, a| map(w, a.v(0), |x| x.powf(2.2))), "pow($0, $T(2.2))"),
-    row("normalize", Takes::One, Run(|w, a| zip(w, [a.v(0), long(w, a.v(0))], |x, l| x / l)), "normalize($0)"),
-    row("length", Takes::Length, Run(|w, a| long(w, a.v(0))), "length($0)"),
-    row("dot", Takes::Dot, Run(|w, a| [inner(w, a.v(0), a.v(1)); 3]), "dot($*)"),
-    row("vec2", Takes::Width(2), Gather, "$T($*)"),
-    row("vec3", Takes::Width(3), Gather, "$T($*)"),
-    row("cross", Takes::Exactly(&[Vec3, Vec3], Vec3), Run(|_, a| cross(a.v(0), a.v(1))), "cross($*)"),
-    row("atan2", Takes::Exactly(&[Float, Float], Float), Run(|_, a| zip(1, [a.v(0), a.v(1)], f32::atan2)), "atan2($*)"),
-    row("min", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::min)), "min($*)"),
-    row("max", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::max)), "max($*)"),
-    row("pow", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::powf)), "pow($*)"),
-    row("step", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], step)), "step($*)"),
-    row("clamp", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], clamp)), "min(max($0, $1), $2)"),
-    row("mix", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], mix)), "mix($*)"),
-    row("smoothstep", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], smoothstep)), "plush_smoothstep$N($*)"),
-    row("smin", Takes::Exactly(&[Float, Float, Float], Float), Run(|_, a| [smin(a.f(0), a.f(1), a.f(2)); 3]), "plush_smin($*)"),
-    row("ellipsoid", Takes::Exactly(&[Vec3, Vec3], Float), Run(|_, a| [ellipsoid(a.v(0), a.v(1)); 3]), "plush_ellipsoid($*)"),
+    row("abs", Takes::One, Run(|w, a| map(w, a.v(0), f32::abs))),
+    row("fract", Takes::One, Run(|w, a| map(w, a.v(0), fract))),
+    row("floor", Takes::One, Run(|w, a| map(w, a.v(0), f32::floor))),
+    row("sqrt", Takes::One, Run(|w, a| map(w, a.v(0), f32::sqrt))),
+    row("sin", Takes::One, Run(|w, a| map(w, a.v(0), f32::sin))),
+    row("cos", Takes::One, Run(|w, a| map(w, a.v(0), f32::cos))),
+    row("exp", Takes::One, Run(|w, a| map(w, a.v(0), f32::exp))),
+    row("lin", Takes::One, Run(|w, a| map(w, a.v(0), |x| x.powf(2.2)))),
+    row("normalize", Takes::One, Run(|w, a| zip(w, [a.v(0), long(w, a.v(0))], |x, l| x / l))),
+    row("length", Takes::Length, Run(|w, a| long(w, a.v(0)))),
+    row("dot", Takes::Dot, Run(|w, a| [inner(w, a.v(0), a.v(1)); 3])),
+    row("vec2", Takes::Width(2), Gather),
+    row("vec3", Takes::Width(3), Gather),
+    row("cross", Takes::Exactly(&[Vec3, Vec3], Vec3), Run(|_, a| cross(a.v(0), a.v(1)))),
+    row("atan2", Takes::Exactly(&[Float, Float], Float), Run(|_, a| zip(1, [a.v(0), a.v(1)], f32::atan2))),
+    row("min", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::min))),
+    row("max", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::max))),
+    row("pow", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], f32::powf))),
+    row("step", Takes::Alike(2), Run(|w, a| zip(w, [a.v(0), a.v(1)], step))),
+    row("clamp", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], clamp))),
+    row("mix", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], mix))),
+    row("smoothstep", Takes::Alike(3), Run(|w, a| zip3(w, [a.v(0), a.v(1), a.v(2)], smoothstep))),
+    row("smin", Takes::Exactly(&[Float, Float, Float], Float), Run(|_, a| [smin(a.f(0), a.f(1), a.f(2)); 3])),
+    row("ellipsoid", Takes::Exactly(&[Vec3, Vec3], Float), Run(|_, a| [ellipsoid(a.v(0), a.v(1)); 3])),
     row("round_cone", Takes::Exactly(&[Vec3, Vec3, Vec3, Float, Float], Float),
-        Run(|_, a| [round_cone(a.v(0), a.v(1), a.v(2), a.f(3), a.f(4)); 3]), "plush_round_cone($*)"),
-    row("torus", Takes::Exactly(&[Vec3, Float, Float], Float), Run(|_, a| [torus(a.v(0), a.f(1), a.f(2)); 3]), "plush_torus($*)"),
-    row("heart", Takes::Exactly(&[Vec2], Float), Run(|_, a| [heart(a.flat(0)); 3]), "plush_heart($*)"),
-    row("segment", Takes::Exactly(&[Vec2, Vec2, Vec2], Float), Run(|_, a| [segment(a.flat(0), a.flat(1), a.flat(2)); 3]), "plush_segment($*)"),
-    row("vnoise", Takes::Exactly(&[Vec3], Float), Run(|_, a| [vnoise(a.v(0)); 3]), "plush_vnoise($*)"),
-    row("worley", Takes::Exactly(&[Vec3], Float), Run(|_, a| [worley(a.v(0)); 3]), "plush_worley($*)"),
-    row("sherpa", Takes::Exactly(&[Vec3, Bool], Float), Run(|_, a| [sherpa(a.v(0), truth(a.v(1))); 3]), "plush_sherpa($*)"),
+        Run(|_, a| [round_cone(a.v(0), a.v(1), a.v(2), a.f(3), a.f(4)); 3])),
+    row("torus", Takes::Exactly(&[Vec3, Float, Float], Float), Run(|_, a| [torus(a.v(0), a.f(1), a.f(2)); 3])),
+    row("heart", Takes::Exactly(&[Vec2], Float), Run(|_, a| [heart(a.flat(0)); 3])),
+    row("segment", Takes::Exactly(&[Vec2, Vec2, Vec2], Float), Run(|_, a| [segment(a.flat(0), a.flat(1), a.flat(2)); 3])),
+    row("vnoise", Takes::Exactly(&[Vec3], Float), Run(|_, a| [vnoise(a.v(0)); 3])),
+    row("worley", Takes::Exactly(&[Vec3], Float), Run(|_, a| [worley(a.v(0)); 3])),
+    row("sherpa", Takes::Exactly(&[Vec3, Bool], Float), Run(|_, a| [sherpa(a.v(0), truth(a.v(1))); 3])),
     reading(&["eye_kind", "blink"], row("bead_eye", Takes::Exactly(&[Vec3, Vec3, Float, Float], Float),
-        Run(|_, a| [bead_eye(a.v(0), a.v(1), a.f(2), a.f(3), a.f(4), a.f(5)); 3]), "plush_bead_eye($*)")),
+        Run(|_, a| [bead_eye(a.v(0), a.v(1), a.f(2), a.f(3), a.f(4), a.f(5)); 3]))),
     reading(&["look"], row("eye_dir", Takes::Exactly(&[Float, Vec3, Vec2], Vec3),
-        Run(|_, a| eye_dir(a.f(0), a.v(1), a.flat(2), a.flat(3))), "plush_eye_dir($*)")),
+        Run(|_, a| eye_dir(a.f(0), a.v(1), a.flat(2), a.flat(3))))),
 ];
 
 #[rustfmt::skip]
 pub(crate) static PREFIX: [Builtin; 2] = [
-    row("-", Takes::Numbers, Run(|w, a| map(w, a.v(0), |x| -x)), "(-$0)"),
-    row("!", Takes::Every("`!`", Bool, Bool), Run(|_, a| flag(!truth(a.v(0)))), "(!$0)"),
+    row("-", Takes::Numbers, Run(|w, a| map(w, a.v(0), |x| -x))),
+    row("!", Takes::Every("`!`", Bool, Bool), Run(|_, a| flag(!truth(a.v(0))))),
 ];
 
 #[rustfmt::skip]
 pub(crate) static INFIX: [Builtin; 12] = [
-    row("&&", Takes::Every("&&", Bool, Bool), And, "($0 && $1)"),
-    row("||", Takes::Every("||", Bool, Bool), Or, "($0 || $1)"),
-    row("<", Takes::Every("<", Float, Bool), Run(|_, a| flag(a.f(0) < a.f(1))), "($0 < $1)"),
-    row("<=", Takes::Every("<=", Float, Bool), Run(|_, a| flag(a.f(0) <= a.f(1))), "($0 <= $1)"),
-    row(">", Takes::Every(">", Float, Bool), Run(|_, a| flag(a.f(0) > a.f(1))), "($0 > $1)"),
-    row(">=", Takes::Every(">=", Float, Bool), Run(|_, a| flag(a.f(0) >= a.f(1))), "($0 >= $1)"),
-    row("==", Takes::Every("==", Float, Bool), Run(|_, a| flag(same(a.f(0), a.f(1)))), "($0 == $1)"),
-    row("!=", Takes::Every("!=", Float, Bool), Run(|_, a| flag(!same(a.f(0), a.f(1)))), "($0 != $1)"),
-    row("+", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x + y)), "($0 + $1)"),
-    row("-", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x - y)), "($0 - $1)"),
-    row("*", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x * y)), "($0 * $1)"),
-    row("/", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x / y)), "($0 / $1)"),
+    row("&&", Takes::Every("&&", Bool, Bool), And),
+    row("||", Takes::Every("||", Bool, Bool), Or),
+    row("<", Takes::Every("<", Float, Bool), Run(|_, a| flag(a.f(0) < a.f(1)))),
+    row("<=", Takes::Every("<=", Float, Bool), Run(|_, a| flag(a.f(0) <= a.f(1)))),
+    row(">", Takes::Every(">", Float, Bool), Run(|_, a| flag(a.f(0) > a.f(1)))),
+    row(">=", Takes::Every(">=", Float, Bool), Run(|_, a| flag(a.f(0) >= a.f(1)))),
+    row("==", Takes::Every("==", Float, Bool), Run(|_, a| flag(same(a.f(0), a.f(1))))),
+    row("!=", Takes::Every("!=", Float, Bool), Run(|_, a| flag(!same(a.f(0), a.f(1))))),
+    row("+", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x + y))),
+    row("-", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x - y))),
+    row("*", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x * y))),
+    row("/", Takes::Numbers, Run(|w, a| zip(w, [a.v(0), a.v(1)], |x, y| x / y))),
 ];
 
-pub(crate) static CHOICE: [Builtin; 1] = [row("?", Takes::Choice, Choose, "select($2, $1, $0)")];
+pub(crate) static CHOICE: [Builtin; 1] = [row("?", Takes::Choice, Choose)];
 
 fn long(width: usize, v: Lanes) -> Lanes {
     [inner(width, v, v).sqrt(); 3]
@@ -139,15 +137,6 @@ pub(crate) fn named(table: &'static [Builtin], name: &str) -> Result<&'static Bu
 }
 
 impl Builtin {
-    /// Its WGSL for a result of type `ty`: `$0`.. are the arguments, `$*` all of them, `$T` the type, `$N` its width.
-    #[must_use]
-    pub fn wgsl(&self, ty: BodyType) -> &'static str {
-        match (self.name, ty) {
-            ("normalize", Float) => "($0 / abs($0))",
-            _ => self.wgsl,
-        }
-    }
-
     pub(crate) fn result(&self, args: &[BodyType]) -> Result<BodyType, BodyError> {
         let name = self.name;
         let refuse = |why: &str| Err(BodyError::Type(format!("`{name}` {why}")));

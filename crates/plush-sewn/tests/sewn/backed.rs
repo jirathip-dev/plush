@@ -1,13 +1,13 @@
 use std::ops::Range;
 
 use loom_render::Vec3;
-use plush_loom::{Control, Face, Gaze, Look, Sides};
+use plush_loom::{Control, Face, Gaze, Sides};
 use plush_sewn::pattern::EyeKind;
 use plush_sewn::{Fabric, Pattern, Sewn};
 
 use super::acted::{only, pulled};
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{faced, idle};
 use crate::toys;
 
 const IRIS: Range<u8> = 77..79;
@@ -52,8 +52,7 @@ impl Sight {
     }
 
     fn seen(&self, joints: &Range<u8>, face: Face) -> Vec<Vec3> {
-        let look = Look { face, ..plain() };
-        let now = self.all.posed(&self.sewn.palette(&idle(), &look));
+        let now = self.all.posed(&self.sewn.palette(&idle(), &faced(face)));
         let round = (self.high.y - self.low.y) * 0.5;
         let middle = self.high - round * Vec3::new(0.74, 1.0, 0.0);
         let near = |tri: &&[usize; 3]| {

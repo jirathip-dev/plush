@@ -7,19 +7,11 @@ use plushspec::{PlushRigPose, SoftFrame, SoftMotion};
 use super::dents::beside;
 use super::idle;
 use super::pressed::{Press, SECONDS, STEPS, film, named};
+use super::pushes::{PRESS, still};
 use crate::toys;
 
-const PRESS: Press = Press {
-    place: Place::Belly,
-    ball: 0.055,
-    deep: 0.045,
-};
 const FRAMES: u16 = 5;
 const FIRST: u16 = 13;
-
-fn still(_: f32) -> PlushRigPose {
-    idle()
-}
 
 fn turning(seconds: f32) -> PlushRigPose {
     PlushRigPose {

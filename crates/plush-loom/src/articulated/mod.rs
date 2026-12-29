@@ -65,26 +65,18 @@ pub struct ArticulatedFrame {
 /// Converts a `plushspec::rig::Frame` to a `loom_render::Mat4`.
 #[must_use]
 pub fn frame_mat4(frame: &Frame) -> Mat4 {
-    let r = frame.rotation;
-    let s = frame.s;
-    Mat4::from_cols_array(&[
-        r[0][0] * s,
-        r[1][0] * s,
-        r[2][0] * s,
-        0.0,
-        r[0][1] * s,
-        r[1][1] * s,
-        r[2][1] * s,
-        0.0,
-        r[0][2] * s,
-        r[1][2] * s,
-        r[2][2] * s,
-        0.0,
-        frame.origin[0],
-        frame.origin[1],
-        frame.origin[2],
-        1.0,
+    let row = |turn: [f32; 3], at: f32| {
+        let [x, y, z] = turn.map(|v| v * frame.s);
+        [x, y, z, at]
+    };
+    let ([x, y, z], [right, up, ahead]) = (frame.rotation, frame.origin);
+    Mat4::from_cols_array_2d(&[
+        row(x, right),
+        row(y, up),
+        row(z, ahead),
+        [0.0, 0.0, 0.0, 1.0],
     ])
+    .transpose()
 }
 
 /// Evaluates an articulated plush character from its rig, pose, expression and idle life.

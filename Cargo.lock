@@ -949,15 +949,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "plush-wgsl"
-version = "0.1.0"
-dependencies = [
- "naga",
- "plushspec",
- "serde_json",
-]
-
-[[package]]
 name = "plushspec"
 version = "0.1.0"
 dependencies = [

@@ -1,23 +1,17 @@
 use loom_render::Skin;
-use plush_loom::{Gesture, Talk};
+use plush_loom::Talk;
 use plush_sewn::toy::seated;
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{GESTURES, idle, plain};
 use crate::toys;
 
 const ROWS: usize = 4;
 const WIDENS: f32 = 0.06;
 const NARROWS: f32 = 0.08;
-const GESTURES: [Gesture; 5] = [
-    Gesture::Strike,
-    Gesture::Brace,
-    Gesture::Aim,
-    Gesture::Cast,
-    Gesture::Recoil,
-];
 
 struct Hem {
     toy: Sewn,
@@ -110,26 +104,21 @@ fn keeps_its_width(poses: impl Fn(&Pattern) -> Vec<Vec<(String, PlushRigPose)>> 
         ("coat", Garment::coat(felt)),
         ("skirt", Garment::skirt(felt)),
     ];
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            let poses = &poses;
-            scope.spawn(move || {
-                let sweeps = poses(&pattern);
-                for (wears, garment) in cuts {
-                    let hem = Hem::of(&pattern, garment);
-                    for sweep in &sweeps {
-                        let still = sweep.first().map_or(0.0, |(_, pose)| hem.wide(pose));
-                        assert!(still > 0.1, "{name} {wears}: no hem");
-                        for (motion, pose) in sweep {
-                            let by = hem.wide(pose) - still;
-                            assert!(
-                                (-NARROWS..WIDENS).contains(&by),
-                                "{name} {wears}, {motion}: {still} wide, then {by} more"
-                            );
-                        }
-                    }
+    beside(toys::all(), |(name, pattern)| {
+        let sweeps = poses(&pattern);
+        for (wears, garment) in cuts {
+            let hem = Hem::of(&pattern, garment);
+            for sweep in &sweeps {
+                let still = sweep.first().map_or(0.0, |(_, pose)| hem.wide(pose));
+                assert!(still > 0.1, "{name} {wears}: no hem");
+                for (motion, pose) in sweep {
+                    let by = hem.wide(pose) - still;
+                    assert!(
+                        (-NARROWS..WIDENS).contains(&by),
+                        "{name} {wears}, {motion}: {still} wide, then {by} more"
+                    );
                 }
-            });
+            }
         }
     });
 }

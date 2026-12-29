@@ -229,12 +229,7 @@ impl Doll {
     fn stitch(&self, goods: &mut Goods, threads: Vec<Thread>, skin: &dyn Fn(Vec3, Vec3) -> Skin) {
         let gauge = [0.050, 0.030, 0.0052].map(|size| size * self.field.unit);
         for (path, colour) in threads {
-            Kit {
-                goods: &mut *goods,
-                stuff: Fabric::FELT.dyed(colour),
-                nap: 0.0,
-            }
-            .stitches(&path, gauge, skin);
+            Kit::of(goods, Fabric::FELT.dyed(colour), 0.0).stitches(&path, gauge, skin);
         }
     }
 

@@ -1,9 +1,7 @@
-use super::spec_root;
-use super::walk_grounds::{DT, SPOT, TURN_FROM, TURN_TO, grounds};
-use plushspec::walk::{Feet, Ground, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose};
-use std::error::Error;
-use std::fs;
+use super::walk_grounds::{DT, SPOT, TURN_FROM, TURN_TO, grounds, stances};
+use super::{Checked, raw, walk_fixture};
+use plushspec::Plush;
+use plushspec::walk::{Ground, Stance, Walker};
 
 struct Inputs {
     heading: f32,
@@ -19,36 +17,19 @@ fn ulp(x: f32, away: bool) -> f32 {
 fn nudged(heading: f32, spot: [f32; 2]) -> Vec<Inputs> {
     let mut out = Vec::new();
     for away in [false, true] {
-        out.push(Inputs {
-            heading,
-            spot: [ulp(spot[0], away), spot[1]],
-            dt: DT,
-        });
-        out.push(Inputs {
-            heading,
-            spot: [spot[0], ulp(spot[1], away)],
-            dt: DT,
-        });
-        out.push(Inputs {
-            heading,
-            spot,
-            dt: ulp(DT, away),
-        });
+        let own = [
+            ([ulp(spot[0], away), spot[1]], DT),
+            ([spot[0], ulp(spot[1], away)], DT),
+            (spot, ulp(DT, away)),
+        ];
+        out.extend(own.map(|(spot, dt)| Inputs { heading, spot, dt }));
     }
     out
 }
 
 fn walk(plush: &Plush, ground: &dyn Ground, steps: usize, inputs: &Inputs) -> Vec<Stance> {
-    let pose = PlushRigPose::default();
-    let walk = Walk {
-        towards: Some(inputs.spot),
-        pose: &pose,
-        feet: Feet::Placed,
-    };
-    let mut walker = Walker::new(plush, [0.0, 0.0], inputs.heading);
-    (0..steps)
-        .map(|_| walker.step(inputs.dt, &walk, ground))
-        .collect()
+    let walker = Walker::new(plush, [0.0, 0.0], inputs.heading);
+    stances(walker, inputs.spot, ground, [inputs.dt].repeat(steps))
 }
 
 fn ik_degrees(stance: &Stance) -> [f32; 6] {
@@ -60,11 +41,8 @@ fn ik_degrees(stance: &Stance) -> [f32; 6] {
 
 fn widest(a: &[[f32; 6]], b: &[[f32; 6]]) -> Result<f32, String> {
     if a.len() != b.len() {
-        return Err(format!(
-            "walks differ in length: {} vs {}",
-            a.len(),
-            b.len()
-        ));
+        let (a, b) = (a.len(), b.len());
+        return Err(format!("walks differ in length: {a} vs {b}"));
     }
     let mut width = 0.0_f32;
     for (step, (a, b)) in a.iter().zip(b).enumerate() {
@@ -84,24 +62,13 @@ fn degrees(stances: &[Stance]) -> Vec<[f32; 6]> {
     stances.iter().map(ik_degrees).collect()
 }
 
-fn fixture() -> Result<(Plush, usize, f32), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-conformance-v2.json"))?;
-    let fixture: serde_json::Value = serde_json::from_str(&raw)?;
-    let field = |key: &str| fixture.get(key).ok_or(format!("fixture has no {key}"));
-    let plush_file: String = serde_json::from_value(field("plush")?.clone())?;
-    let steps: usize = serde_json::from_value(field("steps")?.clone())?;
-    let ik: f32 = serde_json::from_value(field("ik_angle_tolerance")?.clone())?;
-    let plush = Plush::read(&fs::read_to_string(
-        spec_root().join("fixtures").join(plush_file),
-    )?)?;
-    Ok((plush, steps, ik))
+fn fixture() -> Checked<(Plush, usize, f32)> {
+    let own = walk_fixture::read()?;
+    let plush = Plush::read(&raw(&own.plush)?)?;
+    Ok((plush, own.steps, own.ik_angle_tolerance))
 }
 
-fn stays_within_tolerance(
-    heading: f32,
-    spot: [f32; 2],
-    steps: usize,
-) -> Result<(), Box<dyn Error>> {
+fn stays_within_tolerance(heading: f32, spot: [f32; 2], steps: usize) -> Checked {
     let (plush, _, ik) = fixture()?;
     let exact = Inputs {
         heading,
@@ -129,18 +96,18 @@ fn stays_within_tolerance(
 }
 
 #[test]
-fn bug_63_ik_degrees_stay_within_tolerance_under_ulp_noise() -> Result<(), Box<dyn Error>> {
+fn bug_63_ik_degrees_stay_within_tolerance_under_ulp_noise() -> Checked {
     let (_, steps, _) = fixture()?;
     stays_within_tolerance(0.0, SPOT, steps)
 }
 
 #[test]
-fn bug_91_a_sharp_turn_stays_within_tolerance_under_ulp_noise() -> Result<(), Box<dyn Error>> {
+fn bug_91_a_sharp_turn_stays_within_tolerance_under_ulp_noise() -> Checked {
     stays_within_tolerance(TURN_FROM, TURN_TO, 120)
 }
 
 #[test]
-fn bug_63_ik_angle_tolerance_stays_a_few_millidegrees() -> Result<(), Box<dyn Error>> {
+fn bug_63_ik_angle_tolerance_stays_a_few_millidegrees() -> Checked {
     let (_, _, ik) = fixture()?;
     assert!(
         ik > 0.0 && ik <= 5e-3,

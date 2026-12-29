@@ -1,6 +1,7 @@
 use loom_render::Vec3;
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn, Stuff};
 
+use super::dents::beside;
 use super::garments;
 use super::layers::{Cut, pairs};
 use super::near::Near;
@@ -119,15 +120,11 @@ fn torn(metal: Stuff) -> Vec<(String, Outfit)> {
 
 fn stays_shut(outfits: fn(Stuff) -> Vec<(String, Outfit)>) {
     let metal = Fabric::METAL.dyed([0.5; 3]);
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                let sights = Sights::of(&pattern);
-                for (wears, outfit) in outfits(metal) {
-                    let open = sights.open(&Sewn::dressed(&pattern, &outfit), true);
-                    assert!(open < HOLES, "{name} {wears}: {open} of it is open");
-                }
-            });
+    beside(toys::all(), |(name, pattern)| {
+        let sights = Sights::of(&pattern);
+        for (wears, outfit) in outfits(metal) {
+            let open = sights.open(&Sewn::dressed(&pattern, &outfit), true);
+            assert!(open < HOLES, "{name} {wears}: {open} of it is open");
         }
     });
 }

@@ -1,22 +1,43 @@
-use loom_render::{Mat4, Posed, Vec3};
+use loom_render::{Level, Mat4, Posed, Touch, Touchable, Vec3, touch};
 use plush_loom::Expression;
 use plush_sewn::pattern::{Build, Ears, NoseMark, Snout, Tail};
 use plush_sewn::toy::{Stride, seated};
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Place, Prop, Sewn, Surface};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::solid::{Solid, away};
 use super::{idle, plain};
 use crate::{outfits, toys};
 
-fn still(surface: &Surface) -> Option<Posed> {
-    surface.touchable().pose(Mat4::IDENTITY, &[])
+pub fn bare() -> Pattern {
+    Build::default().pattern(Fabric::FELT.dyed([0.5; 3]))
+}
+
+/// What a hand can touch of a toy, close by and from afar.
+pub fn both(pattern: &Pattern) -> [(bool, Surface); 2] {
+    let toy = Sewn::new(pattern);
+    [true, false].map(|near| (near, toy.surface(near)))
+}
+
+pub fn head_of(pattern: &Pattern) -> Vec3 {
+    Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head)
+}
+
+/// The skin of `patch`, and any pile over it, met by a small ball at `at`.
+pub fn met(patch: &Posed, at: Vec3) -> Option<Touch> {
+    let ball = still(&Touchable::hull(&[at], &[[0; 3]], 0.01))?;
+    touch(patch, &ball, 5.0, Level::Exact)
+}
+
+pub fn still(skin: &Touchable) -> Option<Posed> {
+    skin.pose(Mat4::IDENTITY, &[])
 }
 
 pub fn at_rest(surface: &Surface, name: impl AsRef<str>) -> Vec3 {
     let spot = surface
         .named(name)
-        .and_then(|spot| still(surface)?.at(spot));
+        .and_then(|spot| still(&surface.touchable())?.at(spot));
     spot.map_or(Vec3::NAN, |spot| spot.at)
 }
 
@@ -75,16 +96,15 @@ fn on_the_skin(name: &str, pattern: &Pattern, toy: &Sewn, near: bool) {
 #[test]
 fn every_place_is_on_the_drawn_skin_in_any_pose_and_placement() {
     let wears = outfits::all().into_iter().cycle();
-    std::thread::scope(|scope| {
-        for ((name, pattern), (_, outfit)) in toys::all().into_iter().zip(wears) {
-            scope.spawn(move || {
-                let toy = Sewn::dressed(&pattern, &outfit);
-                for near in [true, false] {
-                    on_the_skin(name, &pattern, &toy, near);
-                }
-            });
-        }
-    });
+    beside(
+        toys::all().into_iter().zip(wears),
+        |((name, pattern), (_, outfit))| {
+            let toy = Sewn::dressed(&pattern, &outfit);
+            for near in [true, false] {
+                on_the_skin(name, &pattern, &toy, near);
+            }
+        },
+    );
 }
 
 #[test]

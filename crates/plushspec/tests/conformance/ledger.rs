@@ -1,3 +1,5 @@
+use super::law_lists::owed;
+use super::runnable::{Files, crate_files, runs};
 use crate::active_gates::{CONFIG, Gate, active, gate_files, rust_globs};
 use crate::ci_workflows::repo_root;
 use crate::mutant_paths::{sources, unnamed};
@@ -5,13 +7,6 @@ use crate::toml::{Value, find, read};
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
-
-use law_lists::OWED;
-use runnable::{Files, crate_files, runs};
-
-pub(crate) mod law_lists;
-mod runnable;
-mod target_modules;
 
 fn by_law(gate: &str) -> Result<Vec<String>, String> {
     let gate = read(gate)?;
@@ -102,7 +97,7 @@ impl Repo {
     }
 
     pub(crate) fn lost(&self) -> Result<Vec<&str>, String> {
-        Ok(unnamed(&self.unheld()?, &OWED))
+        Ok(unnamed(&self.unheld()?, &owed()))
     }
 }
 

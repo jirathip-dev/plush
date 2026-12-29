@@ -41,14 +41,14 @@ fn unjudged<'a>(sources: &'a [String], gates: &[String]) -> Vec<&'a str> {
     left.filter(|path| !under(path)).collect()
 }
 
-pub(crate) fn unnamed<'a>(left: &[&'a str], owed: &[&str]) -> Vec<&'a str> {
-    let known = |path: &str| owed.iter().any(|start| path.starts_with(start));
+pub(crate) fn unnamed<'a>(left: &[&'a str], owed: &[impl AsRef<str>]) -> Vec<&'a str> {
+    let known = |path: &str| owed.iter().any(|start| path.starts_with(start.as_ref()));
     left.iter().copied().filter(|path| !known(path)).collect()
 }
 
-pub(crate) fn paid<'a>(left: &[&str], owed: &[&'a str]) -> Vec<&'a str> {
+pub(crate) fn paid<'a>(left: &[&str], owed: &'a [impl AsRef<str>]) -> Vec<&'a str> {
     let idle = |start: &&str| !left.iter().any(|path| path.starts_with(start));
-    owed.iter().copied().filter(idle).collect()
+    owed.iter().map(AsRef::as_ref).filter(idle).collect()
 }
 
 fn proof(path: &str) -> bool {

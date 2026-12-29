@@ -34,6 +34,12 @@ pub(crate) const DOWN: Key = Key {
     ],
 };
 
+const UP: Key = Key {
+    tuck: 0.0,
+    feet: STAND,
+    ..DOWN
+};
+
 pub(crate) const DODGE: [Key; 2] = [
     Key {
         at: 0.30,
@@ -42,9 +48,7 @@ pub(crate) const DODGE: [Key; 2] = [
         head: [-8.0, 0.0, 12.0],
         arms: [[-46.0, 40.0], [-58.0, 24.0]],
         elbows: [24.0, 38.0],
-        tuck: 0.0,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.56,
@@ -53,9 +57,7 @@ pub(crate) const DODGE: [Key; 2] = [
         head: [-5.0, 0.0, 10.0],
         arms: [[-44.0, 36.0], [-54.0, 24.0]],
         elbows: [22.0, 34.0],
-        tuck: 0.0,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
 ];
 
@@ -67,9 +69,7 @@ pub(crate) const STAGGER: [Key; 3] = [
         head: [12.0, -8.0, 4.0],
         arms: [[-30.0, 40.0], [-40.0, 46.0]],
         elbows: [16.0, 20.0],
-        tuck: 0.0,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.42,
@@ -78,9 +78,8 @@ pub(crate) const STAGGER: [Key; 3] = [
         head: [8.0, 6.0, -4.0],
         arms: [[-24.0, 52.0], [-30.0, 36.0]],
         elbows: [20.0, 16.0],
-        tuck: 0.0,
         feet: [Place::Back(0.0), Place::Back(0.50)],
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.66,
@@ -89,9 +88,8 @@ pub(crate) const STAGGER: [Key; 3] = [
         head: [6.0, 2.0, 0.0],
         arms: [[-34.0, 30.0], [-34.0, 28.0]],
         elbows: [20.0, 20.0],
-        tuck: 0.0,
         feet: [Place::Back(0.0), Place::Back(0.50)],
-        ..DOWN
+        ..UP
     },
 ];
 
@@ -104,8 +102,7 @@ pub(crate) const KNOCKDOWN: [Key; 4] = [
         arms: [[-34.0, 52.0], [-44.0, 58.0]],
         elbows: [14.0, 18.0],
         tuck: 0.3,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.56,
@@ -131,9 +128,8 @@ pub(crate) const GET_UP: [Key; 2] = [
         head: [10.0, 0.0, -4.0],
         arms: [[14.0, 34.0], [-8.0, 34.0]],
         elbows: [6.0, 24.0],
-        tuck: 0.0,
         feet: [Place::Ahead(0.0, 0.62, 0.0), Place::Ahead(0.0, 0.74, 0.0)],
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.70,
@@ -142,9 +138,7 @@ pub(crate) const GET_UP: [Key; 2] = [
         head: [-10.0, 0.0, 0.0],
         arms: [[-44.0, 18.0], [-44.0, 18.0]],
         elbows: [30.0, 30.0],
-        tuck: 0.0,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
 ];
 
@@ -156,9 +150,7 @@ pub(crate) const DEFEAT: [Key; 3] = [
         head: [16.0, 0.0, 6.0],
         arms: [[-22.0, 24.0], [-26.0, 22.0]],
         elbows: [14.0, 16.0],
-        tuck: 0.0,
-        feet: STAND,
-        ..DOWN
+        ..UP
     },
     Key {
         at: 0.60,
@@ -167,23 +159,21 @@ pub(crate) const DEFEAT: [Key; 3] = [
         head: [12.0, 0.0, 6.0],
         arms: [[-24.0, 32.0], [-26.0, 30.0]],
         elbows: [16.0, 18.0],
-        tuck: 0.0,
         feet: [
             Place::Ahead(0.10, 0.86, 40.0),
             Place::Ahead(0.10, 0.86, 40.0),
         ],
-        ..DOWN
+        ..UP
     },
     Key {
         body: [20.0, 4.0],
         head: [30.0, 0.0, 10.0],
         arms: [[-34.0, 22.0], [-36.0, 20.0]],
         elbows: [12.0, 14.0],
-        tuck: 0.0,
         feet: [
             Place::Ahead(0.10, 0.86, 48.0),
             Place::Ahead(0.10, 0.86, 40.0),
         ],
-        ..DOWN
+        ..UP
     },
 ];

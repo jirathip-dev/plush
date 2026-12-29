@@ -1,6 +1,6 @@
-use super::spec_root;
+use super::convert_edges::holder;
+use super::{Checked, spec_root, tree};
 use serde_json::{Map, Value};
-use std::error::Error;
 use std::fs;
 
 struct Checker<'a> {
@@ -116,18 +116,14 @@ fn bounds(s: &Value, v: &Value, at: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn json(path: &str) -> Result<Value, Box<dyn Error>> {
+pub fn json(path: &str) -> Checked<Value> {
     Ok(serde_json::from_str(&fs::read_to_string(
         spec_root().join(path),
     )?)?)
 }
 
-fn set(doc: &mut Value, at: &str, key: &str, value: Value) -> Result<(), Box<dyn Error>> {
-    let o = doc
-        .pointer_mut(at)
-        .and_then(Value::as_object_mut)
-        .ok_or(at.to_string())?;
-    o.insert(key.into(), value);
+fn set(doc: &mut Value, at: &str, key: &str, value: Value) -> Checked {
+    holder(doc, at)?.insert(key.into(), value);
     Ok(())
 }
 
@@ -136,7 +132,7 @@ pub fn validate(schema: &Value, doc: &Value) -> Result<(), String> {
 }
 
 #[test]
-fn fixtures_match_their_schemas() -> Result<(), Box<dyn Error>> {
+fn fixtures_match_their_schemas() -> Checked {
     for (schema, fixture) in [
         ("plush", "neutral-plush.plush.json"),
         ("outfit", "neutral-outfit.outfit.json"),
@@ -155,7 +151,7 @@ fn fixtures_match_their_schemas() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn primitive_fixtures_cover_every_kind_and_match_the_schema() -> Result<(), Box<dyn Error>> {
+fn primitive_fixtures_cover_every_kind_and_match_the_schema() -> Checked {
     let schema = json("schemas/primitive.schema.json")?;
     let fixture = json("fixtures/sdf-conformance-v1.json")?;
     let cases = fixture
@@ -189,33 +185,46 @@ fn primitive_fixtures_cover_every_kind_and_match_the_schema() -> Result<(), Box<
 }
 
 #[test]
-fn schemas_refuse_wrong_shapes() -> Result<(), Box<dyn Error>> {
-    let outfit_schema = json("schemas/outfit.schema.json")?;
-    let mut outfit = json("fixtures/neutral-outfit.outfit.json")?;
-    set(&mut outfit, "", "gait", Value::Object(Map::new()))?;
-    assert!(validate(&outfit_schema, &outfit).is_err());
-    let plush_schema = json("schemas/plush.schema.json")?;
-    let mut plush = json("fixtures/neutral-plush.plush.json")?;
-    set(&mut plush, "", "schema_version", 1.into())?;
-    assert!(validate(&plush_schema, &plush).is_err());
-    let mut plush = json("fixtures/neutral-plush.plush.json")?;
-    set(&mut plush, "/body/parts/0", "colour", "red".into())?;
-    assert!(validate(&plush_schema, &plush).is_err());
-    let prop_schema = json("schemas/prop.schema.json")?;
-    let mut prop = json("fixtures/neutral-block.prop.json")?;
-    set(&mut prop, "", "rig", Value::Object(Map::new()))?;
-    assert!(validate(&prop_schema, &prop).is_err());
-    let motion_schema = json("schemas/motion.schema.json")?;
-    let mut motion = json("fixtures/neutral-press.motion.json")?;
-    set(&mut motion, "/frames/1/marks/0", "pressed", 1.5.into())?;
-    assert!(validate(&motion_schema, &motion).is_err());
-    let scene_schema = json("schemas/scene.schema.json")?;
-    let mut scene = json("fixtures/neutral-yard.scene.json")?;
-    set(&mut scene, "", "backdrop", "studio".into())?;
-    assert!(validate(&scene_schema, &scene).is_err());
-    let pose_schema = json("schemas/pose.schema.json")?;
-    let mut poses = json("fixtures/neutral-poses.poses.json")?;
-    set(&mut poses, "/wave", "eyes", "squint".into())?;
-    assert!(validate(&pose_schema, &poses).is_err());
+fn schemas_refuse_wrong_shapes() -> Checked {
+    let (part, mark) = ("/body/parts/0", "/frames/1/marks/0");
+    let empty = Value::Object(Map::new());
+    for (schema, fixture, at, key, value) in [
+        ("outfit", "neutral-outfit.outfit", "", "gait", empty.clone()),
+        (
+            "plush",
+            "neutral-plush.plush",
+            "",
+            "schema_version",
+            1.into(),
+        ),
+        ("plush", "neutral-plush.plush", part, "colour", "red".into()),
+        ("prop", "neutral-block.prop", "", "rig", empty),
+        (
+            "motion",
+            "neutral-press.motion",
+            mark,
+            "pressed",
+            1.5.into(),
+        ),
+        (
+            "scene",
+            "neutral-yard.scene",
+            "",
+            "backdrop",
+            "studio".into(),
+        ),
+        (
+            "pose",
+            "neutral-poses.poses",
+            "/wave",
+            "eyes",
+            "squint".into(),
+        ),
+    ] {
+        let mut doc = tree(&format!("{fixture}.json"))?;
+        set(&mut doc, at, key, value)?;
+        let schema = json(&format!("schemas/{schema}.schema.json"))?;
+        assert!(validate(&schema, &doc).is_err(), "{fixture}: {key}");
+    }
     Ok(())
 }

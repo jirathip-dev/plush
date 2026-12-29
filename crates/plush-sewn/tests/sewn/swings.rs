@@ -3,6 +3,7 @@ use loom_render::{Mat4, Vec3, Vertex};
 use plush_sewn::Sewn;
 use plushspec::{PlushRigPose, SoftFrame, SoftLate, SoftMotion};
 
+use super::follows::filmed;
 use super::pressed::SECONDS;
 use super::{idle, plain};
 use crate::toys;
@@ -83,13 +84,7 @@ fn swung(toy: &Sewn, frames: u16, pose: impl Fn(f32) -> PlushRigPose) -> SoftMot
             ..SoftFrame::default()
         });
     }
-    SoftMotion {
-        schema_version: 1,
-        id: "swung".into(),
-        seconds: SECONDS,
-        grain: 0.1,
-        frames: told,
-    }
+    filmed("swung", 0.1, told)
 }
 
 fn angle([.., w]: [f32; 4]) -> f32 {
@@ -200,13 +195,7 @@ fn a_late_ear_turns_about_its_root_and_takes_nothing_else_along() {
     for (name, pattern) in toys::all() {
         let toy = Sewn::new(&pattern);
         let loose = toy.loose(&idle(), &plain());
-        let motion = SoftMotion {
-            schema_version: 1,
-            id: "late".into(),
-            seconds: SECONDS,
-            grain: 0.1,
-            frames: Vec::new(),
-        };
+        let motion = filmed("late", 0.1, Vec::new());
         let follower = toy.follower(&motion, true);
         let posed = |late: SoftLate| {
             let frame = SoftFrame {

@@ -15,79 +15,59 @@ use crate::pattern::{Bone, Form, Pattern, Piece};
 const PROUD: f32 = 1.02;
 const BALL: [f32; 5] = [0.20, 0.25, 0.30, 0.35, 0.40];
 
-/// A place every toy has if its pattern has that part. The nose is its tip, or that of a beak or snout without one; the cheeks are where the blush is, or would be; a palm is the side of the paw that holds, a sole is under the ball of the foot, clear of the bend of the ankle, and an ear is its tip, or the outside of one at the side of the head. Left and right are those of `arm_l` and `arm_r` in a pose.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Place {
-    Nose,
-    LeftCheek,
-    RightCheek,
-    LeftPalm,
-    RightPalm,
-    LeftSole,
-    RightSole,
-    Belly,
-    Back,
-    LeftEar,
-    RightEar,
-    TailTip,
+macro_rules! places {
+    ($($place:ident $name:literal $part:ident $twin:expr;)*) => {
+        /// A place every toy has if its pattern has that part. The nose is its tip, or that of a beak or snout without one; the cheeks are where the blush is, or would be; a palm is the side of the paw that holds, a sole is under the ball of the foot, clear of the bend of the ankle, and an ear is its tip, or the outside of one at the side of the head. Left and right are those of `arm_l` and `arm_r` in a pose.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        pub enum Place {
+            $($place,)*
+        }
+
+        impl Place {
+            pub const ALL: [Self; 12] = [$(Self::$place,)*];
+
+            const fn told(self) -> (&'static str, Bone, Option<Self>) {
+                match self {
+                    $(Self::$place => ($name, Bone::$part, $twin),)*
+                }
+            }
+        }
+    };
+}
+
+places! {
+    Nose "nose" Head None;
+    LeftCheek "left cheek" Head Some(Self::RightCheek);
+    RightCheek "right cheek" Head None;
+    LeftPalm "left palm" Fore Some(Self::RightPalm);
+    RightPalm "right palm" Fore None;
+    LeftSole "left sole" Foot Some(Self::RightSole);
+    RightSole "right sole" Foot None;
+    Belly "belly" Hips None;
+    Back "back" Hips None;
+    LeftEar "left ear" Head Some(Self::RightEar);
+    RightEar "right ear" Head None;
+    TailTip "tail tip" Tail None;
 }
 
 impl Place {
-    pub const ALL: [Self; 12] = [
-        Self::Nose,
-        Self::LeftCheek,
-        Self::RightCheek,
-        Self::LeftPalm,
-        Self::RightPalm,
-        Self::LeftSole,
-        Self::RightSole,
-        Self::Belly,
-        Self::Back,
-        Self::LeftEar,
-        Self::RightEar,
-        Self::TailTip,
-    ];
-
     /// What loom's `Touchable::named` knows it by.
     #[must_use]
     pub const fn name(self) -> &'static str {
-        match self {
-            Self::Nose => "nose",
-            Self::LeftCheek => "left cheek",
-            Self::RightCheek => "right cheek",
-            Self::LeftPalm => "left palm",
-            Self::RightPalm => "right palm",
-            Self::LeftSole => "left sole",
-            Self::RightSole => "right sole",
-            Self::Belly => "belly",
-            Self::Back => "back",
-            Self::LeftEar => "left ear",
-            Self::RightEar => "right ear",
-            Self::TailTip => "tail tip",
-        }
+        self.told().0
     }
 
     pub(super) fn probes(doll: &Doll) -> impl Iterator<Item = (Self, Probe, Option<f32>)> {
         let sides = [false, true].map(|left| half(doll, left));
         Self::ALL.into_iter().filter_map(move |place| {
             let [right, left] = &sides;
-            let Some(twin) = place.twin() else {
+            let Some(twin) = place.told().2 else {
                 let (probe, most) = place.probe(right)?;
                 return Some((place, probe, most));
             };
             let (probe, most) = twin.probe(left)?;
             Some((place, probe.left(), most))
         })
-    }
-
-    const fn twin(self) -> Option<Self> {
-        match self {
-            Self::LeftCheek => Some(Self::RightCheek),
-            Self::LeftPalm => Some(Self::RightPalm),
-            Self::LeftSole => Some(Self::RightSole),
-            Self::LeftEar => Some(Self::RightEar),
-            _ => None,
-        }
     }
 
     fn probe(self, doll: &Doll) -> Option<(Probe, Option<f32>)> {
@@ -97,7 +77,7 @@ impl Place {
             let at = torso.at + Vec3::Y * (torso.size.y * up);
             Some(Probe::new(Bone::Hips, at, way))
         };
-        if !shown(doll, self.part()) {
+        if !shown(doll, self.told().1) {
             return None;
         }
         let probe = match self {
@@ -114,18 +94,6 @@ impl Place {
             Self::Back => trunk(0.15, Vec3::NEG_Z),
         };
         Some((probe?, None))
-    }
-
-    const fn part(self) -> Bone {
-        match self {
-            Self::Nose | Self::LeftCheek | Self::RightCheek | Self::LeftEar | Self::RightEar => {
-                Bone::Head
-            }
-            Self::LeftPalm | Self::RightPalm => Bone::Fore,
-            Self::LeftSole | Self::RightSole => Bone::Foot,
-            Self::Belly | Self::Back => Bone::Hips,
-            Self::TailTip => Bone::Tail,
-        }
     }
 }
 

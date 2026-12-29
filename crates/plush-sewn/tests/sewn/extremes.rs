@@ -4,8 +4,8 @@ use plushspec::{PlushRigPose, SoftFrame, SoftMark, SoftMotion, SoftPlace};
 
 use super::dents::beside;
 use super::follows::cast;
-use super::pressed::SECONDS;
-use super::{idle, plain};
+use super::follows::{filmed, pushed};
+use super::{idle, needed, plain};
 
 const MOST: f32 = f32::MAX;
 
@@ -18,16 +18,9 @@ fn turned() -> PlushRigPose {
 }
 
 fn read(grain: f32, frames: Vec<SoftFrame>) -> SoftMotion {
-    let own = SoftMotion {
-        schema_version: 1,
-        id: "far".into(),
-        seconds: SECONDS,
-        grain,
-        frames,
-    };
+    let own = filmed("far", grain, frames);
     let read = own.to_json();
-    let read = read.and_then(|json| SoftMotion::from_json_str(&json));
-    let read = read.unwrap_or_else(|e| unreachable!("{e}"));
+    let read = needed(read.and_then(|json| SoftMotion::from_json_str(&json)));
     assert_eq!(read, own);
     read
 }
@@ -38,17 +31,11 @@ fn places(by: impl Fn(i32) -> [f32; 3]) -> SoftFrame {
         on,
         by: by(on.iter().sum()),
     });
-    SoftFrame {
-        moved: moved.collect(),
-        ..SoftFrame::default()
-    }
+    pushed(moved.collect())
 }
 
 fn motions() -> Vec<(&'static str, SoftMotion)> {
-    let one = |on, by| SoftFrame {
-        moved: vec![SoftPlace { on, by }],
-        ..SoftFrame::default()
-    };
+    let one = |on, by| pushed(vec![SoftPlace { on, by }]);
     let mark = |at, radius| SoftMark {
         at,
         radius,
@@ -76,8 +63,7 @@ fn motions() -> Vec<(&'static str, SoftMotion)> {
 
 fn sound(name: &str, toy: &Sewn, motion: &SoftMotion, near: bool) {
     let follower = toy.follower(motion, near);
-    let gpu = Gpu::recording((64, 64));
-    let mut gpu = gpu.unwrap_or_else(|e| unreachable!("{e}"));
+    let mut gpu = needed(Gpu::recording((64, 64)));
     let shown = toy.upload(&mut gpu.device, &mut Fabrics::default());
     let patches = follower.upload(&mut gpu.device, &shown);
     let surface = toy.surface(near);

@@ -48,28 +48,8 @@ pub(super) fn narrow(of: f64) -> f32 {
 }
 
 fn dials(pose: &mut PlushRigPose) -> [&mut f32; DIALS] {
-    let PlushRigPose {
-        y,
-        lean,
-        roll,
-        head: [nod, turn, tilt],
-        arm_l: [swing_l, out_l],
-        elbow_l,
-        leg_l: [kick_l, wide_l],
-        knee_l,
-        ankle_l,
-        arm_r: [swing_r, out_r],
-        elbow_r,
-        leg_r: [kick_r, wide_r],
-        knee_r,
-        ankle_r,
-        tail,
-        ..
-    } = pose;
-    [
-        y, lean, roll, nod, turn, tilt, swing_l, out_l, elbow_l, kick_l, wide_l, knee_l, ankle_l,
-        swing_r, out_r, elbow_r, kick_r, wide_r, knee_r, ankle_r, tail,
-    ]
+    let [dials @ .., _, _, _] = pose.numbers_mut();
+    dials
 }
 
 pub(super) fn legs(pose: &mut PlushRigPose) -> [[&mut f32; 4]; 2] {
@@ -208,15 +188,9 @@ impl<'a> Bend<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pattern::Build;
-    use crate::stuff::Fabric;
+    use crate::count::tests::velvet;
 
     const SOLES: [Vec3; 2] = [Vec3::ZERO; 2];
-
-    fn shape() -> BodyShape {
-        let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
-        pattern.shape()
-    }
 
     #[test]
     fn no_bend_is_the_authors_own_pose() {
@@ -227,13 +201,13 @@ mod tests {
             ankle_r: 7.0,
             ..PlushRigPose::default()
         };
-        let own = Bend::new(&base, &shape(), SOLES, [1.0; 2]).pose(&[0.0; DIALS]);
+        let own = Bend::new(&base, &velvet().shape(), SOLES, [1.0; 2]).pose(&[0.0; DIALS]);
         assert_eq!(own, base);
     }
 
     #[test]
     fn joints_end_at_their_limits_or_where_the_author_put_them() {
-        let shape = shape();
+        let shape = velvet().shape();
         let (tame, wild) = (
             PlushRigPose::default(),
             PlushRigPose {
@@ -266,9 +240,9 @@ mod tests {
         };
         let own = PlushRigPose::default();
         let legs = [0, 9, 10, 11, 12, 16, 17, 18, 19];
-        let mut all = vec![(shape(), base, vec![11, 20])];
+        let mut all = vec![(velvet().shape(), base, vec![11, 20])];
         for bones in [0.0, f32::NAN, f32::INFINITY] {
-            let mut stumps = shape();
+            let mut stumps = velvet().shape();
             (stumps.rig.knee, stumps.rig.ankle) = ([bones; 3], [bones; 3]);
             all.push((stumps, own.clone(), legs.to_vec()));
         }

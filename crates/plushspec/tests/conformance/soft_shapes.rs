@@ -1,9 +1,8 @@
 use super::schemas::{json, validate};
+use super::soft::MOTION;
+use super::{Checked, edited};
 use plushspec::{PlushSpecError, SoftMotion};
 use serde_json::{Value, json};
-use std::error::Error;
-
-type Checked = Result<(), Box<dyn Error>>;
 
 fn refused(doc: &Value, at: &str) -> Checked {
     let schema = json("schemas/motion.schema.json")?;
@@ -34,9 +33,7 @@ fn an_array_is_never_read_for_an_object() -> Checked {
         ("/frames/1/marks/0", json!([[0.0, 0.0, 0.0], 0.1])),
         ("/frames/1/marks/0", json!([[0.0, 0.0, 0.0], 0.1, 0.5, 0.5])),
     ] {
-        let mut doc = json("fixtures/neutral-press.motion.json")?;
-        *doc.pointer_mut(at).ok_or(at)? = value;
-        refused(&doc, at)?;
+        refused(&edited(MOTION, &[(at, value)])?, at)?;
     }
     refused(&json!([1, "own", 0.1, 0.1, []]), "a whole file")
 }
@@ -50,16 +47,12 @@ fn nothing_but_an_object_stands_for_one_and_nothing_but_a_list_for_a_list() -> C
         "/frames/1/marks/0",
     ] {
         for value in [json!(null), json!(1), json!("own"), json!(true)] {
-            let mut doc = json("fixtures/neutral-press.motion.json")?;
-            *doc.pointer_mut(at).ok_or(at)? = value;
-            refused(&doc, at)?;
+            refused(&edited(MOTION, &[(at, value)])?, at)?;
         }
     }
     for at in ["/frames", "/frames/1/moved", "/frames/1/marks"] {
         for value in [json!({}), json!(null)] {
-            let mut doc = json("fixtures/neutral-press.motion.json")?;
-            *doc.pointer_mut(at).ok_or(at)? = value;
-            refused(&doc, "a list")?;
+            refused(&edited(MOTION, &[(at, value)])?, "a list")?;
         }
     }
     Ok(())

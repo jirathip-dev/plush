@@ -1,17 +1,8 @@
-use loom_render::{Level, Mat4, Posed, Touchable, Vec3, touch};
+use loom_render::{Mat4, Posed, Vec3};
 use plush_sewn::pattern::{Bone, Build, Ears, Form, Human, Piece, Snout, Tail};
-use plush_sewn::{Fabric, Outfit, Pattern, Place, Prop, Sewn, Surface};
+use plush_sewn::{Fabric, Outfit, Pattern, Place, Prop, Sewn};
 
-use super::places::{at_rest, plush};
-
-fn bare() -> Pattern {
-    Build::default().pattern(Fabric::FELT.dyed([0.5; 3]))
-}
-
-fn both(pattern: &Pattern) -> [(bool, Surface); 2] {
-    let toy = Sewn::new(pattern);
-    [true, false].map(|near| (near, toy.surface(near)))
-}
+use super::places::{at_rest, bare, both, head_of, met, plush, still};
 
 fn turned(piece: &Piece, v: Vec3) -> Vec3 {
     let [x, y, z] = piece.turn.to_array().map(f32::to_radians);
@@ -60,7 +51,7 @@ fn a_patch_has_all_the_skin_within_its_radius_and_little_beyond() {
             surface.around(Place::Belly, radius),
             Some(surface.touchable()),
         ]
-        .map(|skin| skin.and_then(|skin| skin.pose(Mat4::IDENTITY, &[])));
+        .map(|skin| skin.and_then(|skin| still(&skin)));
         let (Some(patch), Some(whole)) = (patch, whole) else {
             unreachable!("no belly near={near}")
         };
@@ -77,12 +68,7 @@ fn a_patch_has_all_the_skin_within_its_radius_and_little_beyond() {
 }
 
 fn gap(skin: Option<&Posed>, at: Vec3) -> Option<f32> {
-    let ball = Touchable::hull(&[at], &[[0; 3]], 0.01).pose(Mat4::IDENTITY, &[])?;
-    Some(touch(skin?, &ball, 5.0, Level::Exact)?.skin.gap)
-}
-
-fn still(skin: &Touchable) -> Option<Posed> {
-    skin.pose(Mat4::IDENTITY, &[])
+    Some(met(skin?, at)?.skin.gap)
 }
 
 #[test]
@@ -148,7 +134,7 @@ fn a_person_has_a_nose_however_low_or_high_it_sits() {
             ..Human::default()
         };
         let pattern = bare().human(&human);
-        let head = Vec3::from(pattern.rig.hips) + Vec3::from(pattern.rig.head);
+        let head = head_of(&pattern);
         let nose = pattern.pieces.iter().rev().nth(2);
         let nose = nose.map_or(Vec3::NAN, |nose| head + nose.at);
         for (near, surface) in both(&pattern) {

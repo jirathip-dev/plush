@@ -2,7 +2,6 @@ use loom_render::Vec3;
 
 use super::Pattern;
 use super::bone::Bone;
-use super::piece::Form;
 use crate::stuff::{Fabric, Stuff};
 
 /// Where a patch lies on the rest body. A blob is mirrored as a piece is: right of the middle it has a twin, left of it none.
@@ -46,20 +45,18 @@ pub struct Patch {
 }
 
 impl Patch {
+    pub(super) const fn blob(bone: Bone, [at, size]: [Vec3; 2], stuff: Stuff, edge: Edge) -> Self {
+        let area = Area::Blob { bone, at, size };
+        Self { area, stuff, edge }
+    }
+
     /// The belly in its own cloth, `wide` and `high` as shares of the body.
     #[must_use]
     pub fn belly(pattern: &Pattern, stuff: Stuff, [wide, high]: [f32; 2], edge: Edge) -> Self {
-        let body = pattern.pieces.iter().find(|piece| piece.bone == Bone::Hips);
-        let (at, size) = match body.map(|piece| (piece.at, piece.form)) {
-            Some((at, Form::Ball(size) | Form::Block { size, .. })) => (at, size),
-            _ => (Vec3::ZERO, Vec3::splat(0.5)),
-        };
-        let area = Area::Blob {
-            bone: Bone::Hips,
-            at: at + Vec3::new(0.0, -0.04 * size.y, size.z * 0.5),
-            size: size * Vec3::new(wide, high, 0.8),
-        };
-        Self { area, stuff, edge }
+        let (at, size) = pattern.torso(Vec3::splat(0.5));
+        let at = at + Vec3::new(0.0, -0.04 * size.y, size.z * 0.5);
+        let size = size * Vec3::new(wide, high, 0.8);
+        Self::blob(Bone::Hips, [at, size], stuff, edge)
     }
 
     /// Everything sewn to `bone`: a sock, a mitten, a hood of another colour.
@@ -78,33 +75,19 @@ impl Patch {
         let skull = pattern.skull();
         let eye = pattern.face.eye.at;
         let [wide, high] = size;
-        let area = Area::Blob {
-            bone: Bone::Head,
-            at: Vec3::new(aside * skull.x, eye.y, skull.z * 0.42),
-            size: Vec3::new(wide * skull.x, high * skull.y, skull.z * 0.9),
-        };
+        let at = Vec3::new(aside * skull.x, eye.y, skull.z * 0.42);
+        let size = Vec3::new(wide * skull.x, high * skull.y, skull.z * 0.9);
         let stuff = Fabric::FELT.dyed(colour);
-        Self {
-            area,
-            stuff,
-            edge: Edge::Soft(0.02),
-        }
+        Self::blob(Bone::Head, [at, size], stuff, Edge::Soft(0.02))
     }
 
     /// A stripe from the brow over the crown and down the back of the head.
     #[must_use]
     pub fn blaze(pattern: &Pattern, colour: [f32; 3], wide: f32) -> Self {
         let skull = pattern.skull();
-        let area = Area::Blob {
-            bone: Bone::Head,
-            at: Vec3::new(0.0, skull.y * 0.34, 0.0),
-            size: Vec3::new(wide * skull.x, skull.y * 0.95, skull.z * 1.6),
-        };
+        let at = Vec3::new(0.0, skull.y * 0.34, 0.0);
+        let size = Vec3::new(wide * skull.x, skull.y * 0.95, skull.z * 1.6);
         let stuff = Fabric::FELT.dyed(colour);
-        Self {
-            area,
-            stuff,
-            edge: Edge::Soft(0.018),
-        }
+        Self::blob(Bone::Head, [at, size], stuff, Edge::Soft(0.018))
     }
 }

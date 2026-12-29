@@ -2,7 +2,7 @@ use loom_render::Vec3;
 
 use super::Pattern;
 use super::bone::Bone;
-use super::patch::{Area, Edge, Patch};
+use super::patch::{Edge, Patch};
 use super::piece::Piece;
 use crate::count::float;
 use crate::stuff::Stuff;
@@ -58,12 +58,8 @@ impl Pattern {
             self.pieces.push(feather.blend(0.010));
         }
         for bone in [Bone::Wing, Bone::Tip] {
-            let area = Area::Bone(bone);
-            self.patches.push(Patch {
-                area,
-                stuff: wings.stuff,
-                edge: Edge::Cut,
-            });
+            self.patches
+                .push(Patch::whole(bone, wings.stuff, Edge::Cut));
         }
         self
     }

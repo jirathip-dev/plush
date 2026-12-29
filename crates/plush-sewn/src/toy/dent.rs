@@ -5,7 +5,9 @@ use super::fit;
 use super::stiff::Stiff;
 use crate::count::float;
 use crate::face::FACE;
-use crate::form::joints::BODY;
+use crate::form::joints::{BODY, joint, motion};
+use crate::form::weigh::pulls;
+use crate::pattern::Bone;
 
 const FURTHEST: Vec3 = Vec3::splat(1e5);
 const OPPOSITE: f64 = 1e-12;
@@ -28,18 +30,13 @@ pub(super) fn close(field: &SoftField, half: f32, at: Vec3) -> bool {
     all.any(|at| field.reaches(at.to_array()))
 }
 
-fn bone(joint: u8) -> usize {
-    usize::from(joint)
+pub(super) fn on_face(slot: usize) -> bool {
+    (BODY..BODY + FACE).contains(&slot)
 }
 
-fn on_face(joint: u8) -> bool {
-    (BODY..BODY + FACE).contains(&bone(joint))
-}
-
-pub(super) fn bent(skin: &Skin, joint: impl Fn(u8) -> Mat4) -> Mat4 {
-    let pulls = skin.joints.into_iter().zip(skin.weights);
-    let pulls = pulls.filter(|(_, share)| *share > 0.0);
-    pulls.map(|(own, share)| joint(own) * share).sum()
+pub(super) fn bent(palette: &[Mat4], pulls: impl Iterator<Item = (usize, f32)>) -> Mat4 {
+    let own = pulls.map(|(slot, share)| motion(palette, slot) * share);
+    own.sum()
 }
 
 fn turned(from: Vec3, to: Vec3) -> Mat4 {
@@ -151,19 +148,16 @@ fn about(at: Vec3, by: Vec3, turn: Mat4) -> Mat4 {
 }
 
 fn joints(skin: &Skin, palette: &[Mat4]) -> [Mat4; 3] {
-    let joint = |own: usize| palette.get(own).copied().unwrap_or(Mat4::IDENTITY);
-    let own = bent(skin, |pull| joint(bone(pull)));
-    let pulls = skin.joints.into_iter().zip(skin.weights);
-    if !pulls
-        .into_iter()
-        .any(|(pull, share)| share > 0.0 && on_face(pull))
-    {
+    let own = bent(palette, pulls(skin));
+    if !pulls(skin).any(|(slot, _)| on_face(slot)) {
         return [own, own, Mat4::IDENTITY];
     }
-    let head = crate::form::joints::joint(crate::pattern::Bone::Head, false);
-    let under = bent(skin, |pull| {
-        joint(if on_face(pull) { head } else { bone(pull) })
-    });
+    let head = joint(Bone::Head, false);
+    let on_head = |slot| if on_face(slot) { head } else { slot };
+    let under = bent(
+        palette,
+        pulls(skin).map(|(slot, share)| (on_head(slot), share)),
+    );
     [own, under, under.inverse() * own]
 }
 

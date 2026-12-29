@@ -1,10 +1,9 @@
-use super::{assert_abs_close, assert_close, load_neutral_plush, spec_root};
+use super::walk_grounds::to;
+use super::{Checked, assert_abs_close, assert_close, fixture, load_neutral_plush, tree};
 use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk, Walker};
 use plushspec::{Plush, PlushRigPose};
 use serde::Deserialize;
 use serde_json::Value;
-use std::error::Error;
-use std::fs;
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -94,9 +93,8 @@ fn values(stance: &Stance) -> [f32; 20] {
     ]
 }
 
-fn plush(run: &Run) -> Result<Plush, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-plush.plush.json"))?;
-    let mut tree: Value = serde_json::from_str(&raw)?;
+fn plush(run: &Run) -> Checked<Plush> {
+    let mut tree = tree("neutral-plush.plush.json")?;
     for (at, given) in [("/gait", &run.gait), ("/rig", &run.rig)] {
         let into = tree.pointer_mut(at).and_then(Value::as_object_mut);
         let given = given.as_object().ok_or(at)?.clone();
@@ -105,7 +103,7 @@ fn plush(run: &Run) -> Result<Plush, Box<dyn Error>> {
     Ok(Plush::read(&tree.to_string())?)
 }
 
-fn walked(run: &Run) -> Result<Vec<Stance>, Box<dyn Error>> {
+fn walked(run: &Run) -> Checked<Vec<Stance>> {
     let mut walker = Walker::new(&plush(run)?, run.at, run.heading);
     let mut out = Vec::new();
     for leg in &run.legs {
@@ -124,9 +122,8 @@ fn walked(run: &Run) -> Result<Vec<Stance>, Box<dyn Error>> {
 }
 
 #[test]
-fn generic_walks_match_the_worked_out_ones() -> Result<(), Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/walk-kernel-conformance-v2.json"))?;
-    let fixture: Fixture = serde_json::from_str(&raw)?;
+fn generic_walks_match_the_worked_out_ones() -> Checked {
+    let fixture: Fixture = fixture("walk-kernel-conformance-v2.json")?;
     assert_eq!(fixture.schema_version, 2);
     for run in &fixture.walks {
         let stances = walked(run)?;
@@ -153,16 +150,12 @@ fn generic_walks_match_the_worked_out_ones() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn it_stands_at_the_arriving_distance_and_sets_out_past_it() -> Result<(), Box<dyn Error>> {
+fn it_stands_at_the_arriving_distance_and_sets_out_past_it() -> Checked {
     let plush = load_neutral_plush()?;
     let pose = PlushRigPose::default();
     for (x, arrived) in [(0.03, true), (0.030_001, false)] {
-        let walk = Walk {
-            towards: Some([x, 0.0]),
-            pose: &pose,
-            feet: Feet::Placed,
-        };
-        let stance = Walker::new(&plush, [0.0; 2], 0.0).step(0.1, &walk, &Level(0.0));
+        let mut walker = Walker::new(&plush, [0.0; 2], 0.0);
+        let stance = walker.step(0.1, &to([x, 0.0], &pose), &Level(0.0));
         assert_eq!(stance.arrived, arrived, "{x}");
     }
     Ok(())

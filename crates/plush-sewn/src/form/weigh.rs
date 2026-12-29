@@ -2,7 +2,7 @@ use loom_render::{Skin, Vec3};
 
 use crate::count::{float, index, mix, step, whole};
 use crate::form::field::Field;
-use crate::form::joints::{Link, RUNGS, joint};
+use crate::form::joints::{RUNGS, joint};
 use crate::pattern::{Bone, Pattern};
 
 const REACH: f32 = 0.12;
@@ -16,7 +16,7 @@ pub(crate) struct Weigher<'a> {
 
 #[derive(Clone, Copy, Debug)]
 struct Bend {
-    link: Link,
+    link: Bone,
     at: Vec3,
     along: Vec3,
     half: f32,
@@ -30,7 +30,7 @@ impl Bend {
 
 type Pull = (usize, f32);
 
-fn ladder(link: Link, right: bool, t: f32, share: f32) -> [Pull; 2] {
+fn ladder(link: Bone, right: bool, t: f32, share: f32) -> [Pull; 2] {
     let at = t * float(RUNGS);
     let low = whole(at, RUNGS - 1);
     let part = at - float(low);
@@ -62,6 +62,11 @@ pub(crate) fn skin(pulls: impl IntoIterator<Item = Pull>) -> Skin {
     skin
 }
 
+pub(crate) fn pulls(skin: &Skin) -> impl Iterator<Item = (usize, f32)> + use<> {
+    let all = skin.joints.map(usize::from).into_iter().zip(skin.weights);
+    all.filter(|(_, share)| *share > 0.0)
+}
+
 pub(crate) fn blended(a: Skin, b: Skin, by: f32) -> Skin {
     let share = |skin: Skin, by: f32| {
         let pulls = skin.joints.into_iter().zip(skin.weights);
@@ -77,12 +82,12 @@ pub(crate) fn rigid(bone: Bone, right: bool) -> Skin {
 impl<'a> Weigher<'a> {
     pub(crate) fn new(field: &'a Field, pattern: &Pattern) -> Self {
         let rig = &pattern.rig;
-        let bend = |link, parent, child, half: f32| {
+        let bend = |link: Bone, half: f32| {
             let axis = |bone| -field.frame(bone).y_axis.truncate();
             Bend {
                 link,
-                at: field.frame(child).w_axis.truncate(),
-                along: (axis(parent) + axis(child)).normalize_or(Vec3::NEG_Y),
+                at: field.frame(link).w_axis.truncate(),
+                along: (axis(link.parent()) + axis(link)).normalize_or(Vec3::NEG_Y),
                 half,
             }
         };
@@ -92,9 +97,9 @@ impl<'a> Weigher<'a> {
         Self {
             field,
             joints: [
-                bend(Link::Elbow, Bone::Arm, Bone::Fore, elbow),
-                bend(Link::Knee, Bone::Leg, Bone::Shin, knee),
-                bend(Link::Tip, Bone::Wing, Bone::Tip, tip),
+                bend(Bone::Fore, elbow),
+                bend(Bone::Shin, knee),
+                bend(Bone::Tip, tip),
             ],
         }
     }
@@ -128,16 +133,16 @@ impl<'a> Weigher<'a> {
             (link, step(-reach * unit, reach * unit, trunk - d) * own, d)
         };
         let limbs = [
-            limb(Link::Neck, &[Bone::Head, Bone::Jaw, Bone::Ear], 0.09, 1.0),
-            limb(Link::Tail, &[Bone::Tail], 0.08, 1.0),
-            limb(Link::Shoulder, &[Bone::Arm, Bone::Fore], shoulder, 1.0),
+            limb(Bone::Head, &[Bone::Head, Bone::Jaw, Bone::Ear], 0.09, 1.0),
+            limb(Bone::Tail, &[Bone::Tail], 0.08, 1.0),
+            limb(Bone::Arm, &[Bone::Arm, Bone::Fore], shoulder, 1.0),
             limb(
-                Link::Hip,
+                Bone::Leg,
                 &[Bone::Leg, Bone::Shin, Bone::Foot],
                 REACH * 0.9,
                 middle,
             ),
-            limb(Link::Wing, &[Bone::Wing, Bone::Tip], 0.10, middle),
+            limb(Bone::Wing, &[Bone::Wing, Bone::Tip], 0.10, middle),
         ];
         let mut shares = limbs.map(|(link, t, d)| {
             let others = limbs.iter().filter(|(own, t, _)| *own != link && *t > 0.0);
@@ -154,7 +159,7 @@ impl<'a> Weigher<'a> {
         skin(pulls)
     }
 
-    fn limb(&self, root: Link, at: Vec3, t: f32, share: f32) -> Vec<Pull> {
+    fn limb(&self, root: Bone, at: Vec3, t: f32, share: f32) -> Vec<Pull> {
         let (right, p) = (at.x >= 0.0, at.with_x(at.x.abs()));
         let seam = |bone: Bone, reach: f32| {
             let d = self.field.seam(at, |own| own == bone);
@@ -162,17 +167,17 @@ impl<'a> Weigher<'a> {
         };
         let [elbow, knee, tip] = &self.joints;
         let further = match root {
-            Link::Neck => {
-                let ear = (Link::Ear, seam(Bone::Ear, 0.05));
-                let jaw = (Link::Jaw, seam(Bone::Jaw, 0.025));
+            Bone::Head => {
+                let ear = (Bone::Ear, seam(Bone::Ear, 0.05));
+                let jaw = (Bone::Jaw, seam(Bone::Jaw, 0.025));
                 let most = [ear, jaw].into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
                 most.into_iter().collect()
             }
-            Link::Shoulder => vec![(elbow.link, elbow.share(p))],
-            Link::Wing => vec![(tip.link, tip.share(p))],
-            Link::Hip => vec![
+            Bone::Arm => vec![(elbow.link, elbow.share(p))],
+            Bone::Wing => vec![(tip.link, tip.share(p))],
+            Bone::Leg => vec![
                 (knee.link, knee.share(p)),
-                (Link::Ankle, seam(Bone::Foot, ANKLE)),
+                (Bone::Foot, seam(Bone::Foot, ANKLE)),
             ],
             _ => Vec::new(),
         };

@@ -3,8 +3,7 @@ use loom_render::{Skin, Vec3};
 use crate::count::float;
 use crate::face::mask::{Anchor, DISC, Mask, Part, axes, mirrored_anchor, part};
 use crate::face::mouth::mouth;
-use crate::form::joints::joint;
-use crate::form::weigh::skin;
+use crate::form::weigh::{rigid, skin};
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit, Spot};
 use crate::pattern::Bone;
@@ -15,10 +14,6 @@ const LID: f32 = 1.10;
 
 fn alone(which: Part, right: bool) -> Skin {
     skin([(part(which, right), 1.0)])
-}
-
-pub(super) fn head() -> (usize, f32) {
-    (joint(Bone::Head, false), 1.0)
 }
 
 impl Mask {
@@ -57,13 +52,9 @@ impl Mask {
         let own = alone(Part::Eye, right);
         let (rings, sides) = if near { (5, 16) } else { (3, 8) };
         if let Some((stuff, size)) = mark.backing {
-            let mut kit = Kit {
-                goods,
-                stuff,
-                nap: 0.0,
-            };
+            let mut kit = Kit::of(goods, stuff, 0.0);
             let skin = match mark.kind {
-                EyeKind::Painted => skin([head()]),
+                EyeKind::Painted => rigid(Bone::Head, false),
                 _ => alone(Part::Behind, right),
             };
             let spot = Spot::on(self.disc(eye), eye.out, skin);
@@ -78,11 +69,7 @@ impl Mask {
             kit.lathe(&spot, &rim.map(|[r, h]| [r * wide, h * round]), sides);
         }
         let stuff = Fabric::GLOSS.dyed(mark.colour);
-        let mut kit = Kit {
-            goods,
-            stuff,
-            nap: 0.0,
-        };
+        let mut kit = Kit::of(goods, stuff, 0.0);
         let spot = Spot::on(eye.at, eye.out, own);
         match mark.kind {
             EyeKind::Bead => {
@@ -152,11 +139,7 @@ impl Mask {
         };
         for (which, over) in [(Part::Upper, 1.0_f32), (Part::Lower, -1.0)] {
             let own = alone(which, right);
-            let mut kit = Kit {
-                goods: &mut *goods,
-                stuff,
-                nap: 0.0,
-            };
+            let mut kit = Kit::of(goods, stuff, 0.0);
             let row = |ring: usize| -> Vec<(Vec3, Vec3)> {
                 let tilt = float(ring) / 4.0 * std::f32::consts::FRAC_PI_2;
                 let bent = (0..=12_usize).map(|i| {
@@ -214,16 +197,8 @@ impl Mask {
                 }
             })
             .collect();
-        let stuff = Stuff {
-            fabric: Fabric::FELT,
-            colour: mark.colour,
-        };
-        Kit {
-            goods,
-            stuff,
-            nap: 0.0,
-        }
-        .tube(&beads, if near { 6 } else { 4 }, false);
+        let stuff = Fabric::FELT.dyed(mark.colour);
+        Kit::of(goods, stuff, 0.0).tube(&beads, if near { 6 } else { 4 }, false);
     }
 }
 

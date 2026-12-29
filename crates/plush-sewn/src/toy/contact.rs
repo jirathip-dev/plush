@@ -4,6 +4,7 @@ use super::Surface;
 use super::bend::narrow;
 use super::limb::Limb;
 use crate::count::{finite, slot};
+use crate::form::weigh;
 use crate::pattern::Bone;
 
 /// A named place of a toy, to be brought to a place on anything: light to keep, and the same in every pose. Take it from the close surface for a live game too, and both show the same pose.
@@ -38,7 +39,7 @@ impl Surface {
         let mut pulls: Vec<Pull> = Vec::new();
         for ((corner, at), share) in tri.iter().zip(self.corners(tri)).zip(shares) {
             let skin = self.skins.get(slot(*corner))?;
-            for (joint, weight) in skin.joints.map(usize::from).into_iter().zip(skin.weights) {
+            for (joint, weight) in weigh::pulls(skin) {
                 let weight = weight * share;
                 if weight == 0.0 {
                     continue;

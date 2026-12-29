@@ -111,11 +111,7 @@ impl Drape {
         for (stuff, from, to) in bands.into_iter().filter(|(_, from, to)| from < to) {
             let rows = grid.get(from..=to).unwrap_or_default();
             for inner in [false, true] {
-                let mut kit = Kit {
-                    goods: &mut *goods,
-                    stuff,
-                    nap: if inner { 0.0 } else { 1.0 },
-                };
+                let mut kit = Kit::of(goods, stuff, if inner { 0.0 } else { 1.0 });
                 let side = |&(at, normal, [shade, ..], skin): &Painted| {
                     let (at, normal, dark) = if inner {
                         (at - normal * (0.010 * unit), -normal, 0.62)
@@ -141,11 +137,7 @@ impl Drape {
             round: 0.0085 * unit,
             skin,
         };
-        let mut kit = Kit {
-            goods,
-            stuff: self.garment.trim.unwrap_or(self.garment.stuff),
-            nap: 0.6,
-        };
+        let mut kit = Kit::of(goods, self.garment.trim.unwrap_or(self.garment.stuff), 0.6);
         if let Some(low) = grid.last() {
             let count = low.len() - usize::from(closed);
             let beads: Vec<Bead> = low.iter().take(count).map(bead).collect();

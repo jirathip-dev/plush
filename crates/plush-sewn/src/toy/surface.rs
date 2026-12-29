@@ -8,6 +8,7 @@ use super::probe::{Met, across, beside, met, nearest};
 use super::{Place, Probe, Sewn};
 use crate::count::{index, slot};
 use crate::form::joints::Frames;
+use crate::form::weigh::pulls;
 use crate::needle::goods::Goods;
 
 /// A toy's whole skin as it is drawn, clothes, shoes and props too, and the named places on it. Made once from a finished toy, for loom to find where it touches anything in any pose.
@@ -154,11 +155,10 @@ impl Surface {
     }
 
     fn is_of(&self, tri: &[u32; 3], limb: Limb) -> bool {
-        let pulls = tri
+        let skins = tri
             .iter()
             .filter_map(|corner| self.skins.get(slot(*corner)));
-        let pulls = pulls.flat_map(|skin| skin.joints.into_iter().zip(skin.weights));
-        let own = pulls.filter(|(joint, _)| limb.has(usize::from(*joint)));
+        let own = skins.flat_map(pulls).filter(|(joint, _)| limb.has(*joint));
         own.map(|(_, weight)| weight).sum::<f32>() > 1.5
     }
 

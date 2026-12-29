@@ -1,4 +1,3 @@
-use super::spec_root;
 use plushspec::convert::{self, Converted, OLDEST_CONVERTED, OLDEST_SCENE_CONVERTED};
 use plushspec::{
     Plush, PlushOutfit, PlushSpecError, Prop, SCENE_SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSION,
@@ -7,7 +6,6 @@ use plushspec::{
 use proptest::prelude::*;
 use proptest::test_runner::{FileFailurePersistence, RngSeed, TestCaseError};
 use serde_json::{Value, json};
-use std::fs;
 
 type Convert = fn(&str) -> Result<Converted, PlushSpecError>;
 
@@ -36,8 +34,7 @@ pub(super) fn fail(e: impl std::fmt::Display) -> TestCaseError {
 }
 
 pub(super) fn tree(path: &str) -> Result<Value, TestCaseError> {
-    let text = fs::read_to_string(spec_root().join("fixtures").join(path)).map_err(fail)?;
-    serde_json::from_str(&text).map_err(fail)
+    super::tree(path).map_err(fail)
 }
 
 fn renumber(at: &mut Value, numbers: &mut impl Iterator<Item = f32>) {

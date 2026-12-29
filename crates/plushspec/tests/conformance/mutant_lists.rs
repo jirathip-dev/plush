@@ -1,4 +1,4 @@
-pub(crate) const OWED: [&str; 26] = [
+pub(crate) const OWED: [&str; 25] = [
     "crates/plush-loom/src/articulated/",
     "crates/plush-loom/src/cache.rs",
     "crates/plush-loom/src/expression.rs",
@@ -24,7 +24,6 @@ pub(crate) const OWED: [&str; 26] = [
     "crates/plush-sewn/src/needle/",
     "crates/plush-sewn/src/pattern/",
     "crates/plush-sewn/src/toy/",
-    "crates/plush-wgsl/src/",
 ];
 
 pub(crate) const WEEKLY: [&str; 5] = [

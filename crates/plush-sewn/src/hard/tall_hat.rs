@@ -1,41 +1,13 @@
 use loom_render::{Mat4, Vec3};
 
-use super::made::{Made, Prop, Seat};
+use super::made::{Prop, Seat};
 use crate::count::{float, mix, step};
 use crate::doll::{Doll, Shell};
 use crate::form::field::hit;
-use crate::form::joints::joint;
-use crate::form::weigh::skin;
+use crate::form::weigh::rigid;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit, Spot};
 use crate::pattern::{Bone, Form, Pattern, Piece};
-use crate::stuff::Stuff;
-
-const MADE: Made = Made {
-    name: "tall hat",
-    sew: hat,
-    flattens: Some(|doll, size| {
-        let (at, round) = crown(doll, size);
-        (at, round * 1.45)
-    }),
-    sits: Some(|doll, size| {
-        let up = tilt().transform_vector3(Vec3::Y);
-        let ((at, round), unit) = (crown(doll, size), doll.field.unit);
-        Seat {
-            at: at - up * 2.4 * THICK * unit,
-            up,
-            wide: round * FITS * brim(size) + CLEAR * unit,
-        }
-    }),
-};
-
-impl Prop {
-    /// A brim and a tall soft cone, bent near its tip.
-    #[must_use]
-    pub const fn tall_hat(stuff: Stuff, trim: Stuff) -> Self {
-        Self::of(&MADE, stuff, trim)
-    }
-}
 
 const BRIM: f32 = 1.62;
 const THICK: f32 = 0.012;
@@ -118,9 +90,24 @@ fn crown(doll: &Doll, size: f32) -> (Vec3, f32) {
     (Vec3::new(head.x, rests.fold(set, f32::max), head.z), round)
 }
 
-fn hat(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
+pub(super) fn flattens(doll: &Doll, size: f32) -> (Vec3, f32) {
     let (at, round) = crown(doll, size);
-    let own = skin([(joint(Bone::Head, false), 1.0)]);
+    (at, round * 1.45)
+}
+
+pub(super) fn sits(doll: &Doll, size: f32) -> Seat {
+    let up = tilt().transform_vector3(Vec3::Y);
+    let ((at, round), unit) = (crown(doll, size), doll.field.unit);
+    Seat {
+        at: at - up * 2.4 * THICK * unit,
+        up,
+        wide: round * FITS * brim(size) + CLEAR * unit,
+    }
+}
+
+pub(super) fn sew(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
+    let (at, round) = crown(doll, size);
+    let own = rigid(Bone::Head, false);
     let turned = |v: Vec3| tilt().transform_vector3(v);
     let mut spot = Spot::on(at, turned(Vec3::Y), own);
     (spot.aside, spot.ahead) = (turned(Vec3::X), turned(Vec3::Z));
@@ -130,11 +117,7 @@ fn hat(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
         tall: doll.tape.shape.head.skull.y * 1.05 * size,
         near,
     };
-    let mut kit = Kit {
-        goods,
-        stuff: prop.stuff,
-        nap: 1.0,
-    };
+    let mut kit = Kit::of(goods, prop.stuff, 1.0);
     hat.brim(&mut kit, brim(size), THICK * doll.field.unit);
     hat.cone(&mut kit);
     kit.stuff = prop.trim;
@@ -204,16 +187,10 @@ impl Hat {
 
 #[cfg(test)]
 mod tests {
-    use super::super::made::made;
-    use super::*;
-    use crate::stuff::Fabric;
+    use super::super::made::{Prop, lies};
 
     #[test]
     fn it_stands_on_the_head() {
-        let metal = Fabric::METAL.dyed([0.5; 3]);
-        let goods = made(&Prop::tall_hat(metal, metal));
-        let mesh = goods.by.values().next();
-        let all = mesh.map_or(&[][..], |mesh| &mesh.vertices);
-        assert!(!all.is_empty() && all.iter().all(|v| v.at[1] > 0.8));
+        assert!(lies(Prop::tall_hat, |at| at[1] > 0.8));
     }
 }

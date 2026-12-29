@@ -1,10 +1,9 @@
-use super::{assert_close, load_neutral_plush, spec_root};
+use super::{Checked, assert_close, edited, fixture, load_neutral_plush, raw};
 use plushspec::body::{sherpa, vnoise, worley};
 use plushspec::{BodyChannels, Plush, PlushOutfit, PlushRigSkeleton, pose_library};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::error::Error;
-use std::fs;
 
 #[derive(Deserialize)]
 struct BodyFixture {
@@ -21,7 +20,7 @@ struct SkeletonCase {
     pose: String,
     yaw: f32,
     pitch: f32,
-    expected: BTreeMap<String, serde_json::Value>,
+    expected: BTreeMap<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -39,20 +38,35 @@ struct SampleCase {
 }
 
 #[derive(Deserialize)]
-struct Expected {
-    distance: f32,
-    part: Option<String>,
-    surface: Surface,
+pub(super) struct Expected {
+    pub(super) distance: f32,
+    pub(super) part: Option<String>,
+    pub(super) surface: Surface,
 }
 
 #[derive(Deserialize)]
-struct Surface {
+pub(super) struct Surface {
     alb: [f32; 3],
     spec: f32,
     gloss: f32,
     wrap: f32,
     sheen: f32,
     emit: [f32; 3],
+}
+
+impl Surface {
+    pub(super) fn assert_matches(&self, got: &plushspec::Surface, tol: f32, at: &str) {
+        close3(got.alb, self.alb, tol, at);
+        close3(got.emit, self.emit, tol, at);
+        for (got, want) in [
+            (got.spec, self.spec),
+            (got.gloss, self.gloss),
+            (got.wrap, self.wrap),
+            (got.sheen, self.sheen),
+        ] {
+            assert_close(got, want, tol, at);
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -64,14 +78,12 @@ struct NoiseCase {
     sherpa_clump: f32,
 }
 
-fn load() -> Result<BodyFixture, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/body-conformance-v2.json"))?;
-    Ok(serde_json::from_str(&raw)?)
+fn load() -> Checked<BodyFixture> {
+    fixture("body-conformance-v2.json")
 }
 
-fn poses() -> Result<BTreeMap<String, plushspec::PlushRigPose>, Box<dyn Error>> {
-    let raw = fs::read_to_string(spec_root().join("fixtures/neutral-poses.poses.json"))?;
-    Ok(pose_library(&raw)?)
+fn poses() -> Checked<BTreeMap<String, plushspec::PlushRigPose>> {
+    Ok(pose_library(&raw("neutral-poses.poses.json")?)?)
 }
 
 fn close3(a: [f32; 3], b: [f32; 3], tol: f32, label: &str) {
@@ -96,7 +108,7 @@ fn joints(sk: &PlushRigSkeleton) -> Vec<(&'static str, [f32; 3])> {
 }
 
 #[test]
-fn skeleton_matches_fixture() -> Result<(), Box<dyn Error>> {
+fn skeleton_matches_fixture() -> Checked {
     let fixture = load()?;
     let plush = load_neutral_plush()?;
     let library = poses()?;
@@ -124,17 +136,17 @@ fn skeleton_matches_fixture() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn body_samples_match_fixture() -> Result<(), Box<dyn Error>> {
-    for folder in ["fixtures", "fixtures/v2"] {
+fn body_samples_match_fixture() -> Checked {
+    for folder in ["", "v2/"] {
         samples_match(folder)?;
     }
     Ok(())
 }
 
-fn samples_match(folder: &str) -> Result<(), Box<dyn Error>> {
+fn samples_match(folder: &str) -> Checked {
     let fixture = load()?;
     assert_eq!(fixture.schema_version, 2);
-    let read = |name: &str| fs::read_to_string(spec_root().join(folder).join(name));
+    let read = |name: &str| raw(&format!("{folder}{name}"));
     let plush = Plush::read(&read("neutral-plush.plush.json")?)?;
     let dressed = plush.wearing(&PlushOutfit::from_json_str(&read(
         "neutral-outfit.outfit.json",
@@ -153,23 +165,14 @@ fn samples_match(folder: &str) -> Result<(), Box<dyn Error>> {
         assert_close(s.distance, c.expected.distance, tol, &c.name);
         let part = s.part.and_then(|i| plush.materials().get(i)).cloned();
         assert_eq!(part, c.expected.part, "{}", c.name);
-        let e = &c.expected.surface;
-        close3(s.surface.alb, e.alb, tol, &c.name);
-        close3(s.surface.emit, e.emit, tol, &c.name);
-        for (got, want) in [
-            (s.surface.spec, e.spec),
-            (s.surface.gloss, e.gloss),
-            (s.surface.wrap, e.wrap),
-            (s.surface.sheen, e.sheen),
-        ] {
-            assert_close(got, want, tol, &c.name);
-        }
+        let want = &c.expected.surface;
+        want.assert_matches(&s.surface, tol, &c.name);
     }
     Ok(())
 }
 
 #[test]
-fn noise_matches_fixture() -> Result<(), Box<dyn Error>> {
+fn noise_matches_fixture() -> Checked {
     let fixture = load()?;
     let tol = fixture.noise_tolerance;
     for c in &fixture.noise {
@@ -182,13 +185,9 @@ fn noise_matches_fixture() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn neutral_head_sits_on_the_body() -> Result<(), Box<dyn Error>> {
-    let mut tree: serde_json::Value = serde_json::from_str(&fs::read_to_string(
-        spec_root().join("fixtures/neutral-plush.plush.json"),
-    )?)?;
-    *tree.pointer_mut("/body/parts").ok_or("parts")? = serde_json::json!([
-        { "material": "skin", "d": "max(torso, head_all)", "layer": 0.0 }
-    ]);
+fn neutral_head_sits_on_the_body() -> Checked {
+    let part = json!([{ "material": "skin", "d": "max(torso, head_all)", "layer": 0.0 }]);
+    let tree = edited("neutral-plush.plush.json", &[("/body/parts", part)])?;
     let plush = Plush::read(&tree.to_string())?;
     let sk = plush.skeleton(&plushspec::PlushRigPose::default(), [0.0, 0.0]);
     let (hips, head) = (sk.hips.origin, sk.head.origin);
@@ -208,8 +207,8 @@ fn neutral_head_sits_on_the_body() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn bounds_hold_the_bound_points_and_the_outfit_extra_ones() -> Result<(), Box<dyn Error>> {
-    let outfit = fs::read_to_string(spec_root().join("fixtures/neutral-outfit.outfit.json"))?;
+fn bounds_hold_the_bound_points_and_the_outfit_extra_ones() -> Checked {
+    let outfit = raw("neutral-outfit.outfit.json")?;
     let plush = load_neutral_plush()?.wearing(&PlushOutfit::from_json_str(&outfit)?)?;
     let sk = plush.skeleton(&plushspec::PlushRigPose::default(), [0.0, 0.0]);
     let [low, high] = plush.bounds(&sk);

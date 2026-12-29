@@ -5,7 +5,7 @@ use crate::count::tests::any::{config, vec3};
 use proptest::prelude::*;
 
 static WORN: LazyLock<(Field, Tape)> = LazyLock::new(|| {
-    let pattern = body(Build::default());
+    let pattern = velvet();
     let field = field(&pattern);
     let tape = Tape::new(&pattern, &field);
     (field, tape)

@@ -1,12 +1,12 @@
 use std::ops::Range;
 
 use loom_render::Vec3;
-use plush_loom::{Control, Face, Gaze, Look, Sides};
+use plush_loom::{Control, Face, Gaze, Sides};
 use plush_sewn::pattern::EyeKind;
 
 use super::acted::{Acted, CAST, only, pulled};
 use super::solid::Solid;
-use super::{idle, plain};
+use super::{faced, idle};
 
 const EYES: Range<u8> = 77..79;
 const LIDS: Range<u8> = 79..83;
@@ -38,7 +38,7 @@ impl<'a> Blinker<'a> {
     }
 
     fn seen(&self, face: Face, along: Vec3) -> u16 {
-        let palette = self.toy.sewn.palette(&idle(), &Look { face, ..plain() });
+        let palette = self.toy.sewn.palette(&idle(), &faced(face));
         let [eyes, lids] = [&self.sight, &self.lids].map(|part| part.posed(&palette));
         let (low, high) = self.sight.box_of();
         let round = (high.y - low.y) * 0.5;

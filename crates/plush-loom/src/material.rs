@@ -37,32 +37,25 @@ pub fn material(surface: &Surface, fibre: TextureId) -> Material {
 }
 
 pub(crate) fn mean(paint: impl Iterator<Item = Surface>) -> Surface {
-    let mut sum = Surface {
-        alb: [0.0; 3],
-        spec: 0.0,
-        gloss: 0.0,
-        wrap: 0.0,
-        sheen: 0.0,
-        emit: [0.0; 3],
-    };
+    let mut sum = [0.0_f32; 7];
     let mut count = 0.0_f32;
     for s in paint {
-        for (total, value) in sum.alb.iter_mut().zip(s.alb) {
+        let [r, g, b] = s.alb;
+        for (total, value) in sum
+            .iter_mut()
+            .zip([r, g, b, s.spec, s.gloss, s.wrap, s.sheen])
+        {
             *total += value;
         }
-        sum.spec += s.spec;
-        sum.gloss += s.gloss;
-        sum.wrap += s.wrap;
-        sum.sheen += s.sheen;
         count += 1.0;
     }
-    let count = count.max(1.0);
+    let [r, g, b, spec, gloss, wrap, sheen] = sum.map(|total| total / count.max(1.0));
     Surface {
-        alb: sum.alb.map(|c| c / count),
-        spec: sum.spec / count,
-        gloss: sum.gloss / count,
-        wrap: sum.wrap / count,
-        sheen: sum.sheen / count,
+        alb: [r, g, b],
+        spec,
+        gloss,
+        wrap,
+        sheen,
         emit: [0.0; 3],
     }
 }

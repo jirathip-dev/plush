@@ -1,7 +1,7 @@
 use loom_render::Vec3;
 
 use super::limb::Limb;
-use crate::count::mirrored;
+use crate::count::sided;
 use crate::form::joints::Frames;
 use crate::pattern::Bone;
 
@@ -41,7 +41,7 @@ impl Probe {
         let frame = rest.bone(self.bone, true);
         let from = frame.transform_point3(self.at);
         let way = frame.transform_vector3(self.way).try_normalize()?;
-        let ray = [from, way].map(|v| if self.left { mirrored(v) } else { v });
+        let ray = [from, way].map(|v| sided(v, !self.left));
         ray.iter().all(|v| v.is_finite()).then_some(ray)
     }
 }

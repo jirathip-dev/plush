@@ -1,6 +1,6 @@
 use loom_render::{Vec2, Vec3};
 
-use crate::count::{float, mirrored, mix};
+use crate::count::{float, mix, sided};
 use crate::face::mask::{Anchor, COLUMNS};
 use crate::pattern::MouthMark;
 
@@ -88,7 +88,7 @@ impl Lips {
         let half = Vec3::Y * half;
         let far = smile.abs() * 2.0;
         let pull = (half * far.min(1.0)).lerp(end, (far - 1.0).max(0.0));
-        if right { pull } else { mirrored(pull) }
+        sided(pull, right)
     }
 
     pub(super) fn drop(&self, column: usize, far: f32) -> Vec3 {

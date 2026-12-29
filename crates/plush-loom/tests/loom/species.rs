@@ -5,6 +5,7 @@ use plush_loom::{
 };
 
 use crate::articulation::{ACTIVITIES, EXPRESSIONS, still};
+use crate::faced;
 use crate::reaction::lowest;
 
 #[test]
@@ -142,10 +143,7 @@ fn a_brow_stays_on_every_skull_however_raise_and_knit_are_set() {
     shapes.push(browed(Vec3::new(0.18, 0.24, 0.31)));
     shapes.push(browed(Vec3::new(0.10, 0.32, 0.25)));
     for face in faces {
-        let look = Look {
-            face,
-            ..Look::default()
-        };
+        let look = faced(face);
         let mut frames = vec![four.articulate(&four.standing(Idle::default()), &look)];
         frames.extend(shapes.iter().map(|shape| shape.articulate(&pose, &look)));
         for (i, frame) in frames.iter().enumerate() {

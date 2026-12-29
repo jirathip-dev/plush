@@ -57,7 +57,7 @@ use plushspec::{PlushRigPose, SoftLate};
 use crate::cloth::{Drape, Garment};
 use crate::doll::Doll;
 use crate::fleece::{Fibres, Lay, TooMany};
-use crate::form::joints::{BODY, Frames, joint};
+use crate::form::joints::{BODY, Frames, joint, motion};
 use crate::hard::Prop;
 use crate::needle::goods::SewnMesh;
 use crate::pattern::{Bone, Pattern};
@@ -186,14 +186,10 @@ impl Sewn {
         if self.doll.lift_wings(&mut frames, &hung) {
             palette = frames.palette(&self.doll.rest);
         }
-        let head = palette.get(joint(Bone::Head, false)).copied();
+        let head = motion(&palette, joint(Bone::Head, false));
         palette.truncate(BODY);
         let face = self.doll.pattern.face.reach.answer(look);
-        palette.extend(
-            self.doll
-                .mask
-                .palette(head.unwrap_or(Mat4::IDENTITY), &face),
-        );
+        palette.extend(self.doll.mask.palette(head, &face));
         palette.extend(hung.into_iter().flat_map(|(_, joints)| joints));
         palette
     }

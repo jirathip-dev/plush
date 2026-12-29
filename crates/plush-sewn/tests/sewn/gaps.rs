@@ -4,6 +4,7 @@ use plush_sewn::toy::{Stride, seated};
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn};
 use plushspec::PlushRigPose;
 
+use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
 use crate::toys;
@@ -117,14 +118,9 @@ fn bug_100_a_hood_lies_close_round_the_face_and_on_the_shoulders() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
     let layers = [Garment::tunic, Garment::belt, Garment::cape].map(|cut| cut(felt));
     let layers = layers.into_iter().fold(Outfit::default(), Outfit::with);
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            let layers = &layers;
-            scope.spawn(move || {
-                hooded(name, &pattern, &Outfit::default());
-                hooded(name, &pattern, layers);
-            });
-        }
+    beside(toys::all(), |(name, pattern)| {
+        hooded(name, &pattern, &Outfit::default());
+        hooded(name, &pattern, &layers);
     });
 }
 
@@ -211,26 +207,22 @@ fn bug_100_no_trim_of_hanging_cloth_shows_through_a_folded_wing() {
         ("robe", Garment::robe(felt)),
         ("cape", Garment::cape(felt)),
     ];
-    std::thread::scope(|scope| {
-        for (name, pattern) in toys::all() {
-            scope.spawn(move || {
-                let own = name == "winged";
-                let pattern = if own { pattern } else { winged(pattern) };
-                let first = Sewn::new(&pattern).palette(&idle(), &plain()).len();
-                for (wears, garment) in cuts {
-                    let outfit = Outfit::default().with(garment.trimmed(wool));
-                    let toy = Sewn::dressed(&pattern, &outfit);
-                    for (motion, pose) in poses(&pattern) {
-                        let palette = toy.palette(&pose, &plain());
-                        let (all, through) = crossed(&toy, &palette, first);
-                        let part = share(through, all);
-                        assert!(
-                            all > 50 && part < THROUGH,
-                            "{name} {wears} {motion}: {part} of {all} through a wing"
-                        );
-                    }
-                }
-            });
+    beside(toys::all(), |(name, pattern)| {
+        let own = name == "winged";
+        let pattern = if own { pattern } else { winged(pattern) };
+        let first = Sewn::new(&pattern).palette(&idle(), &plain()).len();
+        for (wears, garment) in cuts {
+            let outfit = Outfit::default().with(garment.trimmed(wool));
+            let toy = Sewn::dressed(&pattern, &outfit);
+            for (motion, pose) in poses(&pattern) {
+                let palette = toy.palette(&pose, &plain());
+                let (all, through) = crossed(&toy, &palette, first);
+                let part = share(through, all);
+                assert!(
+                    all > 50 && part < THROUGH,
+                    "{name} {wears} {motion}: {part} of {all} through a wing"
+                );
+            }
         }
     });
 }

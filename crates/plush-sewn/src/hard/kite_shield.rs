@@ -1,28 +1,12 @@
 use loom_render::{Skin, Vec3};
 
-use super::made::{Made, Prop};
+use super::made::Prop;
 use crate::count::float;
 use crate::doll::Doll;
 use crate::needle::goods::Goods;
 use crate::needle::kit::{Bead, Kit};
-use crate::stuff::Stuff;
 
-const MADE: Made = Made {
-    name: "kite shield",
-    sew: kite,
-    flattens: None,
-    sits: None,
-};
-
-impl Prop {
-    /// A kite shield with a cross, on the left forearm.
-    #[must_use]
-    pub const fn kite_shield(stuff: Stuff, trim: Stuff) -> Self {
-        Self::of(&MADE, stuff, trim)
-    }
-}
-
-fn kite(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
+pub(super) fn sew(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
     let (stand, own) = super::made::guard(doll);
     let high = 0.47 * size * doll.field.unit;
     let wide = |t: f32| {
@@ -46,11 +30,7 @@ fn kite(doll: &Doll, goods: &mut Goods, prop: &Prop, size: f32, near: bool) {
         let normal = Vec3::new(x * 0.55, 0.0, 1.0) * side;
         (stand.place(at.x, at.y, at.z), stand.towards(normal))
     };
-    let mut kit = Kit {
-        goods,
-        stuff: prop.stuff,
-        nap: 0.0,
-    };
+    let mut kit = Kit::of(goods, prop.stuff, 0.0);
     for side in [1.0, -1.0] {
         let sheet: Vec<Vec<(Vec3, Vec3)>> = (0..=rows)
             .map(|j| (0..=columns).map(|i| point(i, j, side)).collect())
@@ -114,16 +94,10 @@ fn cross(
 
 #[cfg(test)]
 mod tests {
-    use super::super::made::made;
-    use super::*;
-    use crate::stuff::Fabric;
+    use super::super::made::{Prop, lies};
 
     #[test]
     fn it_is_on_the_left() {
-        let metal = Fabric::METAL.dyed([0.5; 3]);
-        let goods = made(&Prop::kite_shield(metal, metal));
-        let mesh = goods.by.values().next();
-        let all = mesh.map_or(&[][..], |mesh| &mesh.vertices);
-        assert!(!all.is_empty() && all.iter().all(|v| v.at[0] < 0.1));
+        assert!(lies(Prop::kite_shield, |at| at[0] < 0.1));
     }
 }
