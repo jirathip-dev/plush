@@ -1,5 +1,6 @@
 use loom_render::{Mat4, Vec3};
 
+use super::field::joined;
 use crate::count::mirrored;
 use crate::pattern::{Form, Piece};
 
@@ -53,7 +54,7 @@ impl Solid {
         let q = self.into.transform_point3(p);
         let form = self.piece.form;
         let thin = self.piece.flat;
-        if (thin - 1.0).abs() < 1e-3 {
+        if (thin - 1.0).abs() <= 1e-3 {
             return form.distance(q);
         }
         let deep = |z: f32| form.distance(Vec3::new(q.x, q.y, z / thin));
@@ -65,10 +66,18 @@ impl Solid {
     }
 
     pub(super) fn fold(&self, p: Vec3) -> Vec3 {
-        if self.piece.pair && p.x < 0.0 {
-            mirrored(p)
+        if self.piece.pair {
+            p.with_x(p.x.abs())
         } else {
             p
+        }
+    }
+
+    pub(super) fn met(&self, d: f32, p: Vec3, soft: f32) -> f32 {
+        if self.least(p) < d + soft {
+            joined(d, self.distance(self.fold(p)), soft)
+        } else {
+            d
         }
     }
 
@@ -225,3 +234,10 @@ impl Form {
         }
     }
 }
+
+#[cfg(test)]
+mod bounds;
+#[cfg(test)]
+mod stout;
+#[cfg(test)]
+mod tests;

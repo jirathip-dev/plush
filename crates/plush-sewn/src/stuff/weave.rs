@@ -153,7 +153,7 @@ pub fn dye(rgb: u32) -> [f32; 3] {
 pub(super) fn grain(u: f32, v: f32, cells: usize, salt: i32) -> f32 {
     let split = |x: f32| {
         let on = x.rem_euclid(1.0) * float(cells);
-        let low = whole(on, cells - 1);
+        let low = whole(on, cells);
         let t = (on - float(low)).clamp(0.0, 1.0);
         (low, t * t * (3.0 - 2.0 * t))
     };
@@ -181,10 +181,13 @@ pub(super) fn tiles(fabric: Fabric) -> bool {
 }
 
 #[cfg(test)]
+mod looks;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    const WOOLLY: Weave = Weave {
+    pub(super) const WOOLLY: Weave = Weave {
         name: "woolly",
         pile: Some(Pile {
             length: 0.02,

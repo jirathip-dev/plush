@@ -148,7 +148,7 @@ impl<'a> Weigher<'a> {
         let [(first, most, own), (second, less, other), ..] = shares;
         let share = other / (own + other).max(1e-9);
         let mut pulls = self.limb(first, at, most, 1.0 - share);
-        if share > 0.01 {
+        if !(..=0.01).contains(&share) {
             pulls.extend(self.limb(second, at, less, share));
         }
         skin(pulls)
@@ -163,12 +163,10 @@ impl<'a> Weigher<'a> {
         let [elbow, knee, tip] = &self.joints;
         let further = match root {
             Link::Neck => {
-                let (ear, jaw) = (seam(Bone::Ear, 0.05), seam(Bone::Jaw, 0.025));
-                if ear > jaw {
-                    vec![(Link::Ear, ear)]
-                } else {
-                    vec![(Link::Jaw, jaw)]
-                }
+                let ear = (Link::Ear, seam(Bone::Ear, 0.05));
+                let jaw = (Link::Jaw, seam(Bone::Jaw, 0.025));
+                let most = [ear, jaw].into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
+                most.into_iter().collect()
             }
             Link::Shoulder => vec![(elbow.link, elbow.share(p))],
             Link::Wing => vec![(tip.link, tip.share(p))],
@@ -190,3 +188,6 @@ impl<'a> Weigher<'a> {
         pulls
     }
 }
+
+#[cfg(test)]
+mod tests;

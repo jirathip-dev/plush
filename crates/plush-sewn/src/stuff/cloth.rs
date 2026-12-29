@@ -26,8 +26,8 @@ fn height(u: f32, v: f32) -> f32 {
 }
 
 fn weave(x: f32, y: f32) -> f32 {
-    let (i, j) = (x.floor(), y.floor());
-    let over = (i + j).rem_euclid(2.0) < 0.5;
+    let [even, level] = [x, y].map(|t| t.rem_euclid(2.0) < 1.0);
+    let over = even == level;
     let hump = |t: f32| (t.fract() * std::f32::consts::PI).sin().max(0.0);
     let (own, other) = if over { (x, y) } else { (y, x) };
     hump(own).sqrt() * (0.55 + 0.45 * hump(other))
@@ -40,5 +40,13 @@ mod tests {
     #[test]
     fn its_relief_tiles() {
         assert!(super::super::weave::tiles(Fabric::CLOTH));
+    }
+
+    #[test]
+    fn threads_go_over_and_under_in_turn() {
+        let near = |x, y, wanted: f32| (weave(x, y) - wanted).abs() < 1e-3;
+        assert!(near(0.5, 0.5, 1.0) && near(1.5, 0.5, 1.0));
+        assert!(near(0.5, 0.0, 0.55) && near(0.5, 1.0, 0.0));
+        assert!(near(1.0, 0.5, 0.55) && near(0.0, 0.5, 0.0));
     }
 }

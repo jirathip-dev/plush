@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Tests every mutant of each crate named, from one build a crate.
+
+ci/mutants [--only REGEX] [--jobs N] <crate>[/<part>]...
+
+A part is the start of a path under the crate's `src`: `plush-sewn/form` is that folder. A crate whose mutants make too
+long a build is judged part by part.
+
+cargo-mutants names the mutants, and `.cargo/mutants.toml` leaves out those no test can meet. Each mutated function is
+copied once a mutant behind a `match` on a number read when the process starts, so one build holds them all. A first run
+notes which functions each test reaches; a mutant then meets only the tests that reach its function, quickest first.
+Each test runs in a process of its own, with a mutant and without. Code that this platform never builds is found by a
+compile error beside each mutant, one target at a time, and its mutants are left out.
+There are two tiers (#159): the unit tests of the crate's library and programs judge every mutant, and its integration
+tests, if it has any, such as those that bake whole toys, are built and run only for the mutants the unit tests leave
+alive. One left alive by both is printed, and the exit code is 1. A mutant that no switch can hold gets builds of its own:
+one of a constant, of a signature, or of a file that a program, a build script or an integration test is built from too.
+Before a tier's tests judge anything they must pass with no mutant, or the run ends there. `ci/mutants-test` tests this
+script.
+
+From loom's `ci/mutants`, which has one tier and no parts.
+"""
+import argparse, collections, concurrent.futures, fcntl, functools, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FLOOR_SECS = 20
+ALONE_SECS = 1200
+UNIT, WHOLE = ["--lib", "--bins"], ["--test", "*"]
+# A mutant that divides by zero is for a test to find, not for a lint. Allowed here and not by RUSTFLAGS, which would
+# build every dependency anew.
+ALLOWED = "\n".join(f'{lint} = "allow"' for lint in ("arithmetic_overflow", "unconditional_panic", "overflowing_literals"))
+# An `impl Trait` anywhere in an answer is one type for the whole function, and each arm of a switch would make its own.
+OPAQUE = re.compile(r"\bimpl\b")
+# The words and braces that tell a function's parts, and all that can hold some that do not: comments, texts and letters.
+TOKEN = re.compile(r"""//[^\n]*|/\*|\bfn\b|\b[bc]?r(\#*)".*?"\1|"(?:\\.|[^"\\])*"|'(?:\\.[^']*|[^\\'])'|[{}]""", re.S)
+ATTRIBUTES = re.compile(r"(?:\s*(?:#\[[^\]]*\]|//[^\n]*\n|/\*.*?\*/))*", re.S)
+RUNTIME = """
+pub mod mutant_switch {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::LazyLock;
+    static PICK: LazyLock<u32> =
+        LazyLock::new(|| std::env::var("MUTANT").ok().and_then(|n| n.parse().ok()).unwrap_or(0));
+    static TRACE: LazyLock<Option<String>> = LazyLock::new(|| std::env::var("MUTANT_TRACE").ok());
+    static SEEN: [AtomicBool; %d] = [const { AtomicBool::new(false) }; %d];
+    pub fn pick(function: usize) -> u32 {
+        if let Some(path) = &*TRACE {
+            if !SEEN[function].swap(true, Ordering::Relaxed) {
+                use std::io::Write;
+                let mut file = std::fs::OpenOptions::new().append(true).create(true).open(path).unwrap();
+                file.write_all(format!("{function}\\n").as_bytes()).unwrap();
+            }
+        }
+        *PICK
+    }
+}
+"""
+
+
+def sh(args, **kw):
+    return subprocess.run(args, text=True, capture_output=True, **kw)
+
+
+class Source:
+    def __init__(self, path):
+        self.text = path.read_text()
+        self.starts = [0]
+        for line in self.text.split("\n"):
+            self.starts.append(self.starts[-1] + len(line) + 1)
+
+    def at(self, point):
+        return self.starts[point["line"] - 1] + point["column"] - 1
+
+    def span(self, span):
+        return self.at(span["start"]), self.at(span["end"])
+
+
+def tokens(text, start, end):
+    at = start
+    while token := TOKEN.search(text, at, end):
+        at = token.end()
+        if token[0] == "/*":
+            depth = 1
+            while depth:
+                edge = re.compile(r"/\*|\*/").search(text, at, end)
+                depth += 1 if edge[0] == "/*" else -1
+                at = edge.end()
+        else:
+            yield token
+
+
+@functools.cache
+def parts_of(text, start, end):
+    """Where a function's name and its body start. Its span starts at its doc comments, and its signature can hold braces,
+    as in `Held<{ 4 + 2 }>`, so its body is the brace that its last one closes."""
+    named, body, opened = None, None, []
+    for token in tokens(text, start, end):
+        if token[0] == "fn":
+            named = named or token.end()
+        elif token[0] == "{":
+            opened.append(token.start())
+        elif token[0] == "}":
+            body, last = opened.pop(), token.end()
+    if named is None or body is None or opened or last != end:
+        sys.exit("cannot tell the body of this function: " + text[start:end][:200])
+    return named, body
+
+
+def probe_of(src, m):
+    """Where an error tells whether the compiler builds this mutant's own code, and the text before and after its message.
+    A `cfg` can leave out a constant, a match arm or a part of a function, so the error stands beside the mutated code."""
+    start, end = m["at"]
+    if m["genre"] == "BinaryOperator":
+        joined = src.text[start:end] if src.text[start:end] in ("&&", "||") else "&"
+        return end, " ", f" {joined} "
+    if m["genre"] == "UnaryOperator":
+        return start, "", " & "
+    if m["genre"] == "MatchArmGuard":
+        return start, "", " && "
+    attributes = ATTRIBUTES.match(src.text, start, end)[0]
+    if m["genre"] == "MatchArm":
+        return start, attributes + " _ if ", " => loop {}, "
+    if m["genre"] == "StructField":
+        return start, attributes + " probe: ", ", "
+    return (m["fn"]["body"] + 1, " ", "; ") if m["fn"] else None
+
+
+def probed(src, probes):
+    """The file's text with each numbered probe in its place, those of whole functions first."""
+    out, last = [], 0
+    for n, (at, before, after) in sorted(probes.items(), key=lambda p: (p[1][0], p[1][2] != "; ")):
+        out += [src.text[last:at], before, f'compile_error!("probe {n}")', after]
+        last = at
+    return "".join(out) + src.text[last:]
+
+
+def switched(src, functions, dropped, consts):
+    """The file's text with a switch in each function, and the mutant each line belongs to."""
+    out, owner = [], {}
+    line = 1
+
+    def put(text, mutant=None):
+        nonlocal line
+        out.append(text)
+        for n in range(line, line + text.count("\n") + 1):
+            if mutant:
+                owner[n] = mutant
+        line += text.count("\n")
+
+    def region(start, end, inside):
+        at = start
+        for f in inside:
+            if f["start"] < at:
+                continue
+            head = src.text[at:f["body"]]
+            if f["name"] not in consts and not f["lone"]:
+                head = (src.text[at:f["start"]] + re.sub(r"\bconst (?=(unsafe )?fn$)", "", src.text[f["start"]:f["named"]])
+                        + src.text[f["named"]:f["body"]])
+            put(head)
+            alive = [] if f["lone"] or f["name"] in consts else [m for m in f["mutants"] if m["id"] not in dropped]
+            nested = [g for g in inside if f["body"] < g["start"] and g["end"] <= f["end"]]
+            if alive:
+                put("{ match crate::mutant_switch::pick(%d) {\n" % f["index"])
+                for m in alive:
+                    a, b = m["at"]
+                    put("%d => " % m["id"] + src.text[f["body"]:a] + m["replacement"] + src.text[b:f["end"]], m["id"])
+                    put("\n")
+                put("_ => ")
+            region(f["body"], f["end"], nested)
+            if alive:
+                put("\n} }")
+            at = f["end"]
+        put(src.text[at:end])
+
+    region(0, len(src.text), functions)
+    return "".join(out), owner
+
+
+class Crate:
+    def __init__(self, name, args):
+        self.args = args
+        self.name, _, self.part = name.partition("/")
+        self.dir = ROOT / "target" / "mutants" / self.name
+        self.tree, self.plain = self.dir / "tree", self.dir / "plain"
+        self.lib = f"crates/{self.name}/src/lib.rs"
+        # Its own, as cargo would take a dependency another crate's run left mutated for this tree's.
+        self.env = dict(os.environ, CARGO_TARGET_DIR=str(self.dir / "target"),
+                        RUST_MIN_STACK="67108864")
+        # Each run says these for itself: one from outside would put a mutant in the baseline, or break every run but it.
+        for name in "MUTANT", "MUTANT_TRACE":
+            self.env.pop(name, None)
+        self.dropped, self.consts, self.sound = set(), set(), []
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.lock = open(self.dir / "lock", "w")
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(f"{name}: another run is using {self.dir}")
+
+    def copy(self, tree):
+        shutil.rmtree(tree, ignore_errors=True)
+        # Split at NUL, as git quotes an unusual name when it splits at newlines, and no file is called that.
+        listed = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard"], cwd=ROOT, capture_output=True)
+        if listed.returncode:
+            sys.exit("cannot list the files to copy: " + os.fsdecode(listed.stderr))
+        for f in dict.fromkeys(filter(None, os.fsdecode(listed.stdout).split("\0"))):
+            if not os.path.lexists(ROOT / f):
+                continue  # deleted here, and not yet in git
+            (tree / f).parent.mkdir(parents=True, exist_ok=True)
+            if (ROOT / f).is_file():
+                shutil.copy2(ROOT / f, tree / f)
+            elif (ROOT / f).is_symlink():
+                (tree / f).symlink_to(os.readlink(ROOT / f))
+            else:
+                sys.exit(f"cannot copy {f}: it is neither a file nor a link")
+        for path in [tree / "Cargo.toml", *tree.glob("crates/*/Cargo.toml")]:
+            path.write_text(re.sub(r"(?m)^(\[(workspace\.)?lints\.rust\])$", r"\1\n" + ALLOWED, path.read_text()))
+        # The copies are as old as their originals, and cargo would take an earlier run's mutant build for theirs.
+        (tree / "crates" / self.name / "src" / "lib.rs").touch()
+
+    def targets(self):
+        """Which kinds of target the crate has: cargo refuses to test integration tests where there are none."""
+        told = sh(["cargo", "metadata", "--no-deps", "--offline", "--format-version", "1"], cwd=ROOT)
+        if told.returncode:
+            sys.exit(f"cannot read the targets of {self.name}:\n{told.stderr}")
+        kinds = {kind for p in json.loads(told.stdout)["packages"] if p["name"] == self.name for t in p["targets"] for kind in t["kind"]}
+        self.programs, self.script = "bin" in kinds, "custom-build" in kinds
+        self.tiers = [(UNIT, "unit")] + [(WHOLE, "integration")] * ("test" in kinds and not self.args.unit)
+
+    def read(self):
+        listed = sh(["cargo", "mutants", "--list", "--json", "-p", self.name], cwd=ROOT)
+        if listed.returncode:
+            sys.exit(listed.stderr)
+        # cargo-mutants leaves out no deleted field by its name, so `exclude_re` is read again here.
+        out = tomllib.loads((ROOT / ".cargo" / "mutants.toml").read_text()).get("exclude_re", [])
+        # A file that a program shares with the library is listed for each, under two spellings of its path.
+        every = {}
+        for m in json.loads(listed.stdout):
+            m["file"] = os.path.normpath(m["file"])
+            every.setdefault((m["file"], json.dumps(m["span"], sort_keys=True), m["genre"], m["replacement"]), m)
+        found = [m for m in every.values()
+                 if m["file"].startswith(f"crates/{self.name}/src/{self.part}")
+                 and re.search(self.args.only, m["name"]) and not any(re.search(r, m["name"]) for r in out)]
+        self.mutants, self.files = {}, collections.defaultdict(dict)
+        self.sources = {self.lib: Source(ROOT / self.lib)}
+        index = 0
+        for n, m in enumerate(found, 1):
+            src = self.sources.setdefault(m["file"], Source(ROOT / m["file"]))
+            m.update(id=n, at=src.span(m["span"]), fn=None)
+            self.mutants[n] = m
+            functions = self.files[m["file"]]
+            if m["function"] is None:
+                continue
+            start, end = src.span(m["function"]["span"])
+            named, body = parts_of(src.text, start, end)
+            if m["at"][0] < body:
+                continue  # in its signature, such as an array's length there: no `match` in the body can hold that
+            f = functions.get(start)
+            if f is None:
+                f = {"start": start, "end": end, "named": named, "body": body, "mutants": [], "index": index,
+                     "name": m["function"]["function_name"].split("::")[-1]}
+                f["lone"] = bool(OPAQUE.search(m["function"]["return_type"]))
+                functions[start] = f
+                index += 1
+            m["fn"] = f
+            f["mutants"].append(m)
+        self.functions = index
+        if not self.mutants:
+            sys.exit(f"no mutant of {self.name}/{self.part} matches `{self.args.only}`")
+
+    def probe(self):
+        """Leaves out the mutants this platform and these features never build, such as a proof's."""
+        numbers, probes = {}, collections.defaultdict(dict)
+        for m in self.mutants.values():
+            place = probe_of(self.sources[m["file"]], m)
+            if place:
+                m["probe"] = numbers.setdefault((m["file"], place), len(numbers))
+                probes[m["file"]][m["probe"]] = place
+        scripts, programs = self.owned()
+        self.keep_whole(scripts | programs)
+        built = set()
+        # The build script first, then the library and then the programs, as an error in one keeps cargo from the next. So the
+        # files of each hold only the probes not met before. Each is built as it is and as its own unit tests build it.
+        for kind, names in ("--lib", probes.keys() & scripts), ("--lib", probes.keys()), ("--bins", probes.keys() & programs):
+            for name in names:
+                left = {n: place for n, place in probes[name].items() if n not in built}
+                self.put(name, probed(self.sources[name], left))
+            met = [self.reached([kind, *profile]) for profile in ([], ["--profile", "test"]) if names]
+            built = built.union(*met)
+            for name in names:
+                self.put(name, self.sources[name].text)
+        out = [m for m in self.mutants.values() if m.get("probe", -1) not in built | {-1}]
+        for m in out:
+            del self.mutants[m["id"]]
+        for f in (f for functions in self.files.values() for f in functions.values()):
+            f["mutants"] = [m for m in f["mutants"] if m["id"] in self.mutants]
+        if not self.mutants:
+            sys.exit("this build leaves out the code of every mutant")
+        return len(out)
+
+    def owned(self):
+        """The files the build script is built from, and those of the programs."""
+        profiles = [], ["--profile", "test"]
+        scripts = self.made_from("custom-build", "--lib") if self.script else set()
+        programs = [self.made_from("bin", "--bins", *profile) for profile in profiles if self.programs]
+        return scripts, set().union(*programs)
+
+    def made_from(self, kind, *targets):
+        """The files that the crate's targets of one kind are built from, wherever they are."""
+        done, messages, errors = self.cargo("check", *targets)
+        if done.returncode:
+            why = "\n".join(e["rendered"] for e in errors) or done.stderr[-4000:]
+            sys.exit(f"cannot build {' '.join(targets)} with no mutant:\n{why}")
+        files, tree = set(), os.path.realpath(self.tree)
+        for m in messages:
+            if m["reason"] != "compiler-artifact" or kind not in m["target"]["kind"]:
+                continue
+            if not os.path.realpath(m["target"]["src_path"]).startswith(tree + os.sep):
+                continue  # another package's build script
+            made = pathlib.Path(m["filenames"][0])
+            told = made.with_name(made.stem.removeprefix("lib") + ".d").read_text()
+            files |= {os.path.relpath(os.path.realpath(self.tree / line[:-1].replace("\\ ", " ")), tree)
+                      for line in told.split("\n") if line.endswith(":")}
+        return files
+
+    def keep_whole(self, files):
+        """Puts no switch in these files: each is built into a crate that does not have it. One that the library is built from
+        too counts, as a switch in it would break the other crate."""
+        for name in files & self.files.keys():
+            for f in self.files[name].values():
+                f["lone"] = True
+
+    def keep_shared(self):
+        """Does so to the files that the integration tests share with the library, by `#[path]` or `include!`. Asked only once a
+        mutant is left for those tests, as it builds them."""
+        for name, src in self.sources.items():
+            self.put(name, src.text)
+        self.keep_whole(self.made_from("test", *WHOLE))
+
+    def reached(self, target):
+        """The probes the compiler meets in one target. An error of another kind with no code of its own, such as one of
+        syntax, can hide probes, so the run ends there."""
+        done, _, errors = self.cargo("check", "--keep-going", *target)
+        met = [re.fullmatch(r"probe (\d+)", e["message"]) for e in errors]
+        odd = [e for e, hit in zip(errors, met) if not hit and not e["code"] and not e["message"].startswith("aborting due to")]
+        if odd or (done.returncode and not any(met)):
+            sys.exit(f"cannot probe {' '.join(target)}:\n" + ("\n".join(e["rendered"] for e in odd or errors) or done.stderr[-4000:]))
+        return {int(hit[1]) for hit in met if hit}
+
+    def write(self):
+        self.owners = {}
+        for name, functions in self.files.items():
+            text, owner = switched(self.sources[name], sorted(functions.values(), key=lambda f: f["start"]), self.dropped, self.consts)
+            self.owners[name] = owner
+            self.put(name, text if name != self.lib else text + RUNTIME % (self.functions, self.functions))
+        if self.lib not in self.files:
+            self.put(self.lib, self.sources[self.lib].text + RUNTIME % (self.functions, self.functions))
+
+    def put(self, name, text):
+        path = self.tree / name
+        if path.read_text() != text:
+            path.write_text(text)
+
+    def cargo(self, *extra, tree=None):
+        args = ["cargo", *extra, "--message-format=json", "--locked", "--all-features", "-p", self.name,
+                "-j", str(self.args.jobs)]
+        done = sh(args, cwd=tree or self.tree, env=self.env)
+        messages = [json.loads(line) for line in done.stdout.split("\n") if line.startswith("{")]
+        errors = [m["message"] for m in messages if m.get("reason") == "compiler-message" and m["message"]["level"] == "error"]
+        return done, messages, errors
+
+    @staticmethod
+    def tests(messages):
+        return [(m["executable"], m["target"]["name"]) for m in messages if m.get("executable") and m.get("profile", {}).get("test")]
+
+    def build(self, tier):
+        """Builds one tier's tests, taking out the mutants the compiler refuses, until the rest compile."""
+        for _ in range(40):
+            self.write()
+            done, messages, errors = self.cargo("test", "--no-run", *tier)
+            if done.returncode == 0:
+                return self.tests(messages)
+            bad, consts, lost = set(), set(), []
+            for e in errors:
+                hit = {self.owners.get(s["file_name"], {}).get(n) for s in e["spans"] if s["is_primary"]
+                       for n in range(s["line_start"], s["line_end"] + 1)} - {None}
+                named = re.search(r"non-const (?:associated )?(?:function|method) `([^`]*)`", e["message"])
+                if named:
+                    consts.add(re.sub(r"::<.*?>", "", named[1]).split("::")[-1])
+                elif hit:
+                    bad |= hit
+                elif e["spans"]:
+                    lost.append(e["rendered"])
+            if not bad - self.dropped and not consts - self.consts:
+                sys.exit("cannot build the mutants:\n" + "\n".join(lost or [done.stderr[-4000:]]))
+            self.dropped |= bad
+            self.consts |= consts
+        sys.exit("the mutants did not settle into a build")
+
+    def run(self, exe, test, env, limit, tree=None):
+        """Whether one test passes in a process of its own, as on nextest: a test can pass only for what another one left
+        behind, or fail for it, so neither the baseline nor a mutant ever meets two in one process."""
+        with tempfile.TemporaryFile("w+") as log:
+            child = subprocess.Popen([exe, "--exact", "--test-threads", "1", test], cwd=(tree or self.tree) / "crates" / self.name,
+                                     env={**self.env, **env}, stdout=log, stderr=log)
+            try:
+                return child.wait(timeout=limit) == 0
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+                return False
+
+    def named(self, exes):
+        """Each test of these builds that is not ignored, with its build."""
+        found = []
+        for exe, target in exes:
+            lists = []
+            for only in ([], ["--ignored"]):
+                done = sh([exe, "--list", *only, "--format", "terse"], env=self.env, cwd=self.tree)
+                if done.returncode:
+                    sys.exit(f"cannot list the tests of {target}:\n{done.stderr[-4000:]}")
+                lists.append(done.stdout.split("\n"))
+            found += [(exe, line[:-6]) for line in lists[0] if line.endswith(": test") and line not in lists[1]]
+        return found
+
+    def trace(self, exes):
+        """The tests that reach each function, quickest first."""
+        reach = collections.defaultdict(list)
+        traces = self.dir / "traces"
+        shutil.rmtree(traces, ignore_errors=True)
+        traces.mkdir(parents=True)
+
+        def one(item):
+            n, (exe, test) = item
+            started = time.monotonic()
+            ok = self.run(exe, test, {"MUTANT_TRACE": str(traces / str(n))}, 600)
+            return n, exe, test, ok, time.monotonic() - started
+
+        with concurrent.futures.ThreadPoolExecutor(self.args.jobs) as pool:
+            done = list(pool.map(one, enumerate(self.named(exes))))
+        broken = [test for _, _, test, ok, _ in done if not ok]
+        if broken:
+            sys.exit("fail with no mutant: " + ", ".join(broken))
+        for n, exe, test, _, secs in sorted(done, key=lambda d: d[4]):
+            path = traces / str(n)
+            for f in set(path.read_text().split()) if path.exists() else ():
+                reach[int(f)].append((exe, test, secs))
+        self.slowest = max((d[4] for d in done), default=0)
+        return reach
+
+    def killed(self, m, reach):
+        return any(not self.run(exe, test, {"MUTANT": str(m["id"])}, FLOOR_SECS + 10 * secs)
+                   for exe, test, secs in reach.get(m["fn"]["index"], []))
+
+    def apart(self, m):
+        """Whether no switch holds this mutant: it is in a constant, in a function a constant calls or in an `impl Trait`
+        answer, or a crate without the switch is built from its file. A later tier's tests can call more functions in
+        constants, so this is asked anew after each build."""
+        return m["fn"] is None or m["fn"]["lone"] or m["fn"]["name"] in self.consts
+
+    def fault(self, tier, what):
+        """Why the plain tree does not pass one tier's tests, or None if it does."""
+        done, messages, errors = self.cargo("test", "--no-run", *tier, tree=self.plain)
+        if errors:
+            return "\n".join(e["rendered"] for e in errors)
+        if done.returncode:
+            sys.exit(f"cannot build {what}:\n{done.stderr[-4000:]}")
+        with concurrent.futures.ThreadPoolExecutor(self.args.jobs) as pool:
+            runs = {pool.submit(self.run, exe, test, {}, ALONE_SECS, self.plain): test for exe, test in self.named(self.tests(messages))}
+            for run in concurrent.futures.as_completed(runs):
+                if not run.result():
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    return "this test fails: " + runs[run]
+        return None
+
+    def alone(self, m):
+        """Whether a mutant that no switch holds lives: it needs a build of its own, of the unit tests and then, if those
+        pass, of the integration tests if there are any."""
+        src, path = self.sources[m["file"]], self.plain / m["file"]
+        a, b = m["at"]
+        for tier, _ in self.tiers:
+            if tier not in self.sound:
+                fault = self.fault(tier, "the code with no mutant")
+                if fault:
+                    sys.exit("fail with no mutant: " + fault)
+                self.sound.append(tier)
+            path.write_text(src.text[:a] + m["replacement"] + src.text[b:])
+            try:
+                if self.fault(tier, m["name"]):
+                    return False
+            finally:
+                path.write_text(src.text)
+        return True
+
+
+def survivors(name, args):
+    crate = Crate(name, args)
+    started = time.monotonic()
+
+    def say(what):
+        print(f"{name}: {what}, after {time.monotonic() - started:.0f} s", flush=True)
+
+    crate.targets()
+    crate.copy(crate.tree)
+    crate.read()
+    say(f"{len(crate.mutants)} mutants in {crate.functions} functions")
+    say(f"{crate.probe()} of them are in code this build leaves out")
+    lone = [m for m in crate.mutants.values() if crate.apart(m)]
+    left = [m for m in crate.mutants.values() if not crate.apart(m)]
+    for tier, what in crate.tiers:
+        if left and tier is WHOLE:
+            crate.keep_shared()
+            lone += [m for m in left if crate.apart(m)]
+            left = [m for m in left if not crate.apart(m)]
+        if not left:
+            break
+        exes = crate.build(tier)
+        # The unit tests' build is the one that tells what compiles: a mutant that only a later one refuses is judged alone.
+        moved = [m for m in left if crate.apart(m) or (tier is WHOLE and m["id"] in crate.dropped)]
+        lone += moved
+        out = crate.dropped | {m["id"] for m in moved}
+        held = [m for m in left if m["id"] not in out]
+        say(f"{len(left) - len(moved) - len(held)} do not compile, {len(held)} are judged together and {len(lone)} alone")
+        left = held
+        reach = crate.trace(exes)
+        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+            killed = list(pool.map(lambda m: crate.killed(m, reach), left))
+        left = [m for m, dead in zip(left, killed) if not dead]
+        say(f"{len(left)} live through the {what} tests, whose slowest takes {crate.slowest:.1f} s")
+    for m in left:
+        print("alive " + m["name"], flush=True)
+    if lone:
+        crate.copy(crate.plain)
+    for m in filter(crate.alone, lone):
+        print("alive " + m["name"], flush=True)
+        left.append(m)
+    say(f"{len(left)} alive")
+    return len(left)
+
+
+def main():
+    ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ask.add_argument("crates", nargs="+", metavar="crate")
+    ask.add_argument("--only", default="", help="a regex over the mutants' names")
+    ask.add_argument("--jobs", type=int, default=4)
+    ask.add_argument("--unit", action="store_true", help="stop after the unit tests")
+    args = ask.parse_args()
+    return int(sum([survivors(name, args) for name in args.crates]) > 0)
+
+
+sys.exit(main())

@@ -1,0 +1,11 @@
+about = "ci/mutants judges tiny crates as it should: no broken baseline passes, and no mutant is missed or falsely told alive (ci/mutants-test)"
+fix = "the log names the test and all that ci/mutants said: run ci/mutants-test <Class.test>"
+budget_secs = 300
+setup = ["rust"]
+paths = [
+  "ci/mutants",
+  "ci/mutants-test",
+  "rust-toolchain.toml",
+  ".gatekeeper/gates/mutants-runner.toml",
+]
+run = "ci/mutants-test"

@@ -38,8 +38,8 @@ fn height(u: f32, v: f32) -> f32 {
 fn stitch(u: f32, v: f32) -> f32 {
     let (x, y) = ((u * float(TILE)).fract(), (v * float(TILE)).fract());
     let aside = (x - 0.5).abs() * 2.0;
-    [-1.0_f32, 0.0, 1.0].iter().fold(0.0, |high, row| {
-        let up = y - row + 0.12;
+    [1.12_f32, 0.12, -0.88].iter().fold(0.0, |high, row| {
+        let up = y + row;
         if !(0.0..=1.36).contains(&up) {
             return high;
         }
@@ -57,5 +57,14 @@ mod tests {
     #[test]
     fn its_relief_tiles() {
         assert!(super::super::weave::tiles(Fabric::KNIT));
+    }
+
+    #[test]
+    fn a_stitch_reaches_into_the_rows_over_and_under_it() {
+        let near = |up: f32, x: f32| stitch(x / 4.0, up / 4.0);
+        let aside = |up: f32| 0.58 + 0.26 * up;
+        assert!(near(0.10, aside(1.22)) > 0.5);
+        assert!(near(0.95, aside(0.07)) > 0.4);
+        assert!((near(0.56, aside(0.68)) - 1.0).abs() < 1e-5);
     }
 }

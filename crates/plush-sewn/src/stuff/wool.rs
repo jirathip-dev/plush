@@ -123,3 +123,6 @@ impl Wool {
         grows.then_some(own)
     }
 }
+
+#[cfg(test)]
+mod tests;

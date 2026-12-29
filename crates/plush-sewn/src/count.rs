@@ -86,3 +86,6 @@ pub(crate) fn noise(p: Vec3) -> f32 {
     let face = |k| mix(row(0, k), row(1, k), off.y);
     mix(face(0), face(1), off.z)
 }
+
+#[cfg(test)]
+mod tests;

@@ -34,6 +34,12 @@ mod language;
 mod language_edges;
 #[path = "conformance/laws.rs"]
 mod laws;
+#[path = "conformance/mutant_exclusions.rs"]
+mod mutant_exclusions;
+#[path = "conformance/mutant_paths.rs"]
+mod mutant_paths;
+#[path = "conformance/mutant_runs.rs"]
+mod mutant_runs;
 #[path = "conformance/overlay.rs"]
 mod overlay;
 #[path = "conformance/primitive_fields.rs"]
@@ -54,6 +60,8 @@ mod refusals;
 mod rig;
 #[path = "conformance/schemas.rs"]
 mod schemas;
+#[path = "conformance/toml.rs"]
+mod toml;
 #[path = "conformance/walk.rs"]
 mod walk;
 #[path = "conformance/walk_feet.rs"]

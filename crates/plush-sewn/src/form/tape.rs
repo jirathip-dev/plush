@@ -41,10 +41,10 @@ impl Tape {
         let brow = marks.brow.map_or(eye.at.y + half, |brow| {
             (brow.at.y + brow.arch + brow.thick).max(eye.at.y + half)
         });
+        let chin = -skull.y * 0.30;
         let low = marks
             .mouth
-            .map_or(-skull.y * 0.25, |mouth| mouth.at.y - mouth.open * 0.6);
-        let low = low.min(-skull.y * 0.30);
+            .map_or(chin, |mouth| (mouth.at.y - mouth.open * 0.6).min(chin));
         let side = (eye.at.x + half).max(skull.x * 0.30) + skull.x * 0.05;
         Self {
             unit: field.unit,
@@ -95,9 +95,8 @@ impl Fit<'_> {
         let arm = self.away(p, &[Bone::Arm, Bone::Fore]);
         let off = (self.away(p, &[Bone::Hips]) - arm).abs();
         let below = p.y < self.field.frame(Bone::Arm).w_axis.y;
-        let near = arm.min(off) / self.tape.unit;
         if below {
-            mix(0.12, 1.0, step(0.04, 0.20, near.max(off / self.tape.unit)))
+            mix(0.12, 1.0, step(0.04, 0.20, off / self.tape.unit))
         } else {
             1.0
         }
@@ -132,3 +131,6 @@ impl Fit<'_> {
         q.y - foot.at.y + foot.size.y * 0.5
     }
 }
+
+#[cfg(test)]
+mod tests;

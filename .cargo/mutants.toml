@@ -1,5 +1,11 @@
-# cargo-mutants settings for the weekly rust/mutants gate ([rust.mutants] in .gatekeeper/config.toml).
+# What cargo-mutants makes mutants of: read by the weekly rust/mutants gate ([rust.mutants] in .gatekeeper/config.toml)
+# and by ci/mutants.
 # Tests run on nextest, like every other gate.
 test_tool = "nextest"
 # Kani-only code (cfg(kani)) never builds under cargo test, so every mutant in it would survive.
 exclude_globs = ["crates/plushspec/src/proofs/**", "crates/plushspec/src/**/proofs.rs"]
+# Mutants that no test can tell from the code, each with why.
+exclude_re = [
+  # Only a graphics device makes a material, and no test here opens one.
+  'sewn/src/stuff/palette\.rs.*(replace Fabrics::(of|set)|replace upload)',
+]

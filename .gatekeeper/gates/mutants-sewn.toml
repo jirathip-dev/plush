@@ -1,0 +1,18 @@
+about = "weekly: no mutant of these parts of plush-sewn survives its crate's tests, all judged from one build a part (ci/mutants)"
+fix = "a survivor names code no test checks: add a small unit test that fails under that mutant, or simplify the code if nothing can tell the two apart; run ci/mutants --unit plush-sewn/<part>"
+budget_secs = 3600
+when = "nightly"
+weekday = "saturday"
+setup = ["rust"]
+paths = [
+  "crates/plush-sewn/**",
+  "crates/plush-loom/**",
+  "crates/plushspec/**",
+  "Cargo.toml",
+  "Cargo.lock",
+  "rust-toolchain.toml",
+  ".cargo/**",
+  "ci/mutants",
+  ".gatekeeper/gates/mutants-sewn.toml",
+]
+run = "ci/mutants plush-sewn/form plush-sewn/count plush-sewn/stuff"

@@ -1,6 +1,6 @@
 use loom_render::Mat4;
 
-use super::joints::{BODY, Frames, Link, RUNGS, bone_of, joint};
+use super::joints::{Frames, Link, RUNGS, bone_of, joint};
 use crate::pattern::Bone;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,7 +11,7 @@ pub(crate) enum Part {
 
 impl Part {
     pub(crate) fn of(slot: usize) -> Option<Self> {
-        let (bone, right) = bone_of(slot).filter(|_| slot < BODY)?;
+        let (bone, right) = bone_of(slot)?;
         if joint(bone, right) == slot {
             return (bone.whole() != Bone::Wing).then_some(Self::Bone(bone, right));
         }
@@ -43,6 +43,7 @@ impl Frames {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::form::joints::BODY;
     use crate::pattern::Build;
     use crate::stuff::Fabric;
     use plush_loom::Look;

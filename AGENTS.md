@@ -54,6 +54,14 @@ Speed (`.gatekeeper/gates/bench.toml`) is a nightly gate for a quiet host, so a 
 runs `crates/plush-loom/tests/bench/speed.rs` at the base (`origin/main` by default, and in staging's nightly run) and at your
 checkout, and fails if any benchmark is over 10% slower. For this checkout's times alone, run `cargo bench -p plush-loom --bench speed`.
 
+Mutants are judged weekly. `rust/mutants` runs `cargo mutants` on the paths under `[rust.mutants]`, one build a mutant.
+`.gatekeeper/gates/mutants-sewn.toml` runs `ci/mutants` on parts of `plush-sewn`: it builds all the mutants of a part once,
+judges them with the unit tests and tries only what is left alive on the tests that bake whole toys. Before a push that
+touches such a part, run `ci/mutants --unit plush-sewn/<part>`; `form` takes about three minutes. So test maths in the crate
+itself, on small inputs. `exclude_re` in `.cargo/mutants.toml` is only for a mutant that no test can tell from the code.
+`ci/mutants-test` tests `ci/mutants` on tiny crates in one to three minutes; `local/mutants-runner` runs it when either changes.
+`every_source_is_judged_by_a_mutant_gate_or_owed_by_name` holds the list of what no gate judges yet: it only gets shorter.
+
 Web (`.gatekeeper/gates/web.toml`) bakes the sewn test toys as wasm under `node` and compares their mesh counts with this host's.
 Run it alone with `.gatekeeper/web`. `rust-toolchain.toml` names the wasm target, so rustup fetches it.
 

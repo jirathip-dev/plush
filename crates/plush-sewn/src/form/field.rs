@@ -1,6 +1,6 @@
 use loom_render::{Mat4, Vec3};
 
-use crate::count::{float, mirrored, noise};
+use crate::count::{float, noise};
 use crate::form::joints::Frames;
 use crate::form::solid::{Solid, ellipsoid, placed};
 use crate::pattern::{Area, Bone, Pattern, Piece};
@@ -28,17 +28,10 @@ pub(crate) fn gathered<'a>(
 ) -> f32 {
     solids.fold(d, |d, solid| {
         let soft = solid.piece.blend + more;
-        let own = || solid.distance(solid.fold(p));
         if solid.piece.hollow {
-            if solid.least(p) < -d + soft {
-                -joined(-d, own(), soft)
-            } else {
-                d
-            }
-        } else if solid.least(p) < d + soft {
-            joined(d, own(), soft)
+            -solid.met(-d, p, soft)
         } else {
-            d
+            solid.met(d, p, soft)
         }
     })
 }
@@ -95,25 +88,13 @@ impl Field {
     pub(crate) fn from(&self, p: Vec3, keep: impl Fn(&Piece) -> bool) -> f32 {
         let kept = self.solids.iter().filter(|solid| keep(&solid.piece));
         kept.filter(|solid| !solid.piece.hollow)
-            .fold(FAR, |d, solid| {
-                if solid.least(p) < d {
-                    d.min(solid.distance(solid.fold(p)))
-                } else {
-                    d
-                }
-            })
+            .fold(FAR, |d, solid| solid.met(d, p, 0.0))
     }
 
     pub(crate) fn part(&self, bone: Bone, p: Vec3, least: f32) -> f32 {
         let own = self.parts.iter().find(|(own, _)| *own == bone);
         let solids = own.iter().flat_map(|(_, solids)| solids);
-        solids.fold(least, |d, solid| {
-            if solid.least(p) < d {
-                d.min(solid.distance(solid.fold(p)))
-            } else {
-                d
-            }
-        })
+        solids.fold(least, |d, solid| solid.met(d, p, 0.0))
     }
 
     pub(crate) fn seam(&self, p: Vec3, own: impl Fn(Bone) -> bool) -> f32 {
@@ -152,7 +133,7 @@ impl Field {
 
     pub(crate) fn area(&self, area: &Area, p: Vec3) -> f32 {
         let on = |bone: Bone, mirror: bool| {
-            let p = if mirror && p.x < 0.0 { mirrored(p) } else { p };
+            let p = if mirror { p.with_x(p.x.abs()) } else { p };
             self.frame(bone).inverse().transform_point3(p)
         };
         match area {
@@ -188,9 +169,9 @@ impl Field {
 }
 
 fn spot(q: Vec3) -> f32 {
-    let base = q.floor();
+    let base = q.floor() - 1.0;
     let near = (0..27_usize).map(|i| {
-        let [x, y, z] = [i % 3, (i / 3) % 3, i / 9].map(|n| float(n) - 1.0);
+        let [x, y, z] = [i % 3, (i / 3) % 3, i / 9].map(float);
         let cell = base + Vec3::new(x, y, z);
         let own = |salt: f32| noise((cell + salt) * 7.0);
         let at = cell + Vec3::new(own(0.3), own(11.3), own(23.3));
@@ -219,3 +200,8 @@ pub(crate) fn hit(from: Vec3, ray: Vec3, long: f32, field: impl Fn(Vec3) -> f32)
     }
     Some(ends[1])
 }
+
+#[cfg(test)]
+mod areas;
+#[cfg(test)]
+mod tests;

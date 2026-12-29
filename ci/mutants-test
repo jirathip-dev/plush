@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Tests `ci/mutants` on tiny crates, each in a workspace of its own (#159).
+
+ci/mutants-test [<test>]...
+
+The tests share nothing, so four run at a time. The crates' mutants are written here and handed over by a stand-in for `cargo mutants`, so a host needs only cargo.
+`MUTANTS_SCRIPT` names another `ci/mutants` to test, such as an older one.
+"""
+import concurrent.futures, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, unittest
+
+SCRIPT = pathlib.Path(os.environ.get("MUTANTS_SCRIPT", pathlib.Path(__file__).resolve().parent / "mutants")).resolve()
+LIB, PROGRAM = "crates/toy/src/lib.rs", "crates/toy/src/bin/tool.rs"
+MANIFEST = '[workspace]\nmembers = ["crates/*"]\nresolver = "3"\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
+CRATE = '[package]\nname = "toy"\nversion = "0.1.0"\nedition = "2024"\n\n[lints]\nworkspace = true\n'
+LOCK = 'version = 4\n\n[[package]]\nname = "toy"\nversion = "0.1.0"\n'
+STAND_IN = """#!{python}
+import os, sys
+if sys.argv[1:2] == ["mutants"]:
+    sys.stdout.write(open({listed!r}).read())
+else:
+    # A host's cargo can be a shim that looks for the real one on PATH, and must not find this one there.
+    os.environ["PATH"] = {path!r}
+    os.execv({cargo!r}, [{cargo!r}, *sys.argv[1:]])
+"""
+SHIM = """#!{python}
+import os, shutil, sys
+if os.environ.get("TOY_SHIM"):
+    sys.exit("shim recursion")
+os.environ["TOY_SHIM"] = "1"
+rest = [p for p in os.environ["PATH"].split(":") if p != os.path.dirname(os.path.abspath(__file__))]
+os.environ["PATH"] = ":".join(rest)
+cargo = shutil.which("cargo")
+os.execv(cargo, [cargo, *sys.argv[1:]])
+"""
+
+
+def place(text, at):
+    before = text[:at]
+    return {"line": before.count("\n") + 1, "column": at - (before.rfind("\n") + 1) + 1}
+
+
+def span(text, start, end):
+    return {"start": place(text, start), "end": place(text, end)}
+
+
+def mutant(lib, line, was, now, genre="BinaryOperator", file=LIB):
+    """What cargo-mutants says of one change to the only line of a file that starts with `line`: to a function's body, or to
+    its signature if the body does not hold it."""
+    start = lib.index(line)
+    end = lib.index("\n", start)
+    text, function = lib[start:end], None
+    named = re.search(r"\bfn (\w+)[(<]", text)
+    at = lib.find(was, lib.index(" {", start) if named else start, end)
+    if at < 0:
+        at = lib.index(was, start, end)
+    if named:
+        name = named[1]
+        returns = text[text.index("->"):text.index(" {")] if "->" in text else ""
+        function = {"function_name": name, "return_type": returns, "span": span(lib, start, end)}
+    where = place(lib, at)
+    told = f"{file}:{where['line']}:{where['column']}: replace {was} with {now}"
+    return {"package": "toy", "file": file, "function": function, "replacement": now, "genre": genre,
+            "span": span(lib, at, at + len(was)), "name": told + (f" in {name}" if function else "")}
+
+
+class Runs(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = pathlib.Path(folder.name).resolve()
+        self.path = os.environ["PATH"]
+        self.outside = {}
+
+    def write(self, name, text, mode=0o644):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        path.chmod(mode)
+
+    def crate(self, code, unit, whole, changes, more="", program=None):
+        """A crate with these lines, one unit test and `more`, one integration test unless it is None, and the changes to
+        make to its lines or its program's."""
+        lib = code + "\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn unit() {\n" + unit + "\n    }\n" + more + "}\n"
+        self.write("Cargo.toml", MANIFEST)
+        self.write("Cargo.lock", LOCK)
+        self.write(".gitignore", "/target\n/bin\n")
+        self.write(".cargo/mutants.toml", "exclude_re = []\n")
+        self.write("crates/toy/Cargo.toml", CRATE)
+        self.write(LIB, lib)
+        if whole is not None:
+            self.write("crates/toy/tests/whole.rs", whole)
+        self.write("ci/mutants", SCRIPT.read_text(), 0o755)
+        listed = self.root / "bin" / "listed.json"
+        found = [mutant(lib, *change) for change in changes]
+        if program:
+            text, own = program
+            self.write(PROGRAM, text)
+            found += [mutant(text, *change, file=PROGRAM) for change in own]
+        self.write("bin/listed.json", json.dumps(found))
+        stand_in = STAND_IN.format(python=sys.executable, listed=str(listed), path=self.path, cargo=shutil.which("cargo", path=self.path))
+        self.write("bin/cargo", stand_in, 0o755)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+
+    def judge(self, *args):
+        """The exit code, the mutants told to be alive, and all the script said."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "CARGO_TARGET_DIR"}
+        env |= {"PATH": f"{self.root / 'bin'}:{self.path}", **self.outside}
+        done = subprocess.run([self.root / "ci" / "mutants", *args, "toy"], text=True, capture_output=True, env=env)
+        alive = [line.split(": ", 1)[1] for line in done.stdout.splitlines() if line.startswith("alive ")]
+        return done.returncode, sorted(alive), done.stdout + done.stderr
+
+    def assert_judged(self, alive, *args):
+        code, found, said = self.judge(*args)
+        self.assertEqual((code, found), (int(bool(alive)), sorted(alive)), said)
+
+    def assert_refused(self, why, *args):
+        code, found, said = self.judge(*args)
+        self.assertEqual((code, found), (1, []), said)
+        self.assertIn(why, said)
+
+
+SUM = "pub fn sum(a: usize, b: usize) -> usize { a + b }\n"
+SIZE = "pub const SIZE: usize = 7 + 2;\n"
+NUM = "pub const fn num() -> usize { 7 + 2 }\n"
+SUMS = [("pub fn sum", "+", "-"), ("pub fn sum", "+", "*")]
+SIZES = [("pub const SIZE", "+", "-"), ("pub const SIZE", "+", "*")]
+NUMS = [("pub const fn num", "+", "-"), ("pub const fn num", "+", "*")]
+ADDS = "assert_eq!(sum(3, 2), 5);"
+NOTHING = "#[test]\nfn whole() {}\n"
+FAILS = "#[test]\nfn whole() { assert_eq!(toy::sum(1, 1), 3); }\n"
+
+
+class Switched(Runs):
+    def test_each_tier_kills_its_own_and_the_rest_is_told(self):
+        code = SUM + "pub fn less(a: usize, b: usize) -> usize { a - b }\npub fn free(a: usize) -> usize { a + 1 }\n"
+        whole = "#[test]\nfn whole() { assert_eq!(toy::less(5, 2), 3); }\n"
+        self.crate(code, ADDS, whole, [*SUMS, ("pub fn less", "-", "+"), ("pub fn free", "+", "*")])
+        self.assert_judged(["replace + with * in free"])
+        self.assert_judged(["replace + with * in free", "replace - with + in less"], "--unit")
+
+    def test_a_mutant_that_only_the_integration_build_refuses_is_dead(self):
+        code = "#[cfg(test)]\ntype N = i64;\n#[cfg(not(test))]\ntype N = u64;\npub fn five() -> N { 5 }\n"
+        self.crate(code, "", "#[test]\nfn whole() { assert!(toy::five() > 0); }\n",
+                   [("pub fn five", "5", "-1", "FnValue"), ("pub fn five", "5", "6", "FnValue")])
+        self.assert_judged(["replace 5 with 6 in five"])
+
+
+class Baseline(Runs):
+    def test_failing_integration_tests_kill_no_constant(self):
+        self.crate(SUM + SIZE, ADDS, FAILS, SUMS + SIZES)
+        self.assert_refused("fail with no mutant")
+        self.assert_judged(["replace + with *", "replace + with -"], "--unit")
+
+    def test_failing_integration_tests_kill_no_switched_mutant(self):
+        self.crate(SUM + SIZE, "", FAILS, SUMS + SIZES)
+        self.assert_refused("fail with no mutant")
+
+    def test_failing_unit_tests_kill_no_constant(self):
+        self.crate(SUM + SIZE, "assert_eq!(SIZE, 1);", NOTHING, SIZES)
+        self.assert_refused("fail with no mutant")
+
+    def test_integration_tests_that_do_not_compile_kill_no_constant(self):
+        self.crate(SUM + SIZE, ADDS, "#[test]\nfn whole() { toy::gone(); }\n", SUMS + SIZES)
+        self.assert_refused("fail with no mutant")
+
+    def test_an_earlier_run_leaves_no_mutant_in_the_baseline(self):
+        self.crate(SIZE, "assert_eq!(SIZE, 9);", NOTHING, SIZES)
+        self.assert_judged([])
+        self.assert_judged([])
+
+
+class Alone(Runs):
+    def test_a_function_that_an_integration_test_calls_in_a_constant_is_judged_anew(self):
+        whole = "const NUM: usize = toy::num();\n#[test]\nfn whole() { assert_eq!(NUM, 9); }\n"
+        self.crate(NUM + SUM, ADDS, whole, NUMS + SUMS)
+        self.assert_judged([])
+        self.assert_judged(["replace + with * in num", "replace + with - in num"], "--unit")
+
+    def test_such_a_function_is_told_once_if_no_test_minds(self):
+        whole = "const NUM: usize = toy::num();\n#[test]\nfn whole() { assert!(NUM < 14); }\n"
+        self.crate(NUM + SUM, ADDS, whole, NUMS + SUMS)
+        self.assert_judged(["replace + with - in num"])
+
+    def test_constants_can_be_chosen_without_a_function(self):
+        self.crate(SUM + SIZE, ADDS, "#[test]\nfn whole() { assert!(toy::SIZE < 14); }\n", SUMS + SIZES)
+        self.assert_judged(["replace + with -"], "--only", r"replace \+ with .$")
+        self.assert_judged([], "--only", r"replace \+ with \*$")
+
+    def test_constants_are_judged_beside_a_function_this_build_leaves_out(self):
+        proof = "#[cfg(windows)]\npub fn proof() -> usize { 1 + 1 }\n"
+        self.crate(SIZE + proof, "assert_eq!(SIZE, 9);", NOTHING, [*SIZES, ("pub fn proof", "+", "-")])
+        self.assert_judged([])
+        self.assert_refused("leaves out the code of every mutant", "--only", "proof")
+
+    def test_a_choice_of_nothing_is_refused(self):
+        self.crate(SUM, ADDS, NOTHING, SUMS)
+        self.assert_refused("no mutant of toy", "--only", "nowhere")
+
+
+class Built(Runs):
+    def assert_judged_with_any_jobs(self, alive):
+        for jobs in "1", "4":
+            self.assert_judged(alive, "--jobs", jobs)
+
+    def test_code_that_one_of_two_builds_leaves_out_is_judged_with_any_jobs(self):
+        code = SUM + ("#[cfg(any(test, windows))]\npub fn inner() -> usize { 3 + 1 }\n#[cfg(any(test, windows))]\npub const IN: usize = 4 + 1;\n"
+                      "#[cfg(not(test))]\npub fn outer() -> usize { 5 + 1 }\n#[cfg(not(test))]\npub const OUT: usize = 6 + 1;\n")
+        rest = [("pub fn inner", "+", "-"), ("pub const IN", "+", "-"), ("pub fn outer", "+", "-"), ("pub const OUT", "+", "-")]
+        self.crate(code, ADDS, NOTHING, SUMS + rest)
+        self.assert_judged_with_any_jobs(["replace + with -"] * 2 + ["replace + with - in inner", "replace + with - in outer"])
+
+    def test_constants_this_platform_leaves_out_are_not_told_alive(self):
+        off = "#[cfg(windows)]\n"
+        code = SUM + SIZE + (off + "pub const OFF: usize = 7 + 2;\n" + off + "pub static STILL: bool = !true;\n"
+                             + off + "pub enum Kind {\nOne = 1 + 1,\n}\npub struct Own;\nimpl Own {\n" + off
+                             + "pub const HELD: bool = true && false;\n}\n" + off + "mod gone {\npub const DEEP: usize = 3 * 3;\n}\n")
+        gone = [("pub const OFF", "+", "-"), ("pub static STILL", "!", "", "UnaryOperator"), ("One = 1", "+", "-"),
+                ("pub const HELD", "&&", "||"), ("pub const DEEP", "*", "+")]
+        self.crate(code, ADDS, NOTHING, [*SUMS, *SIZES, *gone])
+        self.assert_judged_with_any_jobs(["replace + with *", "replace + with -"])
+        self.assert_refused("leaves out the code of every mutant", "--only", r"replace (!|&&|\*) with")
+
+    def test_parts_of_a_built_function_that_this_platform_leaves_out_are_not_told_alive(self):
+        code = ("#[derive(Default)]\npub struct Two { pub a: usize, pub b: usize }\n"
+                "pub fn part(n: usize) -> usize { #[cfg(windows)] { return n - 9; } #[cfg(not(windows))] { n + 1 } }\n"
+                "pub fn arm(n: usize) -> usize { match n { #[cfg(windows)] 1 => 8, 2 => 7, #[cfg(windows)] 3 if n > 5 => 6, _ => 0 } }\n"
+                "pub fn field() -> Two { Two { #[cfg(windows)] a: 5, b: 6, ..Default::default() } }\n")
+        self.crate(code, "", NOTHING, [
+            ("pub fn part", "-", "+"), ("pub fn part", "+", "*"),
+            ("pub fn arm", "#[cfg(windows)] 1 => 8,", "", "MatchArm"), ("pub fn arm", "2 => 7,", "", "MatchArm"),
+            ("pub fn arm", "n > 5", "true", "MatchArmGuard"),
+            ("pub fn field", "#[cfg(windows)] a: 5,", "", "StructField"), ("pub fn field", "b: 6,", "", "StructField")])
+        self.assert_judged_with_any_jobs(["replace + with * in part", "replace 2 => 7, with  in arm", "replace b: 6, with  in field"])
+
+    def test_every_kind_of_mutant_that_is_built_is_judged(self):
+        code = ("pub fn both(a: bool, b: bool) -> bool { a && !b }\npub fn low(a: i32) -> bool { -a < 3 }\n"
+                "pub fn pick(a: Option<u8>) -> u8 { match a { Some(n) if n == 1 || n == 2 => n, _ => 0 } }\n"
+                "pub const ON: bool = 1 < 2 && !false;\n")
+        self.crate(code, "", NOTHING, [
+            ("pub fn both", "&&", "||"), ("pub fn both", "!", "", "UnaryOperator"), ("pub fn low", "-", "", "UnaryOperator"),
+            ("pub fn low", "<", "=="), ("pub fn pick", "n == 1 || n == 2", "false", "MatchArmGuard"), ("pub fn pick", "||", "&&"),
+            ("pub fn low", "-a < 3", "true", "FnValue"), ("pub const ON", "&&", "||"), ("pub const ON", "!", "", "UnaryOperator")])
+        self.assert_judged_with_any_jobs([
+            "replace && with || in both", "replace ! with  in both", "replace - with  in low", "replace < with == in low",
+            "replace n == 1 || n == 2 with false in pick", "replace || with && in pick", "replace -a < 3 with true in low",
+            "replace && with ||", "replace ! with "])
+
+    def test_a_program_is_judged_beside_its_library(self):
+        program = "fn main() { println!(\"{}\", twice(2)); }\nfn twice(a: usize) -> usize { a * 2 }\n#[cfg(windows)]\nfn off() -> usize { 1 + 1 }\nconst N: usize = 1 + 3;\n"
+        whole = ("#[test]\nfn whole() {\n    let out = std::process::Command::new(env!(\"CARGO_BIN_EXE_tool\")).output().unwrap();\n"
+                 "    assert_eq!(out.stdout, b\"4\\n\");\n}\n")
+        own = [("fn twice", "*", "/"), ("fn twice", "*", "+"), ("fn off", "+", "-"), ("const N", "+", "*")]
+        self.crate(SUM, ADDS, whole, SUMS, program=(program, own))
+        self.assert_judged_with_any_jobs(["replace * with + in twice", "replace + with *"])
+
+    def test_a_probe_that_an_error_can_hide_from_is_refused(self):
+        self.crate(SUM + "#[cfg(not(test))]\ncompile_error!(\"no\");\n", ADDS, NOTHING, SUMS)
+        self.assert_refused("cannot probe --lib")
+
+
+FLAG = "static FLAG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);\n"
+SWAP = "FLAG.swap(true, std::sync::atomic::Ordering::SeqCst)"
+
+
+class Isolated(Runs):
+    def test_tests_that_fail_only_together_kill_nothing(self):
+        both = FLAG + "".join(f"#[test]\nfn {name}() {{ assert!(!{SWAP}); assert!(CALLED > 0); }}\n" for name in ("one", "two"))
+        within = both.replace("CALLED", "sum(3, 2) + SIZE")
+        beside = both.replace("CALLED", "toy::sum(3, 2) + toy::SIZE")
+        self.crate(SUM + SIZE, "", beside, SUMS + SIZES, more=within)
+        alive = ["replace + with *", "replace + with * in sum", "replace + with -", "replace + with - in sum"]
+        self.assert_judged(alive)
+        self.assert_judged(alive, "--unit")
+
+    def test_a_test_that_another_one_can_save_still_kills(self):
+        more = FLAG + f"#[test]\nfn a() {{ assert!(sum(1, 1) < 9); {SWAP}; }}\n"
+        more += "#[test]\nfn b() { std::thread::sleep(std::time::Duration::from_millis(50)); assert!(sum(3, 2) + SIZE == 14 || " + SWAP + "); }\n"
+        self.crate(SUM + SIZE, "", NOTHING, SUMS + SIZES, more=more)
+        self.assert_judged([])
+
+
+class Copied(Runs):
+    def test_a_failing_test_counts_whatever_its_file_is_called(self):
+        for name in "café", "日本", "a\u2028b":
+            with self.subTest(name):
+                self.setUp()
+                self.crate(SUM, "", NOTHING, SUMS)
+                self.write("crates/toy/Cargo.toml", CRATE + f'\n[[test]]\nname = "other"\npath = "tests/{name}.rs"\n')
+                self.write(f"crates/toy/tests/{name}.rs", FAILS)
+                self.assert_refused("fail with no mutant")
+
+    def test_files_that_git_would_quote_and_links_reach_the_tests(self):
+        names = 'q"uote.txt', "back\\slash.txt", "tab\t.txt", "line\n.txt", "é space.txt"
+        reads = "".join(f"assert_eq!(std::fs::read_to_string({json.dumps(f'odd/{name}', ensure_ascii=False)}).unwrap(), \"5\");\n" for name in names)
+        self.crate(SUM, "", "#[test]\nfn whole() {\n" + reads.replace("odd/", "link/") + "assert_eq!(toy::sum(3, 2), 5);\n}\n", SUMS)
+        for name in names:
+            self.write(f"crates/toy/odd/{name}", "5")
+        (self.root / "crates/toy/link").symlink_to("odd")
+        self.assert_judged([])
+
+    def test_a_git_that_fails_is_told(self):
+        self.crate(SUM, ADDS, NOTHING, SUMS)
+        shutil.rmtree(self.root / ".git")
+        self.assert_refused("cannot list the files to copy")
+
+    def test_a_line_that_only_python_would_break_moves_no_mutant(self):
+        self.crate("// a\u2028b\x0cc\x85d\n" + SUM + SIZE, "assert_eq!((sum(3, 2), SIZE), (5, 9));", NOTHING, SUMS + SIZES)
+        self.assert_judged([])
+
+
+TOOL = "fn main() { println!(\"{}\", twice(2)); }\nfn twice(a: usize) -> usize { a * 2 }\nconst N: usize = 1 + 3;\n"
+TWICE = [("fn twice", "*", "/"), ("fn twice", "*", "+"), ("const N", "+", "-"), ("const N", "+", "*")]
+
+
+class Programs(Runs):
+    def with_own(self, code, asserts):
+        return code + "#[cfg(test)]\nmod tests {\n    use super::*;\n    #[test]\n    fn own() { " + asserts + " }\n}\n"
+
+    def test_the_unit_tests_of_a_program_judge_its_mutants(self):
+        program = self.with_own(TOOL, "assert_eq!((twice(3), N), (6, 4));")
+        self.crate(SUM, ADDS, None, SUMS, program=(program, TWICE))
+        self.assert_judged([])
+
+    def test_the_unit_tests_of_a_program_judge_its_library(self):
+        self.crate(SUM, "", NOTHING, SUMS, program=(self.with_own("fn main() {}\n", "assert_eq!(toy::sum(3, 2), 5);"), []))
+        self.assert_judged([])
+
+    def test_failing_unit_tests_of_a_program_kill_nothing(self):
+        self.crate(SUM, ADDS, NOTHING, SUMS, program=(self.with_own(TOOL, "assert_eq!(twice(3), 7);"), TWICE))
+        self.assert_refused("fail with no mutant")
+
+    def test_code_that_only_the_unit_tests_of_a_program_build_is_judged(self):
+        program = TOOL + "#[cfg(test)]\nfn three() -> usize { 1 + 2 }\n#[cfg(test)]\n#[test]\nfn own() { assert!(three() > 1); }\n"
+        own = [("fn three", "+", "-"), ("fn three", "+", "*")]
+        self.crate(SUM, ADDS, NOTHING, SUMS, program=(program, own))
+        self.assert_judged(["replace + with * in three"])
+
+    def test_a_program_is_known_by_what_it_is_built_from_and_not_by_its_path(self):
+        """One module is the program's own, and one the library's too: a switch in either would not compile there."""
+        own, both = "crates/toy/src/own side.rs", "crates/toy/src/both.rs"
+        five, six = "pub fn five() -> usize { 4 + 1 }\n", "pub const fn six() -> usize { 5 + 1 }\n"
+        program = "#[path = \"../own side.rs\"]\nmod own;\n#[path = \"../both.rs\"]\nmod both;\nconst SIX: usize = both::six();\nfn main() {}\n"
+        self.crate("mod both;\n" + SUM, ADDS, NOTHING, SUMS, program=(self.with_own(program, "assert!(own::five() == 5 && SIX > 4);"), []))
+        self.write(own, five)
+        self.write(both, six)
+        found = [mutant(five, "pub fn five", "+", now, file=own) for now in "-*"]
+        for path in both, "crates/toy/src/bin/../both.rs":
+            found += [mutant(six, "pub const fn six", "+", now, file=path) for now in "-*"]
+        listed = self.root / "bin" / "listed.json"
+        listed.write_text(json.dumps(json.loads(listed.read_text()) + found))
+        self.assert_judged(["replace + with * in six"])
+
+
+class Tiers(Runs):
+    def test_a_crate_with_no_integration_test_names_its_survivors(self):
+        self.crate(SUM + SIZE, "assert!(sum(3, 2) < 6 && SIZE < 14);", None, SUMS + SIZES)
+        alive = ["replace + with -", "replace + with - in sum"]
+        self.assert_judged(alive)
+        self.assert_judged(alive, "--unit")
+
+
+class Opaque(Runs):
+    def test_an_impl_trait_anywhere_in_an_answer_is_judged_alone(self):
+        code = ("pub fn plain(n: i32) -> impl Fn() -> i32 { move || n + 1 }\n"
+                "pub fn maybe(n: i32) -> Option<impl Fn() -> i32> { Some(move || n + 1) }\n"
+                "pub fn both(n: i32) -> (i32, Result<impl Fn() -> i32, ()>) { (n, Ok(move || n + 1)) }\n"
+                "pub fn boxed(n: i32) -> Option<Box<dyn Fn() -> i32>> { Some(Box::new(move || n + 1)) }\n")
+        names = "plain", "maybe", "both", "boxed"
+        unit = "assert!(plain(3)() != 3 && maybe(3).unwrap()() != 3 && both(3).1.unwrap()() != 3 && boxed(3).unwrap()() != 3);"
+        changes = [(f"pub fn {name}", "+", now) for name in names for now in "-*"]
+        self.crate(code, unit, NOTHING, changes)
+        self.assert_judged([f"replace + with - in {name}" for name in names], "--unit")
+
+
+class Signatures(Runs):
+    def test_lengths_in_a_signature_are_judged_alone(self):
+        code = ("pub fn width(a: [u8; 4 + 2]) -> usize { a.len() }\n"
+                "pub fn made(n: u8) -> [u8; 3 + 1] { std::array::from_fn(|_| n * 2) }\n"
+                "pub fn free(a: &[u8; 1 + 1]) -> usize { a.len() - a.len() }\n"
+                "#[cfg(windows)]\npub fn off(a: [u8; 5 + 1]) -> usize { a.len() }\n")
+        unit = "assert_eq!((width([0; 6]), made(3)), (6, [6; 4]));\nassert_eq!(free(&Default::default()), 0);"
+        changes = [(f"pub fn {name}", "+", now) for name in ("width", "made", "free", "off") for now in "-*"]
+        self.crate(code, unit, NOTHING, [*changes, ("pub fn made", "*", "+"), ("pub fn made", "*", "/")])
+        self.assert_judged(["replace + with * in free", "replace + with - in free"])
+
+    def test_braces_and_comments_before_a_body_are_not_taken_for_it(self):
+        """A function's span starts at its doc comments, which can speak of a `fn` and hold any bracket."""
+        code = ("pub struct Held<const N: usize>;\n"
+                "pub fn held(n: usize) -> Held<{ 4 + 2 }> { assert!(n * 2 > 4); Held }\n"
+                "/** A fn that /* maps */ [0, 1) or '}' to \"{ */ pub const fn told(n: usize) -> usize { n + 1 }\n"
+                "pub fn odd<'a>(n: &'a str /*{ */) -> usize { let _ = ('{', b'\\'', r#\"\"}\"#, \"\\\"}\"); fn deep(a: [u8; 2 + 2]) -> usize { a.len() } deep([0; 4]) * n.len() }\n")
+        unit = "let _: Held<6> = held(3);\nassert_eq!((told(3), odd(\"abc\")), (4, 12));"
+        self.crate(code, unit, NOTHING, [
+            ("pub fn held", "+", "-"), ("pub fn held", "+", "*"), ("pub fn held", "*", "+"), ("pub fn held", "*", "/"),
+            ("/** A fn", "+", "-"), ("/** A fn", "+", "*"), ("pub fn odd", "*", "+"), ("pub fn odd", "*", "/")])
+        self.assert_judged(["replace * with + in held"])
+
+
+ARITH = "pub fn twice(a: usize) -> usize { a * 2 }\npub fn next(a: usize) -> usize { a + 1 }\n"
+ARITHS = [("pub fn twice", "*", "+"), ("pub fn twice", "*", "/"), ("pub fn next", "+", "-"), ("pub fn next", "+", "*")]
+
+
+class Shared(Runs):
+    """A crate whose module `arith` another of its targets is built from too, so the switch is not in all its copies."""
+
+    def with_arith(self, unit, whole):
+        self.crate("pub mod arith;\n" + SUM, unit, whole, SUMS)
+        file = "crates/toy/src/arith.rs"
+        self.write(file, ARITH)
+        listed = self.root / "bin" / "listed.json"
+        found = [mutant(ARITH, *change, file=file) for change in ARITHS]
+        listed.write_text(json.dumps(json.loads(listed.read_text()) + found))
+
+    def assert_judged_beside(self, shares):
+        whole = shares + "#[test]\nfn whole() { assert_eq!((copy::twice(3), toy::sum(3, 2)), (6, 5)); assert!(copy::next(1) > 0); }\n"
+        self.with_arith("assert!(sum(3, 2) != 1);", whole)
+        self.assert_judged(["replace + with * in next"])
+
+    def test_a_module_that_an_integration_test_shares_is_judged_alone(self):
+        self.assert_judged_beside("#[path = \"../src/arith.rs\"]\nmod copy;\n")
+
+    def test_a_file_that_an_integration_test_includes_is_judged_alone(self):
+        self.assert_judged_beside("mod copy { include!(\"../src/arith.rs\"); }\n")
+
+    def test_no_integration_test_is_built_if_the_unit_tests_kill_all(self):
+        self.with_arith(ADDS + "assert_eq!((arith::twice(3), arith::next(3)), (6, 4));", "compile_error!(\"built\");\n")
+        self.assert_judged([])
+
+    def test_a_module_that_the_build_script_shares_is_judged_alone(self):
+        self.with_arith(ADDS + "assert_eq!(arith::twice(3), 6);\nassert!(arith::next(1) < 3);", NOTHING)
+        self.write("crates/toy/build.rs", "#[path = \"src/arith.rs\"]\nmod arith;\nfn main() { println!(\"cargo::rustc-env=N={}\", arith::next(1) + arith::twice(1)); }\n")
+        self.assert_judged(["replace + with * in next", "replace + with - in next"])
+
+
+class Outside(Runs):
+    def assert_judged_with(self, **outside):
+        self.outside = outside
+        self.crate(SUM, "assert!(sum(3, 2) > 4);", NOTHING, SUMS)
+        self.assert_judged(["replace + with * in sum"])
+
+    def test_a_mutant_set_outside_is_in_no_baseline(self):
+        self.assert_judged_with(MUTANT="1")
+
+    def test_a_trace_set_outside_kills_nothing(self):
+        self.assert_judged_with(MUTANT_TRACE="/missing-directory/trace")
+
+
+class Harness(Runs):
+    def test_a_cargo_that_is_a_shim_finds_the_real_one(self):
+        self.write("shims/cargo", SHIM.format(python=sys.executable), 0o755)
+        self.path = f"{self.root / 'shims'}:{self.path}"
+        self.crate(SUM, ADDS, NOTHING, SUMS)
+        self.assert_judged([])
+
+
+def main():
+    loader, own = unittest.TestLoader(), sys.modules[__name__]
+    suite = loader.loadTestsFromNames(sys.argv[1:], own) if sys.argv[1:] else loader.loadTestsFromModule(own)
+
+    def flat(tests):
+        return [one for t in tests for one in (flat(t) if isinstance(t, unittest.TestSuite) else [t])]
+
+    def run(test):
+        started, result = time.monotonic(), unittest.TestResult()
+        test.run(result)
+        faults = [text for _, text in result.failures + result.errors]
+        print("\n".join([f"{'FAIL' if faults else 'ok  '} {test.id()}, {time.monotonic() - started:.1f} s", *faults]), flush=True)
+        return result.testsRun == 1 and not faults
+
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        passed = list(pool.map(run, flat(suite)))
+    print(f"{sum(passed)} of {len(passed)} passed")
+    return int(not passed or not all(passed))
+
+
+sys.exit(main())

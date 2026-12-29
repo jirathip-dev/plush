@@ -108,7 +108,7 @@ pub(crate) fn bone_of(slot: usize) -> Option<(Bone, bool)> {
             let steps = (1..RUNGS).flat_map(|rung| Link::ALL.map(|link| (link, rung)));
             let mut steps = steps.flat_map(|(link, rung)| {
                 let (parent, child) = link.ends();
-                let near = if rung * 2 < RUNGS { parent } else { child };
+                let near = if rung < RUNGS / 2 { parent } else { child };
                 [false, true].map(|right| (link.rung(right, rung), near, right))
             });
             let (_, bone, right) = steps.find(|(own, ..)| *own == slot)?;
@@ -267,3 +267,6 @@ fn between([from, to]: [Mat4; 2], pivot: Vec3, t: f32, drawn: f32) -> Mat4 {
     Mat4::from_scale_rotation_translation(Vec3::splat(drawn), first.slerp(last, t), at)
         * Mat4::from_translation(-pivot)
 }
+
+#[cfg(test)]
+mod tests;
