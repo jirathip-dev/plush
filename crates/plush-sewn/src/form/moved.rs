@@ -49,6 +49,9 @@ mod tests {
     use plush_loom::Look;
     use plushspec::PlushRigPose;
 
+    #[cfg(not(target_family = "wasm"))]
+    mod property_moved;
+
     #[test]
     fn a_joint_moves_alone_as_it_does_in_the_whole_palette() {
         let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));

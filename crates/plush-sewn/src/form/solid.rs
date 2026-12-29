@@ -240,4 +240,4 @@ mod bounds;
 #[cfg(test)]
 mod stout;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -18,5 +18,8 @@ plushspec = { workspace = true }
 [dev-dependencies]
 loom-physics = { git = "https://github.com/jirathip-dev/loom", rev = "525288a53963364251a8c4800369d4ae65503f46", version = "0.0.0" }
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 [lints]
 workspace = true

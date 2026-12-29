@@ -2,6 +2,11 @@ use super::*;
 use crate::count::{float, noise};
 use crate::pattern::Bone;
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod any;
+#[cfg(not(target_family = "wasm"))]
+mod property_solid;
+
 const BAR: Form = Form::Bar {
     to: Vec3::new(0.3, -0.4, 0.1),
     from: 0.12,

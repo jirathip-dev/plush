@@ -2,6 +2,9 @@ use std::f32::consts::PI;
 
 use super::*;
 
+#[cfg(not(target_family = "wasm"))]
+mod property_fit;
+
 const ANGLES: [f32; 11] = [
     0.0,
     1e-6,

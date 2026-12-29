@@ -4,6 +4,8 @@ use crate::pattern::{Build, Piece};
 use crate::stuff::Fabric;
 
 mod pinned;
+#[cfg(not(target_family = "wasm"))]
+mod property_weigh;
 
 fn close(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5

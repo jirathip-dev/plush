@@ -88,4 +88,4 @@ pub(crate) fn noise(p: Vec3) -> f32 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

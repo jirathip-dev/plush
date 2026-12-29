@@ -2,6 +2,9 @@ use super::*;
 use crate::pattern::Build;
 use crate::stuff::Fabric;
 
+#[cfg(not(target_family = "wasm"))]
+mod property_field;
+
 fn close(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5
 }

@@ -944,6 +944,7 @@ dependencies = [
  "loom-render",
  "plush-loom",
  "plushspec",
+ "proptest",
 ]
 
 [[package]]

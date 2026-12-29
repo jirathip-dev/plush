@@ -10,6 +10,9 @@ use crate::pattern::Build;
 use crate::stuff::Fabric;
 use crate::toy::{Bent, Follower, Sewn};
 
+#[cfg(not(target_family = "wasm"))]
+mod property_cut;
+
 const GRAIN: f32 = 0.08;
 
 fn sewn(fabric: Fabric) -> Sewn {

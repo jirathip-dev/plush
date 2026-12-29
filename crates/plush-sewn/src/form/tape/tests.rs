@@ -3,6 +3,8 @@ use crate::form::joints::Frames;
 use crate::pattern::Build;
 use crate::stuff::Fabric;
 
+#[cfg(not(target_family = "wasm"))]
+mod property_tape;
 mod sizes;
 
 const ROUND: f32 = 0.05;

@@ -11,7 +11,7 @@ graphs = ["cargo"]
 ignore = ["docs/**", "**/*.md"]
 
 [rust.proptest]
-paths = ["crates/plushspec/**", "spec/fixtures/**"]
+paths = ["crates/plushspec/**", "crates/plush-sewn/**", "spec/fixtures/**"]
 
 [rust.mutants]
 paths = [

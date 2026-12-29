@@ -62,6 +62,9 @@ mod tests {
     use crate::form::solid::placed;
     use crate::pattern::{Bone, Piece};
 
+    #[cfg(not(target_family = "wasm"))]
+    mod property_meets;
+
     fn lone(at: Vec3, form: Form) -> Piece {
         Piece {
             pair: false,

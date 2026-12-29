@@ -8,6 +8,8 @@ use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
 
+#[path = "conformance/active_gates.rs"]
+mod active_gates;
 #[path = "conformance/body.rs"]
 mod body;
 #[path = "conformance/ci_toolchain.rs"]
@@ -32,8 +34,12 @@ mod kernels;
 mod language;
 #[path = "conformance/language_edges.rs"]
 mod language_edges;
+#[path = "conformance/law_paths.rs"]
+mod law_paths;
 #[path = "conformance/laws.rs"]
 mod laws;
+#[path = "conformance/ledger.rs"]
+mod ledger;
 #[path = "conformance/mutant_exclusions.rs"]
 mod mutant_exclusions;
 #[path = "conformance/mutant_lists.rs"]

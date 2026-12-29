@@ -41,7 +41,12 @@ changed files touch, as CI does.
 Property tests (`proptest`) live in `property_*` modules, as `rust/proptest` runs only tests with `prop` in their path:
 256 cases a PR, 10000 a night. `every_property_test_is_in_a_module_the_gate_runs` fails for one that lives elsewhere.
 Commit the `.proptest-regressions` file a failure leaves beside its test, with the fix.
-Keep `prop` out of the names of `plush-sewn`'s tests, which bake whole toys: that gate would run each of them again.
+`plush-sewn` keeps its own beside the code: `form/solid/tests/property_solid.rs` holds `form/solid.rs` and all under `form/solid/`.
+Take their `config()` from `count/tests/any.rs`: it leaves the number of cases to the gate, so the nightly run tries 10000.
+`every_source_is_held_by_a_law_or_a_property_or_owed_by_name` holds the list of what neither holds yet: it only gets shorter.
+That list, `law_lists.rs`, names each file alone. Only a law or property that a gate runs counts: not one that is off, ignored or empty.
+`proptest` is not built for wasm, so put `#[cfg(not(target_family = "wasm"))]` on the `mod` of each `property_*` and `any` there.
+Keep `prop` out of the names of `plush-sewn`'s other tests, which bake whole toys: that gate would run each of them again.
 `bug_133_no_sewn_test_runs_in_both_test_gates` fails for one that has it.
 
 `rust/test` has a 600 s budget under `[budgets]` in `.gatekeeper/config/base.toml`, as a slow hosted runner takes over

@@ -275,4 +275,4 @@ fn between([from, to]: [Mat4; 2], pivot: Vec3, t: f32, drawn: f32) -> Mat4 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

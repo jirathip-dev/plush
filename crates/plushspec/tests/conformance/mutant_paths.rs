@@ -1,21 +1,14 @@
+use crate::active_gates::{CONFIG, Gate, active, gate_files, rust_globs};
 use crate::ci_workflows::repo_root;
 use crate::doctests::rust_files;
 use crate::mutant_lists::{OWED, WEEKLY};
 use crate::mutant_runs::judged;
-use crate::toml::{Entry, Value, find, read};
+use crate::toml::{Entry, read};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const CONFIG: &str = ".gatekeeper/config.toml";
-
 const GLOB: [char; 7] = ['*', '?', '[', ']', '{', '}', '\\'];
-
-fn on(config: &[Entry], gate: &str) -> bool {
-    !config
-        .iter()
-        .any(|(key, _)| key.starts_with(&["off".to_owned(), gate.to_owned()]))
-}
 
 fn start(glob: &str) -> Result<String, String> {
     let folder = glob.strip_suffix("/**").map(|folder| format!("{folder}/"));
@@ -27,30 +20,15 @@ fn start(glob: &str) -> Result<String, String> {
     })
 }
 
-fn weekly(config: &[Entry]) -> Result<Vec<String>, String> {
-    let packs = find(config, &["packs"]).map(Value::texts);
-    if !packs.unwrap_or_default().contains(&"rust") || !on(config, "rust/mutants") {
-        return Ok(Vec::new());
-    }
-    let globs = find(config, &["rust", "mutants", "paths"]).map(Value::texts);
-    globs.unwrap_or_default().into_iter().map(start).collect()
+fn weekly(config: &[Entry], files: &[Gate]) -> Result<Vec<String>, String> {
+    let globs = rust_globs(config, files, "mutants");
+    globs.into_iter().map(start).collect()
 }
 
-fn judged_by_all(config: &str, files: &[(PathBuf, String)]) -> Result<Vec<String>, String> {
+fn judged_by_all(config: &str, files: &[Gate]) -> Result<Vec<String>, String> {
     let config = read(config)?;
-    let stem = |path: &Path| Some(path.file_stem()?.to_str()?.to_owned());
-    let toml = |path: &Path| path.extension().is_some_and(|kind| kind == "toml");
-    let gates = files.iter().filter(|(path, _)| toml(path));
-    let replaced = gates
-        .clone()
-        .any(|(path, _)| stem(path).as_deref() == Some("mutants"));
-    let mut all = if replaced {
-        Vec::new()
-    } else {
-        weekly(&config)?
-    };
-    let on = |path: &Path| stem(path).is_some_and(|name| on(&config, &format!("local/{name}")));
-    for (path, gate) in gates.filter(|(path, _)| on(path)) {
+    let mut all = weekly(&config, files)?;
+    for (path, gate) in active(&config, files) {
         let parts = judged(gate).map_err(|why| format!("{}: {why}", path.display()))?;
         all.extend(parts);
     }
@@ -63,24 +41,14 @@ fn unjudged<'a>(sources: &'a [String], gates: &[String]) -> Vec<&'a str> {
     left.filter(|path| !under(path)).collect()
 }
 
-fn unnamed<'a>(left: &[&'a str], owed: &[&str]) -> Vec<&'a str> {
+pub(crate) fn unnamed<'a>(left: &[&'a str], owed: &[&str]) -> Vec<&'a str> {
     let known = |path: &str| owed.iter().any(|start| path.starts_with(start));
     left.iter().copied().filter(|path| !known(path)).collect()
 }
 
-fn paid<'a>(left: &[&str], owed: &[&'a str]) -> Vec<&'a str> {
+pub(crate) fn paid<'a>(left: &[&str], owed: &[&'a str]) -> Vec<&'a str> {
     let idle = |start: &&str| !left.iter().any(|path| path.starts_with(start));
     owed.iter().copied().filter(idle).collect()
-}
-
-fn gate_files(root: &Path) -> Result<Vec<(PathBuf, String)>, Box<dyn Error>> {
-    let mut files = Vec::new();
-    for entry in fs::read_dir(root.join(".gatekeeper/gates"))? {
-        let path = entry?.path();
-        let text = fs::read_to_string(&path)?;
-        files.push((path, text));
-    }
-    Ok(files)
 }
 
 fn proof(path: &str) -> bool {
@@ -88,7 +56,7 @@ fn proof(path: &str) -> bool {
     inside.is_some_and(|path| path.starts_with("proofs/") || path.ends_with("/proofs.rs"))
 }
 
-fn sources(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+pub(crate) fn sources(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     let mut sources = Vec::new();
     for path in rust_files(&root.join("crates"))? {
         let path = path.strip_prefix(root)?.display().to_string();
@@ -125,7 +93,7 @@ fn every_source_is_judged_by_a_mutant_gate_or_owed_by_name() -> Result<(), Box<d
 #[test]
 fn a_source_that_no_gate_judges_is_seen() -> Result<(), String> {
     let base = "packs = [\"rust\"]\n[rust.mutants]\npaths = [\n  \"crates/a/src/**\",\n  \"crates/b/src/one.rs\",\n]\ncap_secs = 9\n\n[x]\nlist = [\"crates/z\"]";
-    let mut gates = weekly(&read(base)?)?;
+    let mut gates = weekly(&read(base)?, &[])?;
     assert_eq!(gates, ["crates/a/src/", "crates/b/src/one.rs"]);
     gates.extend(judged(
         "about = \"x\"\nrun = \"ci/mutants --jobs 4 c d/toy/\"",
@@ -151,7 +119,7 @@ fn a_source_that_no_gate_judges_is_seen() -> Result<(), String> {
 fn only_these_are_missed(
     sources: &[String],
     config: &str,
-    files: &[(PathBuf, String)],
+    files: &[Gate],
     starts: &[&str],
 ) -> Result<bool, String> {
     let gates = judged_by_all(config, files)?;
@@ -195,7 +163,7 @@ fn a_gate_that_gatekeeper_turns_off_leaves_its_sources_unjudged() -> Result<(), 
     let config = fs::read_to_string(root.join(CONFIG))?;
     let mut files = gate_files(&root)?;
     let sources = sources(&root)?;
-    let missed = |config: &str, files: &[(PathBuf, String)], starts: &[&str]| {
+    let missed = |config: &str, files: &[Gate], starts: &[&str]| {
         only_these_are_missed(&sources, config, files, starts)
     };
     for (gate, starts) in [
@@ -224,7 +192,7 @@ fn a_glob_that_judges_less_than_it_seems_is_refused() -> Result<(), Box<dyn Erro
     let config = fs::read_to_string(repo_root().join(CONFIG))?;
     let whole = "\"crates/plushspec/src/**\"";
     assert!(config.contains(whole), "{config}");
-    assert_eq!(weekly(&read(&config)?)?, WEEKLY);
+    assert_eq!(weekly(&read(&config)?, &[])?, WEEKLY);
     for glob in [
         "crates/plushspec/src/*",
         "crates/plushspec/src/***",
@@ -242,7 +210,7 @@ fn a_glob_that_judges_less_than_it_seems_is_refused() -> Result<(), Box<dyn Erro
         "",
     ] {
         let changed = config.replace(whole, &format!("'{glob}'"));
-        assert!(weekly(&read(&changed)?).is_err(), "{glob}");
+        assert!(weekly(&read(&changed)?, &[]).is_err(), "{glob}");
     }
     Ok(())
 }
@@ -286,8 +254,8 @@ fn a_gate_that_is_off_or_judges_only_some_mutants_covers_nothing() -> Result<(),
     }
     assert_eq!(judged("# run = \"ci/mutants a/form\"")?, [""; 0]);
     let base = "packs = ['rust']\n[rust.mutants]\ncap_secs = 9\npaths = [\n  \"crates/a/src/**\", # \"crates/c/src/**\"\n  # \"crates/b/src/**\",\n]";
-    assert_eq!(weekly(&read(base)?)?, ["crates/a/src/"]);
+    assert_eq!(weekly(&read(base)?, &[])?, ["crates/a/src/"]);
     let other = base.replace("[rust.", "[rest.");
-    assert_eq!(weekly(&read(&other)?)?, [""; 0]);
+    assert_eq!(weekly(&read(&other)?, &[])?, [""; 0]);
     Ok(())
 }

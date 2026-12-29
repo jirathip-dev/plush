@@ -7,4 +7,4 @@ naga = "the WGSL writer's tests validate its emitted WGSL text and read the rig 
 loom-procgen = "plush-loom hands a plush's field, and plush-sewn a toy's, to loom's generic SDF baker (git rev 525288a until its next tag)"
 loom-render = "plush-loom maps plush surfaces to loom materials; plush-sewn makes loom's skinned figures and coats (git rev 525288a until its next tag)"
 loom-physics = "plush-sewn's tests and pictures press a toy with loom's soft bodies and save the motion it follows (git rev 525288a until its next tag; a dev-dependency)"
-proptest = "plushspec's property tests cover what Kani cannot reach: conversion, round trips, the body language and the walk (#77, q7197)"
+proptest = "plushspec's and plush-sewn's property tests cover what Kani cannot reach: conversion, round trips, the body language, the walk (#77, q7197), and a sewn toy's solids, skins and cuts (#142)"

@@ -4,6 +4,10 @@ use crate::stuff::Fabric;
 use plush_loom::Idle;
 use plushspec::rig::Frame;
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod any;
+#[cfg(not(target_family = "wasm"))]
+mod property_joints;
 mod rungs;
 
 fn pattern() -> Pattern {
