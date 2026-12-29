@@ -1,4 +1,4 @@
-use loom_render::{Mat4, Vec3};
+use loom_render::{Mat4, Skin, Vec2, Vec3};
 
 use super::{Cover, Doll};
 use crate::count::{float, mirrored, mix};
@@ -11,6 +11,8 @@ type Outline = Vec<[f32; 2]>;
 
 const STEM: usize = 24;
 const STEPS: f32 = 256.0;
+const BROAD: f32 = 0.075;
+const ALONG: f32 = 1e-2;
 
 #[derive(Clone, Copy, Debug)]
 enum Detail {
@@ -95,10 +97,49 @@ fn outline(form: Form, broad: f32, detail: Detail) -> (Outline, usize) {
     }
 }
 
+fn laid(piece: &Piece, world: &Mat4, own: impl Fn(Vec3) -> Vec3) -> Spot {
+    let (long, _) = upright(piece.form);
+    let up = own(turned(world, long));
+    let mut spot = Spot::on(own(world.w_axis.truncate()), up, Skin::default());
+    let level = if long.cross(Vec3::Z).length() < ALONG {
+        Vec3::X.cross(long).normalize_or(Vec3::Z)
+    } else {
+        Vec3::Z
+    };
+    spot.ahead = own(turned(world, level));
+    spot.aside = spot.up.cross(spot.ahead).normalize_or(Vec3::X);
+    spot.wide = [1.0, piece.flat.clamp(0.05, 1.0)];
+    spot
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Lathed {
+    spot: Spot,
+    rows: Outline,
+}
+
+impl Lathed {
+    pub(crate) fn new(piece: &Piece, world: &Mat4, unit: f32) -> Self {
+        let (rows, _) = outline(piece.form, BROAD * unit, Detail::Fine);
+        let spot = laid(piece, world, |v| v);
+        Self { spot, rows }
+    }
+
+    pub(crate) fn along(&self, dir: Vec3) -> f32 {
+        let spot = &self.spot;
+        let [wide, deep] = spot.wide;
+        let across = Vec2::new(spot.aside.dot(dir) * wide, spot.ahead.dot(dir) * deep).length();
+        let (at, up) = (spot.at.dot(dir), spot.up.dot(dir));
+        let rows = self.rows.iter();
+        rows.map(|[round, high]| at + up * high + across * round)
+            .fold(f32::MIN, f32::max)
+    }
+}
+
 impl Doll {
     pub(crate) fn tufts(&self, goods: &mut Goods, cover: &Cover, near: bool) {
         let shown = self.shown(cover);
-        let broad = 0.075 * self.field.unit;
+        let broad = BROAD * self.field.unit;
         let all = |detail: Detail| {
             let own = shown.iter().map(move |(piece, spot)| {
                 let (rows, sides) = outline(piece.form, broad, detail);
@@ -136,11 +177,11 @@ impl Doll {
         let mut shown = Vec::new();
         for piece in self.pattern.pieces.iter().filter(whole) {
             let world = self.rest.bone(piece.bone, true) * crate::form::solid::placed(piece);
-            let (up, _) = upright(piece.form);
             let sides: &[bool] = if piece.pair { &[true, false] } else { &[true] };
             for &right in sides {
                 let own = |v: Vec3| if right { v } else { mirrored(v) };
-                let (at, up) = (own(world.w_axis.truncate()), own(turned(&world, up)));
+                let spot = laid(piece, &world, own);
+                let (at, up) = (spot.at, spot.up);
                 let skin = (0..6).fold(at, |p, _| p + up * (-self.field.distance(p)).max(0.0));
                 let covered = (cover.hidden)(skin) || (cover.flat)(skin);
                 if self.sinks(piece, right)
@@ -154,11 +195,7 @@ impl Doll {
                 } else {
                     weigh::rigid(piece.bone, right)
                 };
-                let mut spot = Spot::on(at, up, bend);
-                spot.ahead = own(turned(&world, Vec3::Z));
-                spot.aside = spot.up.cross(spot.ahead).normalize_or(Vec3::X);
-                spot.wide = [1.0, piece.flat.clamp(0.05, 1.0)];
-                shown.push((piece, spot));
+                shown.push((piece, Spot { skin: bend, ..spot }));
             }
         }
         shown
@@ -186,3 +223,6 @@ fn clears(cover: &Cover, to: Vec3, round: f32, place: impl Fn(Vec3) -> Vec3) -> 
 fn turned(world: &Mat4, v: Vec3) -> Vec3 {
     world.transform_vector3(v).normalize_or(Vec3::Y)
 }
+
+#[cfg(test)]
+mod tests;

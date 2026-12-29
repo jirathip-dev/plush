@@ -7,6 +7,7 @@ use crate::pattern::{Form, Piece};
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Solid {
     pub(super) piece: Piece,
+    pub(super) world: Mat4,
     pub(super) into: Mat4,
     pub(super) middle: Vec3,
     pub(super) reach: f32,
@@ -17,6 +18,7 @@ impl Solid {
         let (middle, reach) = piece.form.reach();
         Self {
             piece,
+            world,
             into: world.inverse(),
             middle: world.transform_point3(middle),
             reach: reach * piece.flat.max(1.0),
@@ -198,8 +200,19 @@ impl Form {
         }
     }
 
-    pub(crate) fn along(self, v: Vec3) -> f32 {
+    pub(crate) fn hull(self) -> Self {
         match self {
+            Self::Pin { to, from, end } => Self::Bar {
+                to,
+                from,
+                end: end.max(from),
+            },
+            form => form,
+        }
+    }
+
+    pub(crate) fn along(self, v: Vec3) -> f32 {
+        match self.hull() {
             Self::Ball(size) => (size * 0.5 * v).length(),
             Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
                 let long = v.length();
@@ -237,6 +250,8 @@ impl Form {
 
 #[cfg(test)]
 mod bounds;
+#[cfg(test)]
+mod knobs;
 #[cfg(test)]
 mod stout;
 #[cfg(test)]

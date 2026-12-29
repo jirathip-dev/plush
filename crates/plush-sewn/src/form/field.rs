@@ -1,6 +1,7 @@
 use loom_render::{Mat4, Vec3};
 
 use crate::count::{float, noise};
+use crate::doll::Lathed;
 use crate::form::joints::Frames;
 use crate::form::solid::{Solid, ellipsoid, placed};
 use crate::pattern::{Area, Bone, Pattern, Piece};
@@ -47,17 +48,21 @@ fn parts(solids: &[Solid]) -> Vec<(Bone, Vec<Solid>)> {
     Bone::ALL.map(own).to_vec()
 }
 
+pub(crate) fn unit(pattern: &Pattern, rest: &Frames) -> f32 {
+    let high = rest.origin(Bone::Head, false).y + pattern.skull().y * 0.5;
+    (high / 1.45).clamp(0.05, 20.0)
+}
+
 impl Field {
     pub(crate) fn new(pattern: &Pattern, rest: &Frames) -> Self {
         let solid = |piece: &Piece| Solid::new(*piece, rest.bone(piece.bone, true) * placed(piece));
         let sound = pattern.pieces.iter().filter(|piece| piece.sound());
         let solids: Vec<Solid> = sound.map(solid).collect();
-        let high = rest.origin(Bone::Head, false).y + pattern.skull().y * 0.5;
         Self {
             parts: parts(&solids),
             solids,
             frames: Bone::ALL.map(|bone| (bone, rest.bone(bone, true))).to_vec(),
-            unit: (high / 1.45).clamp(0.05, 20.0),
+            unit: unit(pattern, rest),
         }
     }
 
@@ -128,7 +133,14 @@ impl Field {
 
     pub(crate) fn top(&self) -> f32 {
         let whole = self.solids.iter().filter(|solid| !solid.piece.hollow);
-        whole.map(|solid| solid.along(Vec3::Y)).fold(0.0, f32::max)
+        let high = |solid: &Solid| {
+            if solid.piece.loose {
+                Lathed::new(&solid.piece, &solid.world, self.unit).along(Vec3::Y)
+            } else {
+                solid.along(Vec3::Y)
+            }
+        };
+        whole.map(high).fold(0.0, f32::max)
     }
 
     pub(crate) fn area(&self, area: &Area, p: Vec3) -> f32 {

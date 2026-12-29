@@ -1,6 +1,11 @@
+use std::cell::LazyCell;
+
 use loom_render::{Mat4, Vec2, Vec3};
 
 use crate::count::place;
+use crate::doll::Lathed;
+use crate::form::field::unit;
+use crate::form::joints::Frames;
 use crate::form::solid::placed;
 use crate::pattern::on_skull;
 use crate::pattern::{Bone, Form, Pattern, Piece};
@@ -34,12 +39,12 @@ fn half(world: &Mat4, size: Vec3, round: bool) -> Vec3 {
 fn around(piece: &Piece) -> Around {
     let world = placed(piece);
     let thin = Vec3::new(1.0, 1.0, piece.flat);
-    let ends = match piece.form {
+    let ends = match piece.form.hull() {
         Form::Ball(size) => vec![(Vec3::ZERO, half(&world, size * thin, true))],
         Form::Block { size, .. } => vec![(Vec3::ZERO, half(&world, size * thin, false))],
         Form::Bar { to, from, end } | Form::Pin { to, from, end } => {
             [(Vec3::ZERO, from), (to, end)]
-                .map(|(at, round)| (at, half(&world, thin * (2.0 * round), true)))
+                .map(|(at, round)| (at * thin, half(&world, thin * (2.0 * round), true)))
                 .to_vec()
         }
     };
@@ -56,10 +61,26 @@ fn around(piece: &Piece) -> Around {
     })
 }
 
+fn around_lathed(piece: &Piece, unit: f32) -> Around {
+    let own = Lathed::new(piece, &placed(piece), unit);
+    let ends = |dirs: [Vec3; 3]| Vec3::from(dirs.map(|dir| own.along(dir)));
+    Around {
+        low: -ends([Vec3::NEG_X, Vec3::NEG_Y, Vec3::NEG_Z]),
+        high: ends([Vec3::X, Vec3::Y, Vec3::Z]),
+    }
+}
+
 impl Pattern {
     pub(crate) fn lump(&self, keep: impl Fn(&Piece) -> bool) -> Lump {
         let whole = |piece: &&Piece| !piece.hollow && piece.sound() && keep(piece);
-        let boxes = self.pieces.iter().filter(whole).map(around);
+        let unit = LazyCell::new(|| unit(self, &Frames::rest(self)));
+        let boxes = self.pieces.iter().filter(whole).map(|piece| {
+            if piece.loose {
+                around_lathed(piece, *unit)
+            } else {
+                around(piece)
+            }
+        });
         let all = boxes.reduce(|a, b| Around {
             low: a.low.min(b.low),
             high: a.high.max(b.high),
@@ -158,5 +179,88 @@ impl Pattern {
             at: ear.at + place(self.ear),
             ..ear
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::form::solid::Solid;
+
+    fn boxed(from: f32, end: f32) -> Lump {
+        let to = Vec3::Y;
+        let pin = Piece::new(Bone::Head, Vec3::ZERO, Form::Pin { to, from, end });
+        around(&pin.flat(0.5)).lump()
+    }
+
+    #[test]
+    fn the_box_of_a_pin_holds_the_wider_of_its_stem_and_its_knob_at_its_end() {
+        for (from, end, high) in [(0.2, 0.05, 1.2), (0.05, 0.2, 1.2), (0.1, 0.1, 1.1)] {
+            let own = boxed(from, end);
+            let [low, top] = [-0.5, 0.5].map(|side| own.at + own.size * side);
+            assert!((top.y - high).abs() < 1e-6, "{from} {end} {top}");
+            assert!((low.y + from).abs() < 1e-6, "{from} {end} {low}");
+            assert!((top.x - from.max(end)).abs() < 1e-6, "{from} {end} {top}");
+            assert!((top.z - from.max(end) * 0.5).abs() < 1e-6, "{from} {end}");
+        }
+    }
+
+    fn turns() -> [Vec3; 5] {
+        let tilted = Vec3::new(20.0, -50.0, 70.0);
+        let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| axis * 90.0);
+        [Vec3::ZERO, x, y, z, tilted]
+    }
+
+    #[test]
+    fn the_box_of_a_flat_or_stretched_piece_ends_where_the_piece_does() {
+        let tos = [
+            Vec3::Y,
+            Vec3::new(0.0, 0.22, 0.075),
+            Vec3::new(0.3, -0.4, -0.2),
+            Vec3::Z * 0.3,
+            Vec3::ZERO,
+        ];
+        let mut forms = vec![
+            Form::Ball(Vec3::new(0.4, 0.6, 0.8)),
+            Form::Block {
+                size: Vec3::new(0.4, 0.6, 0.8),
+                round: 0.0,
+            },
+        ];
+        for to in tos {
+            for (from, end) in [(0.1, 0.025), (0.025, 0.1), (0.1, 0.1), (0.1, 0.0)] {
+                forms.extend([Form::Pin { to, from, end }, Form::Bar { to, from, end }]);
+            }
+        }
+        for form in forms {
+            for turn in turns() {
+                for flat in [0.1, 0.5, 1.0, 1.7] {
+                    let at = Vec3::new(0.3, 0.1, -0.2);
+                    let piece = Piece::new(Bone::Foot, at, form).turned(turn).flat(flat);
+                    let (own, solid) = (around(&piece), Solid::new(piece, placed(&piece)));
+                    let plane = |dirs: [Vec3; 3]| Vec3::from(dirs.map(|dir| solid.along(dir)));
+                    let high = plane([Vec3::X, Vec3::Y, Vec3::Z]);
+                    let low = -plane([Vec3::NEG_X, Vec3::NEG_Y, Vec3::NEG_Z]);
+                    let name = format!("{form:?} {turn} {flat}: {own:?} {low} {high}");
+                    assert!((own.high - high).abs().max_element() < 1e-5, "{name}");
+                    assert!((own.low - low).abs().max_element() < 1e-5, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_foot_sewn_of_a_flat_pin_stands_on_its_sole() {
+        let pin = Form::Pin {
+            to: Vec3::new(0.0, 0.22, 0.075),
+            from: 0.1,
+            end: 0.025,
+        };
+        let foot = Piece::new(Bone::Foot, Vec3::ZERO, pin)
+            .turned(Vec3::X * 90.0)
+            .flat(0.5);
+        let own = around(&foot).lump();
+        let sole = own.size.y * 0.5 - own.at.y;
+        assert!((sole - 0.0875).abs() < 1e-6, "{sole}");
     }
 }

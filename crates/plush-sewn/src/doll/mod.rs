@@ -2,6 +2,7 @@ mod hair;
 mod loose;
 
 pub(crate) use hair::Shell;
+pub(crate) use loose::Lathed;
 
 use loom_procgen::{Bake, BakeError, MeshData, Sdf};
 use loom_render::{Skin, Vec3};

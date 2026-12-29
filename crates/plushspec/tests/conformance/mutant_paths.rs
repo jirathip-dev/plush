@@ -66,6 +66,7 @@ pub(crate) fn sources(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
         }
     }
     assert!(sources.len() > 100, "found only {} sources", sources.len());
+    sources.sort();
     Ok(sources)
 }
 

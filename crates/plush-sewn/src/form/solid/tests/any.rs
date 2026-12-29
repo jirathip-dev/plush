@@ -18,11 +18,7 @@ fn form() -> impl Strategy<Value = Form> {
     prop_oneof![
         size().prop_map(Form::Ball),
         (vec3(0.6), rounds()).prop_map(|(to, [from, end])| Form::Bar { to, from, end }),
-        (vec3(0.6), rounds()).prop_map(|(to, [a, b])| Form::Pin {
-            to,
-            from: a.min(b),
-            end: a.max(b),
-        }),
+        (vec3(0.6), rounds()).prop_map(|(to, [from, end])| Form::Pin { to, from, end }),
         block,
     ]
 }

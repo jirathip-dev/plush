@@ -30,7 +30,7 @@ impl Solid {
         false
     }
 
-    fn tip(&self, dir: Vec3) -> Vec3 {
+    pub(super) fn tip(&self, dir: Vec3) -> Vec3 {
         let world = self.into.inverse();
         let thin = Vec3::new(1.0, 1.0, self.piece.flat);
         let own = world.transpose().transform_vector3(dir) * thin;
@@ -41,7 +41,7 @@ impl Solid {
 impl Form {
     fn tip(self, v: Vec3) -> Vec3 {
         let ahead = v.normalize_or_zero();
-        match self {
+        match self.hull() {
             Self::Ball(size) => size * 0.5 * (size * v).normalize_or_zero(),
             Self::Bar { to, from, end } | Self::Pin { to, from, end } => {
                 let (near, far) = (ahead * from, to + ahead * end);
@@ -111,6 +111,11 @@ mod tests {
                 from: 0.1,
                 end: 0.04,
             },
+            Form::Pin {
+                to,
+                from: 0.1,
+                end: 0.04,
+            },
             Form::Block {
                 size: Vec3::new(0.4, 0.6, 0.8),
                 round: 0.05,
@@ -154,11 +159,16 @@ mod tests {
                 from: 0.02,
                 end: 0.05,
             };
+            let pin = Form::Pin {
+                to: any(i, 1.6),
+                from: 0.05,
+                end: 0.02,
+            };
             let block = Form::Block {
                 size: any(i, 0.8).abs() + 0.05,
                 round: 0.02,
             };
-            for form in [bar, block] {
+            for form in [bar, pin, block] {
                 let own = Piece::new(Bone::Head, any(i + 0.3, 0.4), form).turned(any(i, 300.0));
                 let own = Solid::new(Piece { pair: false, ..own }, placed(&own));
                 let (at, round, soft) = (any(i + 0.6, 1.1), 0.08, 0.03);
@@ -176,6 +186,6 @@ mod tests {
                 met += u16::from(meets);
             }
         }
-        assert!((100..1100).contains(&met), "{met}");
+        assert!((150..1650).contains(&met), "{met}");
     }
 }

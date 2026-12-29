@@ -31,19 +31,19 @@ fn same(a: Vec3, b: Vec3) -> bool {
     a.distance(b) < 1e-5
 }
 
-fn some(i: usize, wide: f32) -> Vec3 {
+pub(super) fn some(i: usize, wide: f32) -> Vec3 {
     let part = |salt: f32| noise(Vec3::new(float(i), salt, float(i) * 0.37) * 5.3) - 0.5;
     Vec3::new(part(0.2), part(7.1), part(13.4)) * wide
 }
 
-fn lone(at: Vec3, form: Form) -> Piece {
+pub(super) fn lone(at: Vec3, form: Form) -> Piece {
     Piece {
         pair: false,
         ..Piece::new(Bone::Head, at, form)
     }
 }
 
-fn sewn(piece: Piece) -> Solid {
+pub(super) fn sewn(piece: Piece) -> Solid {
     Solid::new(piece, placed(&piece))
 }
 

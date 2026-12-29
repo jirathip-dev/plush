@@ -14,7 +14,7 @@ const PROPERTIES: [(&str, &[&str]); 10] = [
     ("form/joints", &[]),
     ("form/meets", &[]),
     ("form/moved", &[]),
-    ("form/solid", &["/bounds", "/stout"]),
+    ("form/solid", &["/bounds", "/knobs", "/stout"]),
     ("form/tape", &[]),
     ("form/weigh", &[]),
     ("toy/cut", &[]),

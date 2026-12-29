@@ -40,7 +40,7 @@ pub(super) fn beads(doll: &Doll, on: &[Bone], waist: f32) -> Vec<Bead> {
 }
 
 fn spots(form: Form) -> Vec<(Vec3, f32)> {
-    if let Form::Bar { to, from, end } | Form::Pin { to, from, end } = form {
+    if let Form::Bar { to, from, end } | Form::Pin { to, from, end } = form.hull() {
         let share = |i| float(i) / float(BEADS - 1);
         let bead = |i| (to * share(i), mix(from, end, share(i)));
         return (0..BEADS).map(bead).collect();
@@ -252,5 +252,22 @@ impl Drape {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wrap_lies_on_the_stem_of_a_pin_whose_knob_is_thinner() {
+        let to = Vec3::X;
+        let ends = |from, end| {
+            let spots = spots(Form::Pin { to, from, end });
+            [spots.first().copied(), spots.last().copied()]
+        };
+        let on = |first, last| [Some((Vec3::ZERO, first)), Some((to, last))];
+        assert_eq!(ends(0.2, 0.05), on(0.2, 0.2));
+        assert_eq!(ends(0.05, 0.2), on(0.05, 0.2));
     }
 }
