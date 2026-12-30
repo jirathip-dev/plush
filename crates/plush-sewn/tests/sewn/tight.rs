@@ -8,6 +8,7 @@ use plushspec::{SoftMotion, SoftPlace};
 use super::dents::beside;
 use super::follows::{cast, filmed, pushed};
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 fn spun(about: Vec3, axis: Vec3, angle: f64, grain: f32) -> SoftMotion {
@@ -158,7 +159,7 @@ fn a_whole_turn_of_the_skin_carries_every_part_and_edge_with_it() {
     let hats = toys::all().into_iter().map(|(name, pattern)| {
         (
             format!("{name} in a tall hat"),
-            Sewn::dressed(&pattern, &hat),
+            baked::dressed(&pattern, &hat),
         )
     });
     let told = beside(cast().chain(hats).step_by(3), |(name, toy)| {

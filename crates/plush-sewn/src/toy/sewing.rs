@@ -74,6 +74,7 @@ impl Sewing {
         Sewn {
             jaw: chews(&near.meshes, &self.doll),
             soles: soles(&self.doll, &near.meshes),
+            tall: self.doll.top(),
             near,
             far,
             unhung: self.unhung,

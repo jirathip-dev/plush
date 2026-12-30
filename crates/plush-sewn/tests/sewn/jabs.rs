@@ -8,6 +8,7 @@ use super::dents::beside;
 use super::idle;
 use super::pressed::{Press, SECONDS, STEPS, film, named};
 use super::pushes::{PRESS, still};
+use crate::baked;
 use crate::toys;
 
 const FRAMES: u16 = 5;
@@ -63,7 +64,7 @@ fn marked(motion: &SoftMotion, steps: &RangeInclusive<u16>, told: &str) -> Vec3 
 
 #[test]
 fn a_touch_that_ends_before_its_frame_does_still_marks_the_fibres() {
-    let toy = Sewn::new(&toys::all().remove(0).1);
+    let toy = baked::bare(&toys::all().remove(0).1);
     let (at, _) = named(&toy, Place::Belly);
     let last = FIRST + u16::from(STEPS) - 1;
     let one = (FIRST..=last).map(|step| step..=step);
@@ -88,7 +89,7 @@ fn a_touch_that_ends_before_its_frame_does_still_marks_the_fibres() {
 
 #[test]
 fn a_short_touch_marks_the_fibres_with_a_thin_ball_and_a_wide_one() {
-    let toy = Sewn::new(&toys::all().remove(0).1);
+    let toy = baked::bare(&toys::all().remove(0).1);
     for (ball, deep) in [(0.03, 0.025), (0.11, 0.045)] {
         let press = Press {
             ball,

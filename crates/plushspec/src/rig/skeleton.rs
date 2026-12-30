@@ -69,27 +69,22 @@ impl PlushRigSpec {
     #[must_use]
     pub fn skeleton(&self, p: &PlushRigPose, yaw: f32, pitch: f32) -> PlushRigSkeleton {
         let mut sk = PlushRigSkeleton::default();
-        let mut fig = Frame::t([0.0, p.y, 0.0]).then(&Frame::r(ry(p.view * DEGREES)));
+        let mut fig = Frame::t([0.0, p.y, 0.0]).turned(&ry(p.view * DEGREES));
         if p.lie.0 {
             fig = Frame::t(self.lie.offset)
-                .then(&Frame::r(rz(self.lie.roll * DEGREES)))
+                .turned(&rz(self.lie.roll * DEGREES))
                 .then(&fig);
         }
-        sk.hips = fig
-            .then(&Frame::t(self.hips))
-            .then(&Frame::r(euler(p.lean, 0.0, p.roll)));
+        sk.hips = fig.moved(self.hips).turned(&euler(p.lean, 0.0, p.roll));
         sk.head = sk
             .hips
-            .then(&Frame::t(self.head))
-            .then(&Frame::r(euler(p.head[0], p.head[1], p.head[2])))
-            .then(&Frame::r(ry(yaw)))
-            .then(&Frame::r(rx(pitch)));
+            .moved(self.head)
+            .turned(&euler(p.head[0], p.head[1], p.head[2]))
+            .turned(&ry(yaw))
+            .turned(&rx(pitch));
         self.limb(&mut sk, 0, -1.0, p, &fig);
         self.limb(&mut sk, 1, 1.0, p, &fig);
-        let tf = sk
-            .hips
-            .then(&Frame::t(self.tail_root))
-            .then(&Frame::r(rx(p.tail * DEGREES)));
+        let tf = sk.hips.moved(self.tail_root).turned(&rx(p.tail * DEGREES));
         sk.tail = self.tail.map(|t| {
             let q = tf.apply([t[0], t[1], t[2]]);
             [q[0], q[1], q[2], t[3]]
@@ -112,26 +107,21 @@ impl PlushRigSpec {
             (p.arm_r, p.elbow_r, p.leg_r, p.ankle_r, p.knee_r)
         };
         let shoulder = [s * self.shoulder[0], self.shoulder[1], self.shoulder[2]];
-        let arm = sk.hips.then(&Frame::t(shoulder)).then(&Frame::r(euler(
-            arm_angles[0],
-            0.0,
-            arm_angles[1],
-        )));
+        let arm = sk
+            .hips
+            .moved(shoulder)
+            .turned(&euler(arm_angles[0], 0.0, arm_angles[1]));
         let fore = arm
-            .then(&Frame::t([0.0, -self.upper_arm, 0.0]))
-            .then(&Frame::r(rx(-elbow * DEGREES)));
+            .moved([0.0, -self.upper_arm, 0.0])
+            .turned(&rx(-elbow * DEGREES));
         let hip = [s * self.hip_joint[0], self.hip_joint[1], self.hip_joint[2]];
-        let leg =
-            fig.then(&Frame::t(hip))
-                .then(&Frame::r(euler(leg_angles[0], 0.0, leg_angles[1])));
-        let shin = leg
-            .then(&Frame::t(self.knee))
-            .then(&Frame::r(rx(knee * DEGREES)));
-        let shoe = shin.then(&Frame::t(self.ankle)).then(&Frame::r(euler(
-            ank - leg_angles[0] - knee,
-            s * p.splay,
-            0.0,
-        )));
+        let leg = fig
+            .moved(hip)
+            .turned(&euler(leg_angles[0], 0.0, leg_angles[1]));
+        let shin = leg.moved(self.knee).turned(&rx(knee * DEGREES));
+        let shoe =
+            shin.moved(self.ankle)
+                .turned(&euler(ank - leg_angles[0] - knee, s * p.splay, 0.0));
         let slots = [
             &mut sk.arm,
             &mut sk.fore,

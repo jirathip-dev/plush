@@ -10,7 +10,7 @@ fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
 
 const PROPERTIES: [(&str, &[&str]); 12] = [
     ("count", &[]),
-    ("form/field", &["/areas"]),
+    ("form/field", &["/areas", "/kept"]),
     ("form/joints", &[]),
     ("form/meets", &[]),
     ("form/moved", &[]),

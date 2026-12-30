@@ -1,8 +1,9 @@
 use plush_sewn::pattern::{Build, Spines};
-use plush_sewn::{Fabric, Pattern, Sewn, SewnMesh};
+use plush_sewn::{Fabric, Pattern, SewnMesh};
 
 use super::body::everything;
 use super::solid::Solid;
+use crate::baked;
 
 fn spiny(count: [u8; 2], round: f32) -> Pattern {
     let felt = Fabric::FELT.dyed([0.5; 3]);
@@ -15,7 +16,7 @@ fn spiny(count: [u8; 2], round: f32) -> Pattern {
 }
 
 fn sizes(pattern: &Pattern) -> [(usize, usize); 2] {
-    let toy = Sewn::new(pattern);
+    let toy = baked::bare(pattern);
     [true, false].map(|near| {
         let meshes = toy.meshes(near);
         let body = Solid::of(meshes, |_| true).pieces();
@@ -46,7 +47,7 @@ fn many_spines_get_simpler_and_leave_the_body_as_it_is() {
 #[test]
 fn a_toy_with_many_spines_wearing_and_holding_everything_keeps_within_its_budget() {
     for count in [[140, 70], [255, 255]] {
-        let toy = Sewn::dressed(&spiny(count, 0.046), &everything(0.0));
+        let toy = baked::dressed(&spiny(count, 0.046), &everything(0.0));
         let near: usize = toy.meshes(true).iter().map(SewnMesh::triangles).sum();
         assert!(near <= 25_000, "{count:?}: {near} close by");
     }

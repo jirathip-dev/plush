@@ -2,7 +2,7 @@ use loom_render::{Mat4, Vec3};
 use plush_sewn::{Meeting, When};
 use plushspec::PlushRigPose;
 
-use super::dents::beside;
+use super::dents::{beside, moments};
 use super::hangs::gowned;
 use super::idle;
 use super::meets::{Actor, TOGETHER, rough};
@@ -59,14 +59,12 @@ impl<'a> Film<'a> {
     }
 
     fn runs(&self, [from, to]: [f32; 2], steps: u16, most: f32) {
-        let mut was = self.at(from);
-        for step in 1..=steps {
-            let seconds = from + (to - from) * f32::from(step) / f32::from(steps);
-            let now = self.at(seconds);
-            let far = was.iter().zip(&now).map(|(a, b)| a.distance(*b));
+        let seconds = |step: u16| from + (to - from) * f32::from(step) / f32::from(steps);
+        let all = moments(steps, |step| self.at(seconds(step)));
+        for ((was, now), step) in all.iter().zip(all.iter().skip(1)).zip(1..) {
+            let far = was.iter().zip(now).map(|(a, b)| a.distance(*b));
             let far = far.fold(0.0, f32::max);
-            assert!(far < most, "it jumps {far} at {seconds}");
-            was = now;
+            assert!(far < most, "it jumps {far} at {}", seconds(step));
         }
     }
 }

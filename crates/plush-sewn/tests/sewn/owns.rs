@@ -5,6 +5,7 @@ use plush_sewn::{Fabric, Pattern, Place, Probe, Sewn};
 
 use super::places::{at_rest, bare, both, head_of, met, still};
 use super::sides::NONE;
+use crate::baked;
 
 const LEVELS: [bool; 2] = [true, false];
 
@@ -80,7 +81,7 @@ fn a_buried_piece_moves_no_ear_and_no_tail() {
     let hidden = |bone, at: [f32; 3]| Piece::ball(bone, at.into(), Vec3::splat(0.04)).blend(0.0);
     let tail = Piece::bar(Bone::Tail, Vec3::ZERO, Vec3::NEG_Z * 0.20, [0.06; 2]);
     let pattern = eared().with([tail]);
-    let plain = Sewn::new(&pattern);
+    let plain = baked::bare(&pattern);
     for (piece, places) in [
         (
             hidden(Bone::Ear, [-0.20, -0.20, 0.0]),
@@ -88,7 +89,7 @@ fn a_buried_piece_moves_no_ear_and_no_tail() {
         ),
         (hidden(Bone::Tail, [0.0, 0.0, 0.30]), [Place::TailTip; 2]),
     ] {
-        let toy = Sewn::new(&pattern.clone().with([piece]));
+        let toy = baked::bare(&pattern.clone().with([piece]));
         assert!(places_of(&toy) == places_of(&plain), "it is drawn");
         for near in LEVELS {
             let [was, now] = [&plain, &toy].map(|toy| toy.surface(near));
@@ -169,7 +170,7 @@ fn a_patch_too_short_to_grow_touches_with_its_skin_alone() {
     };
     let shaggy = Build::default().pattern(Fabric::SHAGGY.dyed([0.5; 3]));
     for (pattern, furry) in [(shaggy.clone().patched([hips]), false), (shaggy, true)] {
-        let surface = Sewn::new(&pattern).surface(true);
+        let surface = baked::bare(&pattern).surface(true);
         let belly = at_rest(&surface, Place::Belly);
         let patch = surface.around(Place::Belly, 0.03);
         let met = patch.and_then(|patch| met(&still(&patch)?, belly + Vec3::Z * 0.10));

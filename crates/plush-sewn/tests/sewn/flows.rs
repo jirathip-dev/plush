@@ -8,6 +8,7 @@ use plushspec::rig::blend;
 use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 const WINGS: std::ops::Range<usize> = 16..20;
@@ -60,8 +61,8 @@ fn leap(steps: u16, at: impl Fn(f32) -> Vec<Vec3>) -> f32 {
 }
 
 fn flows(name: &str, pattern: &Pattern, garment: Garment) {
-    let bare = Sewn::new(pattern).palette(&idle(), &plain()).len();
-    let toy = Sewn::dressed(pattern, &Outfit::default().with(garment));
+    let bare = baked::bare(pattern).palette(&idle(), &plain()).len();
+    let toy = baked::dressed(pattern, &Outfit::default().with(garment));
     let cloth = Cloth::of(&toy, bare);
     let shape = pattern.shape();
     for seat in [0.0, 0.4 * shape.rig.hips[1]] {
@@ -112,7 +113,7 @@ fn bug_100_a_wing_never_leaps_as_it_spreads_over_hanging_cloth() {
     for (name, pattern) in winged {
         let shape = pattern.shape();
         for cut in cuts {
-            let toy = Sewn::dressed(&pattern, &Outfit::default().with(cut(felt)));
+            let toy = baked::dressed(&pattern, &Outfit::default().with(cut(felt)));
             for pose in [idle(), seated(&shape, &idle(), 0.0)] {
                 let far = leap(200, |wing_spread| {
                     let look = Look {
@@ -139,7 +140,7 @@ fn bug_100_a_hoods_trim_has_no_notch_beside_raised_eyes() {
     for (name, pattern) in toys::all() {
         let hood = Garment::hood(Fabric::FELT.dyed([0.5; 3]));
         let hood = hood.trimmed(Fabric::METAL.dyed([0.5; 3]));
-        let toy = Sewn::dressed(&pattern, &Outfit::default().with(hood));
+        let toy = baked::dressed(&pattern, &Outfit::default().with(hood));
         let trim = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::METAL);
         let (tall, eye) = (toy.height(), toy.eye_height());
         let back = |i: u16| {

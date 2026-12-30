@@ -1,9 +1,12 @@
+use std::sync::Arc;
+
 use loom_render::{Level, Mat4, Spot, Touchable, Vec3, Vertex, touch};
 use plush_sewn::{Contact, Finished, Meeting, Outfit, Pattern, Place, Probe, Sewn, Surface, When};
 use plushspec::PlushRigPose;
 
 use super::dents::beside;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 pub(super) const TOGETHER: f32 = 1e-4;
@@ -11,7 +14,7 @@ pub(super) const HOLDS: When = When::new(1.0, 1.0, 0.5);
 pub(super) const HELD: f32 = 1.5;
 
 pub(super) struct Actor {
-    pub(super) toy: Sewn,
+    pub(super) toy: Arc<Sewn>,
     pub(super) pattern: Pattern,
     surface: Surface,
     skin: Touchable,
@@ -19,7 +22,7 @@ pub(super) struct Actor {
 
 impl Actor {
     pub(super) fn new(pattern: Pattern, outfit: &Outfit, marks: &[(&str, Probe)]) -> Self {
-        let toy = Sewn::dressed(&pattern, outfit);
+        let toy = baked::dressed(&pattern, outfit);
         let marked =
             |surface: Surface, (name, probe): &(&str, Probe)| surface.marked(*name, *probe);
         let surface = marks.iter().fold(toy.surface(true), marked);

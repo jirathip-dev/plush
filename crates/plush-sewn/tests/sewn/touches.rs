@@ -6,6 +6,7 @@ use plushspec::PlushRigPose;
 
 use super::dents::beside;
 use super::{idle, plain};
+use crate::baked;
 use crate::{outfits, toys};
 
 const LEVELS: [(bool, Level); 2] = [(true, Level::Exact), (false, Level::LIVE)];
@@ -102,7 +103,7 @@ fn noses_of_two_toys_meet_and_part_with_one_of_them_seated() {
 fn a_soft_foot_meets_the_shoe_of_a_seated_toy_and_leaves_it() {
     let (standing, sitting) = (crate::named("shaggy"), crate::named("person"));
     let boots = Outfit::default().with(Garment::boots(Fabric::LEATHER.dyed([0.3; 3])));
-    let (bare, booted) = (Sewn::new(&standing), Sewn::dressed(&sitting, &boots));
+    let (bare, booted) = (baked::bare(&standing), baked::dressed(&sitting, &boots));
     let seat = seated(&sitting.shape(), &idle(), 0.0);
     let toe = Probe::new(Bone::Foot, Vec3::ZERO, Vec3::Z);
     for (near, level) in LEVELS {
@@ -134,7 +135,7 @@ fn the_live_skin_is_near_the_exact_one_at_every_place() {
     beside(toys::all(), |(name, pattern)| {
         let bare = std::iter::once(("bare", Outfit::default()));
         for (wears, outfit) in bare.chain(outfits::all()) {
-            let toy = Sewn::dressed(&pattern, &outfit);
+            let toy = baked::dressed(&pattern, &outfit);
             let palette = toy.palette(&idle(), &plain());
             let [near, far] = [true, false].map(|near| {
                 let surface = toy.surface(near);

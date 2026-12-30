@@ -1,9 +1,10 @@
 use loom_render::Vec3;
-use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn, Stuff};
+use plush_sewn::{Fabric, Garment, Outfit, Pattern, Stuff};
 
 use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 pub type Cut = fn(Stuff) -> Garment;
@@ -57,7 +58,7 @@ pub fn pairs() -> Vec<(&'static str, Cut, Cut)> {
 fn dressed(pattern: &Pattern, inner: Cut, outer: Cut) -> [Solid; 2] {
     let [under, over] = [Fabric::CLOTH, Fabric::METAL].map(|fabric| fabric.dyed([0.5; 3]));
     let outfit = Outfit::default().with(inner(under)).with(outer(over));
-    let toy = Sewn::dressed(pattern, &outfit);
+    let toy = baked::dressed(pattern, &outfit);
     [Fabric::CLOTH, Fabric::METAL].map(|own| Solid::of(toy.meshes(true), |fabric| fabric == own))
 }
 
@@ -75,7 +76,7 @@ fn a_later_garment_lies_over_an_earlier_one_stiff_or_soft() {
 }
 
 fn lowest(pattern: &Pattern, outfit: &Outfit) -> f32 {
-    let toy = Sewn::dressed(pattern, outfit);
+    let toy = baked::dressed(pattern, outfit);
     let palette = toy.palette(&idle(), &plain());
     assert!(palette.len() <= 256, "{} joints", palette.len());
     assert_eq!(toy.unhung(), []);
@@ -106,7 +107,7 @@ fn a_toy_names_the_garments_it_has_no_joints_to_hang() {
         own.long(f32::from(i) * 0.05)
     };
     let many = (1..=11).map(skirt).fold(Outfit::default(), Outfit::with);
-    let toy = Sewn::dressed(&pattern, &many);
+    let toy = baked::dressed(&pattern, &many);
     assert_eq!(toy.unhung(), [skirt(1), skirt(2)]);
     assert!(toy.palette(&idle(), &plain()).len() <= 256);
 }

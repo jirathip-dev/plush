@@ -1,9 +1,10 @@
 use loom_render::{Touch, Vec3};
 use plush_sewn::pattern::{Area, Bone, Build, Ears, Edge, Form, Human, Patch, Piece};
 use plush_sewn::stuff::{Pile, Weave};
-use plush_sewn::{Fabric, Pattern, Place, Sewn, Surface};
+use plush_sewn::{Fabric, Pattern, Place, Surface};
 
 use super::places::{self, at_rest, bare, both, head_of};
+use crate::baked;
 
 const FELT: Fabric = Fabric::FELT;
 const LEVELS: [bool; 2] = [true, false];
@@ -129,9 +130,9 @@ fn a_piece_that_cannot_be_seen_is_no_ear_and_no_tail() {
             ball(Bone::Tail, [0.0, 0.0, 0.2], 0.04),
         ),
     ];
-    let plain = Sewn::new(&bare());
+    let plain = baked::bare(&bare());
     for (name, piece) in hidden {
-        let toy = Sewn::new(&bare().with([piece]));
+        let toy = baked::bare(&bare().with([piece]));
         for near in LEVELS {
             if piece.loose {
                 assert_eq!(toy.meshes(near), plain.meshes(near), "{name} is drawn");
@@ -190,7 +191,7 @@ const SMOOTH: Weave = Weave {
 };
 
 fn met(pattern: &Pattern, near: bool) -> Touch {
-    let surface = Sewn::new(pattern).surface(near);
+    let surface = baked::bare(pattern).surface(near);
     let belly = at_rest(&surface, Place::Belly);
     let patch = surface.around(Place::Belly, 0.05);
     let met = patch.and_then(|patch| places::met(&places::still(&patch)?, belly + Vec3::Z * 0.10));

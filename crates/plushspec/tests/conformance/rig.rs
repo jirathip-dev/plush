@@ -1,5 +1,5 @@
 use super::{Checked, Figure, assert_close, fixture};
-use plushspec::rig::euler;
+use plushspec::rig::{euler, rx, ry, rz};
 use plushspec::{Frame, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -56,6 +56,27 @@ fn bone(sk: &PlushRigSkeleton, name: &str) -> Vec<Frame> {
         "shin" => sk.shin.to_vec(),
         "shoe" => sk.shoe.to_vec(),
         _ => Vec::new(),
+    }
+}
+
+#[test]
+fn angles_told_together_turn_as_one_axis_after_another() {
+    for [x, y, z] in [
+        [0.0; 3],
+        [30.0, 0.0, -50.0],
+        [-170.0, 80.0, 95.0],
+        [12.0, -140.0, 7.0],
+    ] {
+        let [a, b, c] = [x, y, z].map(f32::to_radians);
+        let each = Frame::r(rx(a))
+            .then(&Frame::r(ry(b)))
+            .then(&Frame::r(rz(c)));
+        let own = euler(x, y, z);
+        let off = own.iter().flatten().zip(each.rotation.iter().flatten());
+        let far = off
+            .map(|(own, each)| (own - each).abs())
+            .fold(0.0, f32::max);
+        assert!(far < 1e-6, "{x} {y} {z}: {far}");
     }
 }
 

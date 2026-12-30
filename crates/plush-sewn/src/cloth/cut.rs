@@ -1,8 +1,9 @@
 use loom_render::Vec3;
 
 use crate::count::{finite, float, mix, step};
+use crate::form::field::Kept;
 use crate::form::tape::Fit;
-use crate::pattern::{Bone, Piece};
+use crate::pattern::Bone;
 use crate::stuff::Stuff;
 
 pub(super) const TUCK: f32 = 0.034;
@@ -206,18 +207,14 @@ impl Garment {
         self.cut.on.contains(&bone)
     }
 
-    pub(super) fn worn_on(&self, piece: &Piece) -> bool {
-        self.dresses(piece.bone) && !piece.loose
-    }
-
     pub(super) fn cloth(&self, fit: &Fit, p: Vec3) -> f32 {
         let loose = (self.cut.shape)(fit, p, self.close(fit, p));
         let rim = self.cut.rim.zip(self.past(fit, p));
         rim.map_or(loose, |(rim, past)| {
             let unit = fit.tape.unit;
             let near = step(-0.20, -0.04, past.most() / unit);
-            let on = |piece: &Piece| self.worn_on(piece);
-            let drawn = || fit.field.some(p, 0.03 * unit, on) - rim * unit;
+            let on = |kept: &Kept| kept.sewn(self.cut.on);
+            let drawn = || fit.field.sewn(p, 0.03 * unit, on) - rim * unit;
             if near > 0.0 {
                 mix(loose, loose.max(drawn()), near)
             } else {
@@ -232,8 +229,16 @@ impl Garment {
         let mut deep = own;
         for (i, other) in under.iter().rev().enumerate() {
             if self.meets(other) && other.cut.past.is_some() {
-                let over = other.close(fit, p) - LAYER * unit * float(i + 1);
-                let ends = other.past(fit, p).filter(|_| self.cut.rim.is_some());
+                let in_by = LAYER * unit * float(i + 1);
+                let bare = other.bare(fit, p);
+                if bare - other.lift() * unit - in_by >= deep {
+                    continue;
+                }
+                let over = bare - other.lift() * other.snug(fit, p) * unit - in_by;
+                if over >= deep {
+                    continue;
+                }
+                let ends = self.cut.rim.and_then(|_| other.past(fit, p));
                 let ends = ends.map_or(over, |past| past.most() - ENDS * unit);
                 deep = deep.min(over.max(ends));
             }
@@ -247,15 +252,20 @@ impl Garment {
     }
 
     fn close(&self, fit: &Fit, p: Vec3) -> f32 {
-        let unit = fit.tape.unit;
-        let on = |piece: &Piece| self.worn_on(piece) && !piece.hollow;
-        let d = fit.field.some(p, self.cut.smooth * unit, on);
-        let snug = if self.dresses(Bone::Arm) {
+        self.bare(fit, p) - self.lift() * self.snug(fit, p) * fit.tape.unit
+    }
+
+    fn bare(&self, fit: &Fit, p: Vec3) -> f32 {
+        let on = |kept: &Kept| kept.whole(self.cut.on);
+        fit.field.sewn(p, self.cut.smooth * fit.tape.unit, on)
+    }
+
+    fn snug(&self, fit: &Fit, p: Vec3) -> f32 {
+        if self.dresses(Bone::Arm) {
             fit.snug(p, self.sleeve)
         } else {
             1.0
-        };
-        d - self.lift() * snug * unit
+        }
     }
 
     pub(super) fn past(&self, fit: &Fit, p: Vec3) -> Option<Past> {

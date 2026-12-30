@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use loom_render::Vec3;
+use loom_render::{Skin, Vec3};
 
 use super::solid::Solid;
 
@@ -36,4 +36,23 @@ impl Near {
             .flat_map(|(x, y)| aside.iter().map(move |z| cell(p, Vec3::new(x, y, *z))));
         round.filter_map(|cell| self.0.get(&cell)).flatten().any(is)
     }
+}
+
+/// A vertex by its part and its skin, where it was and where it is.
+pub type Went = ((u32, Skin), Vec3, Vec3);
+
+/// How far the nearest of `skin`, sorted by where it was along x, was from a vertex, and how far it is.
+pub fn nearest_of_sorted(skin: &[&Went], (_, was, is): &Went) -> Option<(f32, f32)> {
+    let (left, right) = skin.split_at(skin.partition_point(|own| own.1.x < was.x));
+    let mut best: Option<(f32, f32)> = None;
+    let mut look = |(_, a, to): &Went| {
+        let ends = best.is_some_and(|(off, _)| (a.x - was.x).abs() > off);
+        if !ends && best.is_none_or(|(off, _)| a.distance(*was) < off) {
+            best = Some((a.distance(*was), to.distance(*is)));
+        }
+        !ends
+    };
+    let _ = left.iter().rev().all(|own| look(own));
+    let _ = right.iter().all(|own| look(own));
+    best
 }

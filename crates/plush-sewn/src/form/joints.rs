@@ -31,19 +31,14 @@ impl Bone {
         }
     }
 
-    fn first(self) -> usize {
-        let before = Self::links().take_while(|link| *link != self);
-        before.map(|link| if link.paired() { 2 } else { 1 }).sum()
-    }
-
     pub(crate) fn rung(self, right: bool, rung: usize) -> usize {
         if rung == 0 {
             joint(self.parent(), right)
         } else if rung >= RUNGS {
             joint(self, right)
         } else {
-            let side = usize::from(right && self.paired());
-            BONES + (self.first() + side) * (RUNGS - 1) + rung - 1
+            let link = joint(self, right) - joint(Self::Head, false);
+            BONES + link * (RUNGS - 1) + rung - 1
         }
     }
 }
@@ -70,24 +65,30 @@ pub(crate) fn motion(palette: &[Mat4], slot: usize) -> Mat4 {
     palette.get(slot).copied().unwrap_or(Mat4::IDENTITY)
 }
 
+fn owner(joint: usize) -> Option<(Bone, bool)> {
+    let own = |bone: &Bone| {
+        (0..=usize::from(bone.paired())).contains(&joint.wrapping_sub(self::joint(*bone, false)))
+    };
+    let bone = Bone::ALL.into_iter().find(own)?;
+    Some((bone, joint > self::joint(bone, false)))
+}
+
+pub(super) fn rung_of(slot: usize) -> Option<(Bone, bool, usize)> {
+    let step = slot.checked_sub(BONES)?;
+    let (link, right) = owner(step / (RUNGS - 1) + joint(Bone::Head, false))?;
+    Some((link, right, step % (RUNGS - 1) + 1))
+}
+
 pub(crate) fn bone_of(slot: usize) -> Option<(Bone, bool)> {
-    let sides = |bone: Bone| [false, true].map(|right| (bone, right && bone.paired()));
-    let mut bones = Bone::ALL.into_iter().flat_map(sides);
-    bones
-        .find(|(bone, right)| joint(*bone, *right) == slot)
-        .or_else(|| {
-            let steps = (1..RUNGS).flat_map(|rung| Bone::links().map(move |link| (link, rung)));
-            let mut steps = steps.flat_map(|(link, rung)| {
-                let near = if rung < RUNGS / 2 {
-                    link.parent()
-                } else {
-                    link
-                };
-                [false, true].map(|right| (link.rung(right, rung), near, right))
-            });
-            let (_, bone, right) = steps.find(|(own, ..)| *own == slot)?;
-            Some((bone, right && bone.paired()))
-        })
+    owner(slot).or_else(|| {
+        let (link, right, rung) = rung_of(slot)?;
+        let near = if rung < RUNGS / 2 {
+            link.parent()
+        } else {
+            link
+        };
+        Some((near, right && near.paired()))
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]

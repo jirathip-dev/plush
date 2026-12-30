@@ -5,6 +5,7 @@ use plush_loom::{Control, Face, Gaze, Sides};
 use plush_sewn::pattern::EyeKind;
 
 use super::acted::{Acted, CAST, only, pulled};
+use super::dents::beside;
 use super::solid::Solid;
 use super::{faced, idle};
 
@@ -80,10 +81,8 @@ fn a_full_blink_hides_every_kind_of_eye_and_a_half_blink_does_not() {
         only(Control::Wide, Sides::both(-1.0)),
     ];
     let ways = [(0.0, 0.0), (0.6, 0.0), (-0.6, 0.0), (0.0, -0.4), (0.0, 0.4)];
-    let mut kinds = Vec::new();
-    for toy in CAST.iter() {
+    let kinds = beside(CAST.iter(), |toy| {
         let kind = toy.pattern.face.eye.kind;
-        kinds.push(kind);
         let eyes = Blinker::of(toy);
         for (x, y) in ways {
             let along = Vec3::new(x, y, -1.0).normalize();
@@ -96,7 +95,8 @@ fn a_full_blink_hides_every_kind_of_eye_and_a_half_blink_does_not() {
                 assert_eq!(seen, 0, "{} {kind:?} from {along}: {face:?}", toy.name);
             }
         }
-    }
+        kind
+    });
     for kind in [EyeKind::Bead, EyeKind::Button, EyeKind::Painted] {
         assert!(kinds.contains(&kind), "no toy with {kind:?} eyes");
     }

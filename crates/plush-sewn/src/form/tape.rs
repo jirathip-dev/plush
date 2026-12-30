@@ -2,7 +2,7 @@ use loom_render::{Mat4, Vec3};
 
 use super::field::Field;
 use crate::count::{mix, step};
-use crate::pattern::{Bone, Pattern, Piece};
+use crate::pattern::{Bone, Pattern};
 use plush_loom::BodyShape;
 
 #[derive(Clone, Debug)]
@@ -70,8 +70,7 @@ impl Tape {
 
 impl Fit<'_> {
     pub(crate) fn away(&self, p: Vec3, bones: &[Bone]) -> f32 {
-        let own = |piece: &Piece| bones.contains(&piece.bone) && !piece.loose;
-        self.field.from(p, own)
+        self.field.off(p, |kept| kept.whole(bones))
     }
 
     pub(crate) fn off_head(&self, p: Vec3) -> f32 {
@@ -117,8 +116,15 @@ impl Fit<'_> {
         } else {
             1.0
         };
-        let on = step(-0.02, 0.05, self.armward(p) / self.tape.unit);
-        mix(1.0, self.tape.slim * end, on)
+        let thin = self.tape.slim * end;
+        if thin >= 1.0 {
+            return 1.0;
+        }
+        mix(
+            1.0,
+            thin,
+            step(-0.02, 0.05, self.armward(p) / self.tape.unit),
+        )
     }
 
     pub(crate) fn along_arm(&self, p: Vec3) -> f32 {

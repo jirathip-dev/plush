@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use loom_render::{Gpu, Instance, Mat4, Vec3};
 use plush_sewn::fleece::POINTS;
 use plush_sewn::pattern::Build;
@@ -7,16 +9,17 @@ use plushspec::{SoftField, SoftFrame, SoftMark, SoftMotion};
 use super::follows::dented;
 use super::pressed::named;
 use super::{idle, needed, plain};
+use crate::baked;
 
 const SHARE: f32 = 0.02;
 
-fn woolly(fabric: Fabric) -> Sewn {
-    Sewn::new(&Build::default().pattern(fabric.dyed([0.8, 0.5, 0.3])))
+fn woolly(fabric: Fabric) -> Arc<Sewn> {
+    baked::bare(&Build::default().pattern(fabric.dyed([0.8, 0.5, 0.3])))
 }
 
 struct Film {
     share: f32,
-    toy: Sewn,
+    toy: Arc<Sewn>,
     motion: SoftMotion,
     at: Vec3,
     hips: Mat4,

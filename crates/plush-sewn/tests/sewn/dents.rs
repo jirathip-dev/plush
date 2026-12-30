@@ -10,6 +10,7 @@ use plushspec::{PlushSpecError, SoftFrame, SoftLate, SoftMotion, SoftPlace};
 use super::follows::{cast, dented, pushed};
 use super::pressed::SECONDS;
 use super::{idle, needed, plain};
+use crate::baked;
 
 const DEEP: f32 = 0.03;
 
@@ -122,6 +123,25 @@ pub fn beside<T: Send, O: Send>(
     })
 }
 
+const AT_ONCE: usize = 8;
+
+/// What `own` makes of each number from 0 to `last`, worked out side by side and told in order.
+pub fn moments<O: Send>(last: u16, own: impl Fn(u16) -> O + Sync) -> Vec<O> {
+    let all: Vec<u16> = (0..=last).collect();
+    let parts = all.chunks(all.len().div_ceil(AT_ONCE));
+    let told = beside(parts, |part| {
+        part.iter().map(|i| own(*i)).collect::<Vec<O>>()
+    });
+    told.into_iter().flatten().collect()
+}
+
+#[test]
+fn moments_are_all_told_once_and_in_order() {
+    for last in [0, 1, 7, 8, 9, 600] {
+        assert!(moments(last, |i| i).into_iter().eq(0..=last), "{last}");
+    }
+}
+
 #[test]
 #[should_panic(expected = "the third fails")]
 fn one_failure_among_many_side_by_side_is_told() {
@@ -139,7 +159,7 @@ fn every_named_place_is_touched_where_the_dented_skin_has_it() {
 
 #[test]
 fn a_very_fine_grain_loses_no_motion_on_either_side() {
-    let toy = Sewn::new(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
+    let toy = baked::bare(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
     let grain = 1e-5;
     let mut recorder = needed(toy.recorder("fine", SECONDS, grain));
     let palette = toy.palette(&idle(), &plain());
@@ -172,7 +192,7 @@ fn a_very_fine_grain_loses_no_motion_on_either_side() {
 
 #[test]
 fn a_recorder_refuses_steps_that_no_file_can_tell() {
-    let toy = Sewn::new(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
+    let toy = baked::bare(&Build::default().pattern(Fabric::VELVET.dyed([0.5; 3])));
     for (seconds, grain) in [
         (0.0, 0.1),
         (f32::NAN, 0.1),

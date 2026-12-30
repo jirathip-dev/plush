@@ -6,6 +6,7 @@ use plushspec::{PlushRigPose, SoftFrame, SoftLate, SoftMotion};
 use super::follows::filmed;
 use super::pressed::SECONDS;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 const STEPS: u8 = 8;
@@ -99,7 +100,7 @@ fn turned(seconds: f32) -> PlushRigPose {
 #[test]
 fn ears_and_tail_follow_late_and_come_to_rest() {
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let motion = swung(&toy, 96, turned);
         let read = motion
             .to_json()
@@ -125,7 +126,7 @@ fn ears_and_tail_follow_late_and_come_to_rest() {
 
 #[test]
 fn a_toy_that_stands_still_has_nothing_late() {
-    let toy = Sewn::new(&toys::all().remove(1).1);
+    let toy = baked::bare(&toys::all().remove(1).1);
     for frame in swung(&toy, 24, |_| idle()).frames {
         for late in [frame.late.ear_l, frame.late.ear_r, frame.late.tail] {
             assert!(angle(late) < 2e-3, "{late:?}");
@@ -141,7 +142,7 @@ fn what_no_simulation_has_turned_is_not_late_and_changes_no_bit_of_a_pose() {
     };
     let turns = [-170.0, -13.0, 0.0, 1.0, 17.0, 90.0, 180.0];
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let follower = toy.follower(&swung(&toy, 0, |_| idle()), true);
         let poses = turns.into_iter().flat_map(|view| {
             let own = move |lean: f32| PlushRigPose {
@@ -193,7 +194,7 @@ fn what_no_simulation_has_turned_is_not_late_and_changes_no_bit_of_a_pose() {
 fn a_late_ear_turns_about_its_root_and_takes_nothing_else_along() {
     let quarter = [0.0, 0.0, 0.5_f32.sqrt(), 0.5_f32.sqrt()];
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let loose = toy.loose(&idle(), &plain());
         let motion = filmed("late", 0.1, Vec::new());
         let follower = toy.follower(&motion, true);

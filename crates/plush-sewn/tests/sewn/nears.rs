@@ -3,7 +3,7 @@ use plush_sewn::toy::seated;
 use plush_sewn::{Finished, When};
 use plushspec::PlushRigPose;
 
-use super::dents::beside;
+use super::dents::{beside, moments};
 use super::idle;
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps, rough};
 
@@ -105,7 +105,7 @@ fn arm_body_and_legs_share_a_low_reach_and_nothing_else_moves() {
 fn a_moment_has_one_pose_whatever_was_asked_before_and_never_jumps() {
     let actor = Actor::named("knitted");
     let sits = seated(&actor.pattern.shape(), &idle(), 0.3);
-    for base in [idle(), sits] {
+    beside([idle(), sits], |base| {
         let names = ["left palm", "nose"];
         let from = names.map(|own| actor.drawn(own, &base, Mat4::IDENTITY));
         let ask = |seconds: f32| {
@@ -115,7 +115,7 @@ fn a_moment_has_one_pose_whatever_was_asked_before_and_never_jumps() {
             let all = all.map(|((own, at), when)| actor.contact(own).meets(at + by, when));
             actor.finished(&base, &all.collect::<Vec<_>>(), seconds)
         };
-        let film: Vec<Finished> = (0..=60_u8).map(|i| ask(f32::from(i) / 24.0)).collect();
+        let film: Vec<Finished> = moments(60, |i| ask(f32::from(i) / 24.0));
         for i in (0..=60_u8).rev().step_by(7) {
             let live = ask(f32::from(i) / 24.0);
             assert_eq!(film.get(usize::from(i)), Some(&live), "frame {i}");
@@ -132,16 +132,13 @@ fn a_moment_has_one_pose_whatever_was_asked_before_and_never_jumps() {
             ]
             .map(Vec3::from)
         };
-        let mut was = ends(0.0);
-        for step in 1..=600_u16 {
-            let seconds = f32::from(step) / 240.0;
-            let now = ends(seconds);
-            let far = was.iter().zip(&now).map(|(a, b)| a.distance(*b));
+        let all = moments(600, |step| ends(f32::from(step) / 240.0));
+        for ((was, now), step) in all.iter().zip(all.iter().skip(1)).zip(1_u16..) {
+            let far = was.iter().zip(now).map(|(a, b)| a.distance(*b));
             let far = far.fold(0.0, f32::max);
-            assert!(far < JUMP, "it jumps {far} at {seconds}");
-            was = now;
+            assert!(far < JUMP, "it jumps {far} at step {step}");
         }
-    }
+    });
 }
 
 #[test]

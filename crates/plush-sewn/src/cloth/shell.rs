@@ -81,7 +81,8 @@ impl Doll {
         let garment = &if near { *garment } else { garment.far() };
         let unit = self.field.unit;
         let fit = self.fit();
-        let [low, high] = self.field.bounds_of(|piece: &Piece| garment.worn_on(piece));
+        let worn_on = |piece: &Piece| garment.dresses(piece.bone) && !piece.loose;
+        let [low, high] = self.field.bounds_of(worn_on);
         let room = Vec3::splat((garment.lift() + 0.05) * unit);
         let cloth = Cloth {
             fit,

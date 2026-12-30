@@ -1,8 +1,9 @@
 use loom_render::{Mat4, Posed, Vec3};
 use plush_sewn::pattern::{Bone, Build, Ears, Form, Human, Piece, Snout, Tail};
-use plush_sewn::{Fabric, Outfit, Pattern, Place, Prop, Sewn};
+use plush_sewn::{Fabric, Outfit, Pattern, Place, Prop};
 
 use super::places::{at_rest, bare, both, head_of, met, plush, still};
+use crate::baked;
 
 fn turned(piece: &Piece, v: Vec3) -> Vec3 {
     let [x, y, z] = piece.turn.to_array().map(f32::to_radians);
@@ -75,9 +76,9 @@ fn gap(skin: Option<&Posed>, at: Vec3) -> Option<f32> {
 fn what_only_meets_a_shield_does_not_meet_the_palm_behind_it() {
     let tin = Fabric::TIN.dyed([0.5; 3]);
     let pattern = plush(&Build::default(), Snout::default(), 0.21, 0.13);
-    let free = Sewn::new(&pattern);
+    let free = baked::bare(&pattern);
     let shields = [Prop::kite_shield(tin, tin), Prop::round_shield(tin, tin)];
-    for toy in shields.map(|shield| Sewn::dressed(&pattern, &Outfit::default().bearing(shield))) {
+    for toy in shields.map(|shield| baked::dressed(&pattern, &Outfit::default().bearing(shield))) {
         for near in [true, false] {
             let surface = toy.surface(near);
             let [whole, open] = [&surface, &free.surface(near)].map(|of| still(&of.touchable()));

@@ -114,10 +114,7 @@ impl<'a> Weigher<'a> {
 
     pub(crate) fn skin_on(&self, at: Vec3, worn: &[Bone]) -> Skin {
         let p = at.with_x(at.x.abs());
-        let from = |bones: &[Bone]| {
-            let own = |bone| bones.contains(&bone);
-            self.field.from(at, |piece| own(piece.bone) && !piece.loose)
-        };
+        let from = |bones: &[Bone]| self.field.off(at, |kept| kept.whole(bones));
         let unit = self.field.unit;
         let trunk = from(&[Bone::Hips]);
         let middle = step(0.0, 0.07 * unit, p.x);

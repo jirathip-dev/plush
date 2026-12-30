@@ -36,11 +36,15 @@ print_stderr = "deny"
 allow_attributes_without_reason = "deny"
 let_underscore_must_use = "deny"
 
+# Without incremental state sccache can keep the workspace's crates for the next clean check, and one it has not seen is
+# checked about a third faster. After an edit to one crate alone a check takes up to a second longer.
 [profile.dev]
 debug = "line-tables-only"
+incremental = false
 
 [profile.dev.package."*"]
 debug = false
 
 [profile.test]
-opt-level = 1
+opt-level = 3
+incremental = true

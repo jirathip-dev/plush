@@ -87,8 +87,10 @@ impl Solid {
         solid
     }
 
-    pub fn corners(&self, tri: &[usize; 3]) -> [Vec3; 3] {
-        tri.map(|i| self.at.get(i).copied().unwrap_or(Vec3::NAN))
+    #[inline]
+    pub fn corners(&self, &[a, b, c]: &[usize; 3]) -> [Vec3; 3] {
+        let at = |i: usize| self.at.get(i).copied().unwrap_or(Vec3::NAN);
+        [at(a), at(b), at(c)]
     }
 
     /// How far along the line from `from` it meets each triangle, behind it as well as ahead.
@@ -241,9 +243,13 @@ pub fn struck([a, b, c]: [Vec3; 3], from: Vec3, along: Vec3) -> Option<f32> {
     let side = along.cross(ac);
     let det = ab.dot(side);
     let off = from - a;
-    let [right, up] = [off.dot(side), along.dot(off.cross(ab))].map(|share| share / det);
-    let on = det.abs() > 1e-9 && right >= 0.0 && up >= 0.0 && right + up <= 1.0;
-    on.then(|| ac.dot(off.cross(ab)) / det)
+    let right = off.dot(side) / det;
+    if det.abs() <= 1e-9 || !(0.0..=1.0).contains(&right) {
+        return None;
+    }
+    let ahead = off.cross(ab);
+    let up = along.dot(ahead) / det;
+    (up >= 0.0 && right + up <= 1.0).then(|| ac.dot(ahead) / det)
 }
 
 /// How far `p` is from a triangle.

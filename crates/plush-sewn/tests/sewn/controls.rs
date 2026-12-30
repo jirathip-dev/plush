@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::sync::Arc;
 
 use loom_render::{Mat4, Vec3};
 use plush_loom::{Control, Face, Gaze, Sides};
@@ -8,6 +9,7 @@ use plush_sewn::{Fabric, Sewn};
 use super::acted::{Acted, CAST, CONTROLS, apart, most, only, pulled, shown};
 use super::solid::Solid;
 use super::{faced, idle, plain};
+use crate::baked;
 
 pub const BROWS: Range<u8> = 83..85;
 const CORNERS: Range<u8> = 85..87;
@@ -91,7 +93,7 @@ fn a_mouth_that_cannot_open_keeps_its_thread_still() {
     if let Some(mouth) = &mut pattern.face.mouth {
         mouth.open = 0.0;
     }
-    let sewn = Sewn::new(&pattern);
+    let sewn = baked::bare(&pattern);
     let all = Solid::of(sewn.meshes(true), |_| true);
     assert!(!sewn.shows(Control::Open) && sewn.shows(Control::Smile));
     for smile in [-1.0, -0.5, 0.0, 0.5, 1.0] {
@@ -123,7 +125,7 @@ fn a_jaw_opens_only_if_it_moves_the_cloth() {
         (vec![buried], false),
         (vec![buried, ball], true),
     ] {
-        let sewn = Sewn::new(&bare.clone().with(jaws.clone()));
+        let sewn = baked::bare(&bare.clone().with(jaws.clone()));
         let all = Solid::of(sewn.meshes(true), |_| true);
         let face = only(Control::Open, Sides::both(1.0));
         let [rest, now] = [Face::default(), face].map(|face| shown(&sewn, &all, face));
@@ -171,11 +173,11 @@ fn a_shy_toy_moves_less_than_a_bright_one() {
             blink: amount,
             ..Reach::of(amount)
         };
-        Sewn::new(&pattern)
+        baked::bare(&pattern)
     });
     for control in CONTROLS {
         let face = only(control, Sides::both(0.5));
-        let far = |sewn: &Sewn| {
+        let far = |sewn: &Arc<Sewn>| {
             let [rest, now] = [Face::default(), face].map(|face| shown(sewn, &toy.face, face));
             most(&apart(&rest, &now, sewn.height()))
         };
@@ -191,7 +193,7 @@ fn broken_controls_give_whole_joints() {
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1e38] {
         let mut broken = toy.pattern.clone();
         broken.face.reach = Reach::of(bad);
-        let broken = Sewn::new(&broken);
+        let broken = baked::bare(&broken);
         for control in CONTROLS {
             let mut face = only(control, Sides::both(bad));
             for gaze in [

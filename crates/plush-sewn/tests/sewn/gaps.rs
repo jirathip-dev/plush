@@ -7,6 +7,7 @@ use plushspec::PlushRigPose;
 use super::dents::beside;
 use super::solid::Solid;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 const HEAD: u8 = 1;
@@ -86,7 +87,7 @@ fn stands_off(hood: &Solid, body: &Solid) -> f32 {
 
 fn hooded(name: &str, pattern: &Pattern, under: &Outfit) {
     let hood = Garment::hood(Fabric::METAL.dyed([0.5; 3]));
-    let toy = Sewn::dressed(pattern, &under.clone().with(hood));
+    let toy = baked::dressed(pattern, &under.clone().with(hood));
     let hood = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::METAL);
     let body = Solid::of(toy.meshes(true), |fabric| fabric != Fabric::METAL);
     let skull = pattern.shape().head.skull;
@@ -128,7 +129,7 @@ fn bug_100_a_hood_lies_close_round_the_face_and_on_the_shoulders() {
 fn bug_100_a_long_robe_hides_the_feet_of_a_seated_toy_from_the_front() {
     let robe = Garment::robe(Fabric::METAL.dyed([0.5; 3]));
     for (name, pattern) in toys::all() {
-        let toy = Sewn::dressed(&pattern, &Outfit::default().with(robe));
+        let toy = baked::dressed(&pattern, &Outfit::default().with(robe));
         let cloth = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::METAL);
         let body = Solid::of(toy.meshes(true), |fabric| fabric != Fabric::METAL);
         let on = |skin: &Skin| pull(skin, |joint| FEET.contains(&joint)) > 0.6;
@@ -157,7 +158,7 @@ fn bug_100_a_long_robe_hides_the_feet_of_a_seated_toy_from_the_front() {
 }
 
 fn winged(pattern: Pattern) -> Pattern {
-    let tall = Sewn::new(&pattern).height();
+    let tall = baked::bare(&pattern).height();
     pattern.wings(&Wings {
         span: 0.45 * tall,
         chord: 0.2 * tall,
@@ -210,10 +211,10 @@ fn bug_100_no_trim_of_hanging_cloth_shows_through_a_folded_wing() {
     beside(toys::all(), |(name, pattern)| {
         let own = name == "winged";
         let pattern = if own { pattern } else { winged(pattern) };
-        let first = Sewn::new(&pattern).palette(&idle(), &plain()).len();
+        let first = baked::bare(&pattern).palette(&idle(), &plain()).len();
         for (wears, garment) in cuts {
             let outfit = Outfit::default().with(garment.trimmed(wool));
-            let toy = Sewn::dressed(&pattern, &outfit);
+            let toy = baked::dressed(&pattern, &outfit);
             for (motion, pose) in poses(&pattern) {
                 let palette = toy.palette(&pose, &plain());
                 let (all, through) = crossed(&toy, &palette, first);

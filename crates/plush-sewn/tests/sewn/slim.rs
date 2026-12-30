@@ -5,6 +5,7 @@ use plush_sewn::{Fabric, Garment, Outfit, Pattern, Sewn};
 use super::dents::beside;
 use super::garments;
 use super::solid::Solid;
+use crate::baked;
 use crate::toys;
 
 const LEFT: f32 = 0.4;
@@ -69,7 +70,7 @@ fn sleeves_and_trouser_legs_stay_whole_on_thin_limbs() {
     ];
     for (name, pattern) in builds() {
         for (wears, cut) in ["tunic", "trousers"].iter().zip(cuts) {
-            let toy = Sewn::dressed(&pattern, &Outfit::default().with(cut));
+            let toy = baked::dressed(&pattern, &Outfit::default().with(cut));
             let own = |near| largest(&toy, near, |fabric| fabric == Fabric::METAL);
             let (near, far) = (own(true), own(false));
             assert!(near.box_of().0.cmplt(Vec3::MAX).all(), "{name} {wears}");
@@ -91,7 +92,7 @@ fn no_garment_goes_missing_far_away() {
         toys::all().into_iter().chain(builds()),
         |(name, pattern)| {
             for worn in garments::all() {
-                let toy = Sewn::dressed(&pattern, &Outfit::default().with(worn.garment));
+                let toy = baked::dressed(&pattern, &Outfit::default().with(worn.garment));
                 let [near, far] = [true, false]
                     .map(|near| area(&Solid::of(toy.meshes(near), |own| own == Fabric::METAL)));
                 let share = far / near;
@@ -127,7 +128,7 @@ fn a_small_toy_on_very_long_limbs_keeps_its_close_body() {
     beside(
         [("arms", arms.pattern(felt)), ("wings", wings)],
         |(name, pattern)| {
-            let toy = Sewn::new(&pattern);
+            let toy = baked::bare(&pattern);
             let [near, far] = [true, false].map(|near| largest(&toy, near, |_| true));
             assert!(near.tris.len() > 4_000, "{name}: {}", near.tris.len());
             let (low, high) = near.box_of();

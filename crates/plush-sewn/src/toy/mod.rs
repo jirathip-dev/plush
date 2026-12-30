@@ -76,6 +76,7 @@ pub struct Sewn {
     jaw: bool,
     soles: [Vec3; 2],
     pub(crate) doll: Doll,
+    tall: f32,
 }
 
 impl Sewn {
@@ -134,7 +135,7 @@ impl Sewn {
     /// How tall the bare toy stands, to the top of its ears, its hair or whatever stands higher.
     #[must_use]
     pub fn height(&self) -> f32 {
-        self.doll.top()
+        self.tall
     }
 
     /// How high its eyes stand.

@@ -4,6 +4,7 @@ use plush_sewn::Sewn;
 
 use super::solid::Solid;
 use super::{faced, idle, plain};
+use crate::baked;
 use crate::toys;
 
 fn shifts(toy: &Sewn, faces: [Face; 2]) -> impl Iterator<Item = f32> {
@@ -19,7 +20,7 @@ fn moved(toy: &Sewn, from: Expression, to: Expression) -> f32 {
 #[test]
 fn a_face_shows_each_expression_and_stays_still_otherwise() {
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         assert!(moved(&toy, Expression::Happy, Expression::Happy) < 1e-6);
         for kind in [Expression::Happy, Expression::Focused, Expression::Sleepy] {
             let far = moved(&toy, Expression::Neutral, kind) / toy.height();
@@ -99,7 +100,7 @@ fn set_faces_and_talk_look_as_they_did_before_they_were_controls() {
     ];
     for ((name, pattern), (known, was)) in toys::all().into_iter().zip(BEFORE) {
         assert_eq!(name, known);
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         for (face, was) in faces.into_iter().zip(was) {
             let now = stirred(&toy, face);
             let folded = matches!(name, "wide" | "robot") && face.smile.left < 0.0;
@@ -112,7 +113,7 @@ fn set_faces_and_talk_look_as_they_did_before_they_were_controls() {
 #[test]
 fn a_portrait_holds_the_head_and_a_hosts_hat_fits_it() {
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let pose = portrait_pose(Expression::Happy);
         let shape = pattern.shape();
         let portrait = Portrait::of(&shape, &pose, 0.5, 1.0);

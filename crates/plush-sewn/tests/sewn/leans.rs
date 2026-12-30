@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use loom_render::Skin;
 use plush_loom::Talk;
 use plush_sewn::toy::seated;
@@ -7,6 +9,7 @@ use plushspec::PlushRigPose;
 use super::dents::beside;
 use super::solid::Solid;
 use super::{GESTURES, idle, plain};
+use crate::baked;
 use crate::toys;
 
 const ROWS: usize = 4;
@@ -14,14 +17,14 @@ const WIDENS: f32 = 0.06;
 const NARROWS: f32 = 0.08;
 
 struct Hem {
-    toy: Sewn,
+    toy: Arc<Sewn>,
     edge: Solid,
 }
 
 impl Hem {
     fn of(pattern: &Pattern, garment: Garment) -> Self {
-        let first = Sewn::new(pattern).palette(&idle(), &plain()).len();
-        let toy = Sewn::dressed(pattern, &Outfit::default().with(garment));
+        let first = baked::bare(pattern).palette(&idle(), &plain()).len();
+        let toy = baked::dressed(pattern, &Outfit::default().with(garment));
         let whole = Solid::of(toy.meshes(false), |_| true);
         let last = |joint: u8| {
             let slot = usize::from(joint).checked_sub(first);

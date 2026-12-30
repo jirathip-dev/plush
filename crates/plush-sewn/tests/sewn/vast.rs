@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use loom_render::{Around, Fibres, Mat4, Vec3};
 use plush_sewn::pattern::Build;
 use plush_sewn::{Bent, Fabric, Follower, Sewn};
@@ -5,11 +7,12 @@ use plushspec::{SoftFrame, SoftLate, SoftMark, SoftMotion, SoftPlace};
 
 use super::pressed::SECONDS;
 use super::{idle, needed, plain};
+use crate::baked;
 
 const SHARE: f32 = 0.002;
 
 struct Seen {
-    toy: Sewn,
+    toy: Arc<Sewn>,
     follower: Follower,
 }
 
@@ -17,7 +20,7 @@ type Colours = Vec<[f32; 3]>;
 
 impl Seen {
     fn new() -> Self {
-        let toy = Sewn::new(&Build::default().pattern(Fabric::LAMBSWOOL.dyed([0.8, 0.5, 0.3])));
+        let toy = baked::bare(&Build::default().pattern(Fabric::LAMBSWOOL.dyed([0.8, 0.5, 0.3])));
         let motion = needed(SoftMotion::new("vast", SECONDS, 0.1));
         let follower = toy.follower(&motion, true);
         Self { toy, follower }

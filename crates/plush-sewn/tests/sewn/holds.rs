@@ -3,7 +3,7 @@ use plush_sewn::pattern::Bone;
 use plush_sewn::{Outfit, Probe};
 use plushspec::PlushRigPose;
 
-use super::dents::beside;
+use super::dents::{beside, moments};
 use super::meets::{Actor, HELD, HOLDS, TOGETHER, gaps, rough};
 
 const STILL: f32 = 0.002;
@@ -142,7 +142,8 @@ fn two_hands_that_follow_moving_goals_never_jump() {
     beside(["velvet", "shaggy", "robot"], |toy| {
         let actor = Actor::named(toy);
         for [from, to] in &paths {
-            let at = |part: f32| {
+            let at = |step: u16| {
+                let part = f32::from(step) / 200.0;
                 let mut there = from.clone();
                 there.arm_l = Vec2::from(from.arm_l).lerp(to.arm_l.into(), part).into();
                 there.arm_r = Vec2::from(from.arm_r).lerp(to.arm_r.into(), part).into();
@@ -150,12 +151,10 @@ fn two_hands_that_follow_moving_goals_never_jump() {
                 there.elbow_r += (to.elbow_r - from.elbow_r) * part;
                 held(&actor, &PALMS, &there)
             };
-            let mut was = at(0.0);
-            for step in 1..=200_u8 {
-                let now = at(f32::from(step) / 200.0);
-                let far = apart(&actor, &was, &now);
+            let all = moments(200, at);
+            for ((was, now), step) in all.iter().zip(all.iter().skip(1)).zip(1_u16..) {
+                let far = apart(&actor, was, now);
                 assert!(far < STEP, "{toy} jumps {far} at {step} of {from:?}");
-                was = now;
             }
         }
     });

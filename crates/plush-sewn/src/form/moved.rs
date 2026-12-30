@@ -1,6 +1,6 @@
 use loom_render::Mat4;
 
-use super::joints::{Frames, RUNGS, bone_of, joint};
+use super::joints::{Frames, bone_of, rung_of};
 use crate::pattern::Bone;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -11,16 +11,13 @@ pub(crate) enum Part {
 
 impl Part {
     pub(crate) fn of(slot: usize) -> Option<Self> {
-        let (bone, right) = bone_of(slot)?;
-        if joint(bone, right) == slot {
-            return (bone.whole() != Bone::Wing).then_some(Self::Bone(bone, right));
-        }
-        let steps = (1..RUNGS).flat_map(|rung| {
-            Bone::links().flat_map(move |link| [false, true].map(|right| (link, right, rung)))
-        });
-        let mut steps = steps.filter(|(link, ..)| link.whole() != Bone::Wing);
-        let own = steps.find(|(link, right, rung)| link.rung(*right, *rung) == slot);
-        own.map(|(link, right, rung)| Self::Rung(link, right, rung))
+        let (bone, own) = if let Some((link, right, rung)) = rung_of(slot) {
+            (link, Self::Rung(link, right, rung))
+        } else {
+            let (bone, right) = bone_of(slot)?;
+            (bone, Self::Bone(bone, right))
+        };
+        (bone.whole() != Bone::Wing).then_some(own)
     }
 }
 
@@ -41,7 +38,7 @@ impl Frames {
 mod tests {
     use super::*;
     use crate::count::tests::velvet;
-    use crate::form::joints::BODY;
+    use crate::form::joints::{BODY, RUNGS};
     use plush_loom::Look;
     use plushspec::PlushRigPose;
 

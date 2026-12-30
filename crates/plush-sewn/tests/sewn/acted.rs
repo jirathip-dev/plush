@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::sync::Arc;
 use std::sync::LazyLock;
 
 use loom_render::Vec3;
@@ -7,6 +8,7 @@ use plush_sewn::{Pattern, Sewn};
 
 use super::solid::Solid;
 use super::{faced, idle};
+use crate::baked;
 use crate::toys;
 
 const FACE: Range<u8> = 77..109;
@@ -26,7 +28,7 @@ pub const CONTROLS: [Control; 8] = [
 pub struct Acted {
     pub name: &'static str,
     pub pattern: Pattern,
-    pub sewn: Sewn,
+    pub sewn: Arc<Sewn>,
     pub face: Solid,
     pub body: Solid,
 }
@@ -50,7 +52,7 @@ pub fn pulled(solid: &Solid, corner: usize, joints: &Range<u8>) -> f32 {
 
 impl Acted {
     pub fn of(name: &'static str, pattern: &Pattern) -> Self {
-        let sewn = Sewn::new(pattern);
+        let sewn = baked::bare(pattern);
         let all = Solid::of(sewn.meshes(true), |_| true);
         let of_face = |i: &usize| pulled(&all, *i, &FACE) > 0.0;
         let (face, body) = all

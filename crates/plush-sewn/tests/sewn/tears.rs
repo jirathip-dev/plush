@@ -6,6 +6,7 @@ use super::garments;
 use super::layers::{Cut, pairs};
 use super::near::Near;
 use super::solid::{Solid, struck};
+use crate::baked;
 use crate::toys;
 
 const HOLES: f32 = 0.0005;
@@ -21,8 +22,8 @@ impl Sights {
     pub fn of(pattern: &Pattern) -> Self {
         let metal = Fabric::METAL.dyed([0.5; 3]);
         let least = Garment::skirt(metal).long(0.0);
-        let bare = Sewn::new(pattern);
-        let wings_out = Sewn::dressed(pattern, &Outfit::default().with(least));
+        let bare = baked::bare(pattern);
+        let wings_out = baked::dressed(pattern, &Outfit::default().with(least));
         let bodies = [&bare, &wings_out].map(|toy| {
             let body = Solid::of(toy.meshes(true), |fabric| fabric != Fabric::METAL).pieces();
             body.into_iter().next().unwrap_or_default()
@@ -123,7 +124,7 @@ fn stays_shut(outfits: fn(Stuff) -> Vec<(String, Outfit)>) {
     beside(toys::all(), |(name, pattern)| {
         let sights = Sights::of(&pattern);
         for (wears, outfit) in outfits(metal) {
-            let open = sights.open(&Sewn::dressed(&pattern, &outfit), true);
+            let open = sights.open(&baked::dressed(&pattern, &outfit), true);
             assert!(open < HOLES, "{name} {wears}: {open} of it is open");
         }
     });

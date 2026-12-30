@@ -1,8 +1,9 @@
 use loom_render::Vec3;
+use plush_sewn::Fabric;
 use plush_sewn::pattern::{Bone, Build, Form, Piece};
-use plush_sewn::{Fabric, Sewn};
 
 use super::solid::Solid;
+use crate::baked;
 
 #[test]
 fn a_flat_loose_crest_is_baked_as_high_as_the_toy_says() {
@@ -16,7 +17,7 @@ fn a_flat_loose_crest_is_baked_as_high_as_the_toy_says() {
         let pattern = Build::default().pattern(Fabric::VELVET.dyed([0.5; 3]));
         let pattern = pattern.with([crest]);
         let root = Vec3::from(pattern.rig.hips).y + Vec3::from(pattern.rig.head).y;
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let told = [root + pattern.shape().head.top, toy.height()];
         for near in [true, false] {
             let own = Solid::dyed(toy.meshes(near), |colour| colour == [0, 0, 255, 255]);

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use loom_render::Vec3;
 use plush_sewn::fleece::POINTS;
 use plush_sewn::pattern::{Bone, Build, Snout};
@@ -5,15 +7,16 @@ use plush_sewn::{Fabric, Fibres, Hard, Pelt, Place, Probe, Sewn, SewnMesh, Surfa
 
 use super::pelts::{light, mean, rooted};
 use super::places::{at_rest, bare, head_of, met, still};
+use crate::baked;
 
 const DYE: [f32; 3] = [0.80, 0.32, 0.18];
 const FAR: f32 = 0.25;
 
-fn toy(fabric: Fabric) -> Sewn {
+fn toy(fabric: Fabric) -> Arc<Sewn> {
     toy_with(fabric, true)
 }
 
-fn toy_with(fabric: Fabric, nose: bool) -> Sewn {
+fn toy_with(fabric: Fabric, nose: bool) -> Arc<Sewn> {
     let mut pattern = Build::default()
         .pattern(fabric.dyed(DYE))
         .snout(&Snout::default());
@@ -22,7 +25,7 @@ fn toy_with(fabric: Fabric, nose: bool) -> Sewn {
         nose.stuff = Fabric::LEATHER.dyed([0.02; 3]);
     }
     pattern.face.nose = pattern.face.nose.filter(|_| nose);
-    Sewn::new(&pattern)
+    baked::bare(&pattern)
 }
 
 fn film(toy: &Sewn, share: f32) -> Vec<Fibres> {

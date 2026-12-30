@@ -1,13 +1,14 @@
 use loom_render::{Mat4, Vec2, Vec3, Vertex};
 use plush_loom::Expression;
 use plush_sewn::pattern::{Bone, Build, Ears, FaceMarks, Form, Piece};
-use plush_sewn::{Fabric, Outfit, Pattern, Sewn};
+use plush_sewn::{Fabric, Outfit, Pattern};
 
 use super::{faced, idle, plain};
+use crate::baked;
 use crate::toys;
 
 fn unfinished(pattern: &Pattern) -> usize {
-    let toy = Sewn::dressed(pattern, &Outfit::default());
+    let toy = baked::dressed(pattern, &Outfit::default());
     let finite = |v: &&Vertex| v.at.iter().chain(&v.normal).all(|x| x.is_finite());
     let count = |near| {
         let vertices = toy.meshes(near).iter().flat_map(|mesh| &mesh.vertices);
@@ -88,14 +89,14 @@ pub fn broken(whole: Piece) -> Vec<Piece> {
 fn a_piece_with_a_number_that_is_not_finite_is_left_out() {
     let stuff = Fabric::FELT.dyed([0.5; 3]);
     let bare = Build::default().pattern(stuff);
-    let body = Sewn::new(&bare);
+    let body = baked::bare(&bare);
     let at = Vec3::new(0.0, 0.3, 0.3);
     let ball = Piece::ball(Bone::Hips, at, Vec3::splat(0.2));
     for whole in [ball, ball.loose(stuff)] {
-        let toy = Sewn::new(&bare.clone().with([whole]));
+        let toy = baked::bare(&bare.clone().with([whole]));
         assert!(toy.meshes(true) != body.meshes(true), "{whole:?}");
         for piece in broken(whole) {
-            let toy = Sewn::new(&bare.clone().with([piece]));
+            let toy = baked::bare(&bare.clone().with([piece]));
             for near in [true, false] {
                 assert!(toy.meshes(near) == body.meshes(near), "{piece:?}");
             }
@@ -191,7 +192,7 @@ fn a_broken_face_still_gives_finite_meshes_and_joints() {
         spoil(&mut pattern.face, bad);
         assert_eq!(unfinished(&pattern), 0, "{what} {bad}");
         let look = faced(Expression::Happy.face());
-        let palette = Sewn::new(&pattern).palette(&idle(), &look);
+        let palette = baked::bare(&pattern).palette(&idle(), &look);
         assert!(palette.iter().all(Mat4::is_finite), "{what} {bad}");
     }
 }
@@ -218,7 +219,7 @@ fn a_broken_root_still_gives_finite_meshes_and_joints() {
                 "{what} {bad}"
             );
             assert_eq!(unfinished(&pattern), 0, "{what} {bad}");
-            let palette = Sewn::new(&pattern).palette(&idle(), &plain());
+            let palette = baked::bare(&pattern).palette(&idle(), &plain());
             assert!(palette.iter().all(Mat4::is_finite), "{what} {bad}");
         }
     }

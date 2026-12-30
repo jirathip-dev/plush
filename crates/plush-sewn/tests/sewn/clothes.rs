@@ -1,11 +1,12 @@
 use loom_render::{Skin, Vec3};
-use plush_sewn::{Fabric, Outfit, Pattern, Sewn};
+use plush_sewn::{Fabric, Outfit, Pattern};
 
 use super::dents::beside;
 use super::garments::{self, Marks, Worn};
 use super::near::Near;
 use super::solid::Solid;
 use super::{motions, plain};
+use crate::baked;
 use crate::toys;
 
 const POKES: f32 = 0.075;
@@ -15,7 +16,11 @@ fn poking(body: &Solid, cloth: &Solid, most: f32) -> f32 {
     let near = Near::of(cloth);
     let pokes = |(p, normal): &(&Vec3, Vec3)| {
         near.any(**p, |[a, b, c]| {
-            let out = (*b - *a).cross(*c - *a).normalize_or(Vec3::Y);
+            let out = (*b - *a).cross(*c - *a);
+            if out.dot(*normal) < 0.0 {
+                return false;
+            }
+            let out = out.normalize_or(Vec3::Y);
             let ahead = (**p - *a).dot(out);
             let over = [(a, b), (b, c), (c, a)]
                 .iter()
@@ -52,7 +57,7 @@ fn shown(body: &Solid, cloth: &Solid, worn: &Worn, marks: &Marks, tall: f32) -> 
 }
 
 fn fits(name: &str, pattern: &Pattern) {
-    let toy = Sewn::new(pattern);
+    let toy = baked::bare(pattern);
     let naked = Solid::of(toy.meshes(true), |_| true).pieces();
     let naked = naked.into_iter().next().unwrap_or_default();
     let whole = naked.tris.len();
@@ -63,7 +68,7 @@ fn fits(name: &str, pattern: &Pattern) {
     });
     for worn in garments::all() {
         let wears = worn.name;
-        let toy = Sewn::dressed(pattern, &Outfit::default().with(worn.garment));
+        let toy = baked::dressed(pattern, &Outfit::default().with(worn.garment));
         let cloth = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::METAL);
         let body = Solid::of(toy.meshes(true), |fabric| fabric != Fabric::METAL);
         assert!(cloth.tris.len() > 100, "{name} {wears}");

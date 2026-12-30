@@ -1,7 +1,7 @@
 use super::*;
 use crate::count::tests::{near as close, velvet};
 use crate::form::joints::Frames;
-use crate::pattern::Build;
+use crate::pattern::{Build, Piece};
 use crate::stuff::Fabric;
 
 #[cfg(not(target_family = "wasm"))]

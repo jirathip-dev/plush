@@ -6,6 +6,7 @@ use super::dents::beside;
 use super::locks::{blue, dyed};
 use super::people::{HEAD, person};
 use super::solid::Solid;
+use crate::baked;
 use crate::outfits;
 
 fn locks(toy: &Sewn, near: bool) -> Vec<Solid> {
@@ -34,7 +35,7 @@ fn a_plait_cut_off_from_the_head_is_left_out_though_it_lies_on_the_back() {
         let pattern = deep(depth, Piece::bar(Bone::Head, root, to, [0.07, 0.05]));
         for near in [true, false] {
             let hangs = |outfit: &Outfit| {
-                let toy = Sewn::dressed(&pattern, outfit);
+                let toy = baked::dressed(&pattern, outfit);
                 let boxes = locks(&toy, near).into_iter().map(|lock| lock.box_of());
                 let hung = boxes.filter(|(low, _)| low.y - toy.eye_height() < -0.2);
                 hung.map(|(low, high)| high.x - low.x).collect::<Vec<_>>()
@@ -51,7 +52,7 @@ fn a_plait_cut_off_from_the_head_is_left_out_though_it_lies_on_the_back() {
 }
 
 fn one_piece(name: &str, hair: Hair, long: f32) {
-    let toy = Sewn::new(&person(hair));
+    let toy = baked::bare(&person(hair));
     for near in [true, false] {
         let pieces = locks(&toy, near);
         let tris: Vec<usize> = pieces.iter().map(|piece| piece.tris.len()).collect();
@@ -89,7 +90,7 @@ fn a_hollow_in_a_thin_lock_does_not_cut_it_and_one_elsewhere_stays() {
     one_piece("hollow", Hair::short(dyed()).with([bar, hole]), 0.45);
     let dent = Piece::ball(Bone::Head, Vec3::Y * 0.36, Vec3::splat(0.24)).hollow();
     let high = |locks: Vec<Piece>| {
-        let toy = Sewn::new(&person(Hair::short(dyed()).with(locks)));
+        let toy = baked::bare(&person(Hair::short(dyed()).with(locks)));
         [true, false].map(|near| Solid::dyed(toy.meshes(near), blue).box_of().1.y)
     };
     let (whole, dented) = (high(vec![bar]), high(vec![bar, dent]));
@@ -102,7 +103,7 @@ fn a_hollow_beside_a_thin_lock_but_clear_of_it_still_dents_the_hair() {
     let out = Vec3::new(0.22, -0.03, -0.20).normalize();
     let root = Vec3::new(0.0, 0.05, -0.27);
     let away = |locks: Vec<Piece>| {
-        let toy = Sewn::new(&person(Hair::short(dyed()).with(locks)));
+        let toy = baked::bare(&person(Hair::short(dyed()).with(locks)));
         [true, false].map(|near| {
             let hair = Solid::dyed(toy.meshes(near), blue);
             let from = Vec3::Y * toy.eye_height() + out * 2.0;
@@ -148,7 +149,7 @@ fn a_toy_with_big_hair_keeps_within_its_budget() {
         .iter()
         .flat_map(|hair| worn.iter().map(move |worn| (hair, worn)));
     beside(all, |((name, hair), (wears, outfit))| {
-        let toy = Sewn::dressed(&person(hair.clone()), outfit);
+        let toy = baked::dressed(&person(hair.clone()), outfit);
         let near: usize = toy.meshes(true).iter().map(SewnMesh::triangles).sum();
         assert!(near <= 25_000, "{name} {wears}: {near}");
     });

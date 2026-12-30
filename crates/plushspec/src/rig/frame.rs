@@ -11,11 +11,19 @@ pub(crate) fn mat_vec(m: &M3, v: V3) -> V3 {
 
 fn mat_mul(a: &M3, b: &M3) -> M3 {
     let columns = transpose(b);
-    a.map(|row| columns.map(|col| dot(row, col)))
+    let row = |own: V3| {
+        [
+            dot(own, columns[0]),
+            dot(own, columns[1]),
+            dot(own, columns[2]),
+        ]
+    };
+    [row(a[0]), row(a[1]), row(a[2])]
 }
 
 fn transpose(m: &M3) -> M3 {
-    [0, 1, 2].map(|j| m.map(|row| row.get(j).copied().unwrap_or(0.0)))
+    let [x, y, z] = m;
+    [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]
 }
 
 #[must_use]
@@ -50,10 +58,12 @@ pub(crate) const DEGREES: f32 = std::f32::consts::PI / 180.0;
 /// `rx(x) · ry(y) · rz(z)`, angles in degrees.
 #[must_use]
 pub fn euler(x: f32, y: f32, z: f32) -> M3 {
-    mat_mul(
-        &mat_mul(&rx(x * DEGREES), &ry(y * DEGREES)),
-        &rz(z * DEGREES),
-    )
+    let [(sx, cx), (sy, cy), (sz, cz)] = [x, y, z].map(|a| (a * DEGREES).sin_cos());
+    [
+        [cy * cz, -(cy * sz), sy],
+        [sx * sy * cz + cx * sz, cx * cz - sx * sy * sz, -(sx * cy)],
+        [sx * sz - cx * sy * cz, cx * sy * sz + sx * cz, cx * cy],
+    ]
 }
 
 /// A rigid frame with uniform scale: `apply(p) = s · (rotation · p) + origin`.
@@ -100,6 +110,22 @@ impl Frame {
                 self.origin,
             ),
             s: self.s * b.s,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn moved(&self, v: V3) -> Self {
+        Self {
+            origin: self.apply(v),
+            ..*self
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn turned(&self, m: &M3) -> Self {
+        Self {
+            rotation: mat_mul(&self.rotation, m),
+            ..*self
         }
     }
 

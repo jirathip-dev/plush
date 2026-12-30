@@ -8,6 +8,7 @@ use plushspec::PlushRigPose;
 use super::dents::beside;
 use super::solid::{Solid, away};
 use super::{idle, plain};
+use crate::baked;
 use crate::{outfits, toys};
 
 pub fn bare() -> Pattern {
@@ -16,7 +17,7 @@ pub fn bare() -> Pattern {
 
 /// What a hand can touch of a toy, close by and from afar.
 pub fn both(pattern: &Pattern) -> [(bool, Surface); 2] {
-    let toy = Sewn::new(pattern);
+    let toy = baked::bare(pattern);
     [true, false].map(|near| (near, toy.surface(near)))
 }
 
@@ -99,7 +100,7 @@ fn every_place_is_on_the_drawn_skin_in_any_pose_and_placement() {
     beside(
         toys::all().into_iter().zip(wears),
         |((name, pattern), (_, outfit))| {
-            let toy = Sewn::dressed(&pattern, &outfit);
+            let toy = baked::dressed(&pattern, &outfit);
             for near in [true, false] {
                 on_the_skin(name, &pattern, &toy, near);
             }
@@ -120,22 +121,25 @@ fn a_toy_has_the_places_that_its_pattern_has_and_no_others() {
         ("person", &[TailTip]),
         ("robot", &[Nose, TailTip]),
     ];
-    for ((name, pattern), (known, lacks)) in toys::all().into_iter().zip(lacks) {
-        assert_eq!(name, known);
-        let toy = Sewn::new(&pattern);
-        for near in [true, false] {
-            let surface = toy.surface(near);
-            for place in Place::ALL {
-                let has = surface.named(place).is_some();
-                assert_eq!(has, !lacks.contains(&place), "{name} {near} {place:?}");
-                assert_eq!(
-                    surface.touchable().named(place.name()),
-                    surface.named(place)
-                );
+    beside(
+        toys::all().into_iter().zip(lacks),
+        |((name, pattern), (known, lacks))| {
+            assert_eq!(name, known);
+            let toy = baked::bare(&pattern);
+            for near in [true, false] {
+                let surface = toy.surface(near);
+                for place in Place::ALL {
+                    let has = surface.named(place).is_some();
+                    assert_eq!(has, !lacks.contains(&place), "{name} {near} {place:?}");
+                    assert_eq!(
+                        surface.touchable().named(place.name()),
+                        surface.named(place)
+                    );
+                }
+                assert_eq!(surface.names().count(), 12 - lacks.len(), "{name}");
             }
-            assert_eq!(surface.names().count(), 12 - lacks.len(), "{name}");
-        }
-    }
+        },
+    );
 }
 
 pub fn plush(build: &Build, snout: Snout, ears: f32, tail: f32) -> Pattern {
@@ -175,7 +179,7 @@ fn the_places_follow_a_change_of_design() {
         plush(&build, long, 0.60, 0.50),
         plush(&tall, Snout::default(), 0.21, 0.13),
     ];
-    let [first, longer, taller] = toys.map(|pattern| Sewn::new(&pattern).surface(true));
+    let [first, longer, taller] = toys.map(|pattern| baked::bare(&pattern).surface(true));
     let moved = |to: &Surface, place| at_rest(to, place) - at_rest(&first, place);
     let ahead = 0.62 * (0.60 - 0.26);
     let nose = moved(&longer, Place::Nose);
@@ -197,7 +201,7 @@ fn the_places_follow_a_change_of_design() {
 #[test]
 fn the_nose_is_where_the_head_ends_ahead() {
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let surface = toy.surface(true);
         let nose = at_rest(&surface, Place::Nose);
         let all = toy.meshes(true).iter().flat_map(|mesh| &mesh.vertices);
@@ -213,7 +217,7 @@ fn the_nose_is_where_the_head_ends_ahead() {
 #[test]
 fn left_and_right_are_twins_and_agree_with_the_arms_of_a_pose() {
     for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let surface = toy.surface(true);
         for (left, right) in [
             (Place::LeftCheek, Place::RightCheek),
@@ -249,14 +253,14 @@ fn left_and_right_are_twins_and_agree_with_the_arms_of_a_pose() {
 fn clothes_and_shoes_are_the_skin_and_what_is_held_is_not() {
     let felt = Fabric::FELT.dyed([0.5; 3]);
     let pattern = plush(&Build::default(), Snout::default(), 0.21, 0.13);
-    let bare = Sewn::new(&pattern).surface(true);
+    let bare = baked::bare(&pattern).surface(true);
     let worn = Outfit::default()
         .with(Garment::boots(felt))
         .with(Garment::gloves(felt))
         .with(Garment::robe(felt))
         .with(Garment::cape(felt));
     let both = worn.clone().bearing(Prop::kite_shield(felt, felt));
-    let [worn, both] = [worn, both].map(|worn| Sewn::dressed(&pattern, &worn).surface(true));
+    let [worn, both] = [worn, both].map(|worn| baked::dressed(&pattern, &worn).surface(true));
     let by = |place| at_rest(&worn, place) - at_rest(&bare, place);
     assert!(by(Place::Belly).z > 0.01, "{}", by(Place::Belly));
     assert!(by(Place::Back).z < -0.01, "{}", by(Place::Back));

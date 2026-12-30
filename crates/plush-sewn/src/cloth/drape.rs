@@ -4,8 +4,8 @@ use super::cut::{Garment, Hung};
 use super::lap::{Bead, beads};
 use crate::count::{float, mix, step, whole};
 use crate::doll::Doll;
-use crate::form::field::hit;
-use crate::pattern::{Bone, Piece};
+use crate::form::field::{Kept, hit};
+use crate::pattern::Bone;
 
 pub(crate) const ROWS: usize = 4;
 pub(super) const TORN: f32 = 0.4;
@@ -39,11 +39,11 @@ impl Drape {
         let middle = hips.transform_point3(doll.tape.shape.torso.at);
         let lift = garment.lift() * unit;
         let bones = lies_on(doll, collar);
-        let on = |piece: &Piece| !piece.loose && bones.contains(&piece.bone);
+        let on = |kept: &Kept| kept.whole(bones);
         let reach = |bearing: f32, y: f32| {
             let dir = Vec3::new(bearing.sin(), 0.0, bearing.cos());
             let from = middle.with_y(y) + dir * (2.0 * unit);
-            let on = hit(from, -dir, 2.0 * unit, |p| doll.field.from(p, on));
+            let on = hit(from, -dir, 2.0 * unit, |p| doll.field.off(p, on));
             on.map(|at| (at - middle.with_y(y)).dot(dir))
         };
         let top = if collar {
@@ -153,9 +153,9 @@ impl Drape {
         let bearing = self.bearing(u);
         let dir = Vec3::new(bearing.sin(), 0.0, bearing.cos());
         let middle = self.middle + Vec3::Y * (0.055 * unit);
-        let on = |piece: &Piece| !piece.loose && piece.bone == Bone::Hips;
+        let on = |kept: &Kept| kept.whole(&[Bone::Hips]);
         let body = hit(middle + dir * (2.0 * unit), -dir, 2.0 * unit, |p| {
-            doll.field.from(p, on)
+            doll.field.off(p, on)
         });
         let lift = dir * (self.garment.lift() * 0.80 * unit);
         body.map_or_else(|| self.place(u, 0.0), |at| at + lift)

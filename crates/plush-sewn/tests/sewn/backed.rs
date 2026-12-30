@@ -1,4 +1,5 @@
 use std::ops::Range;
+use std::sync::Arc;
 
 use loom_render::Vec3;
 use plush_loom::{Control, Face, Gaze, Sides};
@@ -8,6 +9,7 @@ use plush_sewn::{Fabric, Pattern, Sewn};
 use super::acted::{only, pulled};
 use super::solid::Solid;
 use super::{faced, idle};
+use crate::baked;
 use crate::toys;
 
 const IRIS: Range<u8> = 77..79;
@@ -30,7 +32,7 @@ fn backed(toy: &Pattern, wide: f32) -> Sight {
 }
 
 struct Sight {
-    sewn: Sewn,
+    sewn: Arc<Sewn>,
     all: Solid,
     low: Vec3,
     high: Vec3,
@@ -38,7 +40,7 @@ struct Sight {
 
 impl Sight {
     fn of(pattern: &Pattern) -> Self {
-        let sewn = Sewn::new(pattern);
+        let sewn = baked::bare(pattern);
         let all = Solid::of(sewn.meshes(true), |_| true);
         let on = |tri: &&[usize; 3]| tri.iter().all(|i| pulled(&all, *i, &PAINT) > 0.5);
         let paint = all.only(all.tris.iter().filter(on).copied().collect());

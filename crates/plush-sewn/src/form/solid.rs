@@ -83,8 +83,16 @@ impl Solid {
         }
     }
 
+    pub(super) fn joined_to(&self, d: f32, p: Vec3, soft: f32) -> f32 {
+        if self.piece.hollow {
+            -self.met(-d, p, soft)
+        } else {
+            self.met(d, p, soft)
+        }
+    }
+
     pub(super) fn least(&self, p: Vec3) -> f32 {
-        (self.fold(p) - self.middle).length() - self.reach
+        (self.fold(p) - self.middle).length_squared().sqrt() - self.reach
     }
 
     pub(crate) fn around(&self) -> [Vec3; 2] {
@@ -158,8 +166,8 @@ impl Piece {
 }
 
 pub(crate) fn ellipsoid(p: Vec3, half: Vec3) -> f32 {
-    let near = (p / half).length();
-    let steep = (p / (half * half)).length();
+    let near = (p / half).length_squared().sqrt();
+    let steep = (p / (half * half)).length_squared().sqrt();
     if steep < 1e-6 {
         return -half.min_element();
     }

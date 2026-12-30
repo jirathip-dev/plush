@@ -2,7 +2,9 @@ use loom_render::Vec3;
 use plush_sewn::pattern::{Antenna, Bone, Build, Form, Piece};
 use plush_sewn::{Fabric, Garment, Outfit, Pattern, Prop, Sewn, SewnMesh, Stuff};
 
+use super::dents::beside;
 use super::solid::{Solid, away};
+use crate::baked;
 use crate::toys;
 
 const KNOB: f32 = 0.04;
@@ -63,7 +65,7 @@ fn an_antenna_is_a_pair_or_one_on_the_crown_or_on_the_left() {
         (-30.0, vec![-1.0]),
     ] {
         for square in [0.0, 1.0] {
-            let toy = Sewn::new(&antennas(block(square), [spread, 0.0]));
+            let toy = baked::bare(&antennas(block(square), [spread, 0.0]));
             for near in [true, false] {
                 let mut found = Vec::new();
                 for own in shown(&toy, near) {
@@ -85,7 +87,7 @@ fn an_antenna_is_a_pair_or_one_on_the_crown_or_on_the_left() {
 #[test]
 fn an_antenna_leans_out_on_either_side() {
     let out = |spread: f32, lean: f32| {
-        let toy = Sewn::new(&antennas(block(1.0), [spread, lean]));
+        let toy = baked::bare(&antennas(block(1.0), [spread, lean]));
         let left = shown(&toy, true).into_iter().map(|own| own.box_of());
         let left: Vec<_> = left.filter(|(low, high)| low.x + high.x < 0.0).collect();
         assert_eq!(left.len(), 1, "{spread} {lean}");
@@ -121,30 +123,30 @@ fn headwear(toy: &Sewn, near: bool) -> Solid {
 
 #[test]
 fn what_is_worn_over_the_head_leaves_an_antenna_out() {
-    for (name, outfit) in over_the_head() {
+    beside(over_the_head(), |(name, outfit)| {
         for (head, square) in [(HEADS[0], 0.0), (HEADS[0], 1.0), (HEADS[1], 1.0)] {
             for at in [[20.0, 0.0], [60.0, 0.0], [-60.0, 0.0], [60.0, -30.0]] {
                 let pattern = antennas(sized(head, square), at);
-                let toy = Sewn::dressed(&pattern, &outfit);
+                let toy = baked::dressed(&pattern, &outfit);
                 for near in [true, false] {
                     let count = shown(&toy, near).len();
                     assert_eq!(count, 0, "{name} {head} {square} {at:?} near={near}");
                 }
             }
         }
-    }
+    });
 }
 
 #[test]
 fn no_antenna_that_shows_goes_through_what_is_worn_over_the_head() {
     let spreads = [-90.0, -60.0, -20.0, 0.0, 40.0, 60.0, 75.0, 90.0, 110.0];
-    for (name, outfit) in over_the_head() {
+    beside(over_the_head(), |(name, outfit)| {
         let mut left = 0;
         for (head, square) in [(HEADS[0], 0.0), (HEADS[0], 1.0), (HEADS[1], 1.0)] {
             for lean in [-60.0, -30.0, 0.0, 30.0, 60.0, 90.0] {
                 let bare = sized(head, square);
                 let all = |own: Pattern, spread: &f32| antennas(own, [*spread, lean]);
-                let toy = Sewn::dressed(&spreads.iter().fold(bare, all), &outfit);
+                let toy = baked::dressed(&spreads.iter().fold(bare, all), &outfit);
                 for near in [true, false] {
                     let worn = headwear(&toy, near);
                     let own = shown(&toy, near);
@@ -155,7 +157,7 @@ fn no_antenna_that_shows_goes_through_what_is_worn_over_the_head() {
             }
         }
         assert!(!name.ends_with("hat") || left > 20, "{name}: {left} left");
-    }
+    });
 }
 
 fn pinned(pattern: Pattern, bone: Bone, at: Vec3, to: Vec3) -> Pattern {
@@ -180,7 +182,7 @@ fn a_pin_away_from_what_is_worn_over_the_head_shows() {
             for (bone, down, long) in sites {
                 let at = Vec3::new(0.1, down, 0.0);
                 let pattern = pinned(block(square), bone, at, Vec3::X * long);
-                let toy = Sewn::dressed(&pattern, &outfit);
+                let toy = baked::dressed(&pattern, &outfit);
                 for near in [true, false] {
                     let count = shown(&toy, near).len();
                     assert_eq!(count, 2, "{name} {square} {bone:?} {at} near={near}");
@@ -196,7 +198,7 @@ fn a_pin_is_left_out_only_where_it_comes_close_to_what_is_worn_over_the_head() {
         let (low, high) = own.box_of();
         low.midpoint(high)
     };
-    for (name, outfit) in over_the_head() {
+    beside(over_the_head(), |(name, outfit)| {
         let (mut left, mut gone) = (0, 0);
         for bone in [Bone::Head, Bone::Hips, Bone::Arm, Bone::Fore] {
             let at = match bone {
@@ -210,7 +212,7 @@ fn a_pin_is_left_out_only_where_it_comes_close_to_what_is_worn_over_the_head() {
             });
             let all = |own: Pattern, to: &Vec3| pinned(own, bone, at + *to * 0.1, *to);
             let pattern = ways.iter().fold(block(1.0), all);
-            let (bare, toy) = (Sewn::new(&pattern), Sewn::dressed(&pattern, &outfit));
+            let (bare, toy) = (baked::bare(&pattern), baked::dressed(&pattern, &outfit));
             for near in [true, false] {
                 let (worn, own) = (headwear(&toy, near), shown(&toy, near));
                 for pin in shown(&bare, near) {
@@ -230,7 +232,7 @@ fn a_pin_is_left_out_only_where_it_comes_close_to_what_is_worn_over_the_head() {
             }
         }
         assert!(left > 10 && gone > 1, "{name}: {left} left, {gone} gone");
-    }
+    });
 }
 
 #[test]
@@ -244,14 +246,14 @@ fn a_tin_body_stays_tin_far_away_in_other_metal() {
         own.map(SewnMesh::triangles).sum::<usize>()
     };
     let outfit = Outfit::default().with(Garment::belt(metal));
-    let toy = Sewn::dressed(&block(1.0), &outfit);
+    let toy = baked::dressed(&block(1.0), &outfit);
     let (body, worn) = (count(&toy, Fabric::TIN), count(&toy, Fabric::METAL));
     assert!(body > 1_000 && worn > 50, "{body} of tin, {worn} of metal");
 }
 
 fn over_the_hat(pattern: &Pattern, size: f32, near: bool) -> usize {
     let hat = Prop::tall_hat(green(), green()).sized(size);
-    let toy = Sewn::dressed(pattern, &Outfit::default().bearing(hat));
+    let toy = baked::dressed(pattern, &Outfit::default().bearing(hat));
     let hat = Solid::dyed(toy.meshes(near), |[r, g, _, _]| g > r.saturating_add(20));
     let body = Solid::dyed(toy.meshes(near), |[r, g, _, _]| g <= r.saturating_add(20));
     let (low, _) = hat.box_of();
@@ -271,10 +273,10 @@ fn no_block_head_comes_through_a_tall_hat() {
         let own = HEADS.map(|head| (format!("{head} {square}"), sized(head, square)));
         all.extend(own);
     }
-    for (name, pattern) in all {
+    beside(all, |(name, pattern)| {
         for (size, near) in [(1.0, true), (1.0, false), (0.5, true), (2.0, true)] {
             let through = over_the_hat(&pattern, size, near);
             assert_eq!(through, 0, "{name}: over the brim at {size} near={near}");
         }
-    }
+    });
 }

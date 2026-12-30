@@ -64,7 +64,9 @@ impl Posture {
     #[must_use]
     pub fn grounded(mut self, shape: &BodyShape) -> PlushRigPose {
         let base = self.pose.y;
-        self.pose.y = base + (resting_height(shape, &self.pose) - base) * self.sink;
+        if self.sink != 0.0 {
+            self.pose.y = base + (resting_height(shape, &self.pose) - base) * self.sink;
+        }
         let [l, r] = self.ankles;
         let (leg, knee, ankle) = legs(shape, &self.pose, l, -1.0, self.pose.knee_l);
         (self.pose.leg_l, self.pose.knee_l, self.pose.ankle_l) = (leg, knee, ankle);

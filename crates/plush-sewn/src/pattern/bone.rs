@@ -31,6 +31,11 @@ impl Bone {
         Self::Tip,
     ];
 
+    #[expect(clippy::as_conversions, reason = "its number is its place in `ALL`")]
+    pub(crate) const fn place(self) -> usize {
+        self as usize
+    }
+
     /// Whether the bone has a left and a right one.
     #[must_use]
     pub const fn paired(self) -> bool {

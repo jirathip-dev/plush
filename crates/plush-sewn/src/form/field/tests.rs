@@ -18,7 +18,7 @@ fn field(pieces: &[Piece]) -> Field {
     let on = |bone| (bone, Mat4::from_translation(Vec3::Y * 0.1));
     Field {
         parts: parts(&solids),
-        solids,
+        solids: Solids::new(solids),
         frames: Bone::ALL.map(on).to_vec(),
         unit: 1.0,
     }
@@ -124,12 +124,12 @@ fn a_whole_pattern_gives_each_sound_piece_on_its_bone_and_its_own_scale() {
     let pattern = pattern.with([broken]);
     let rest = Frames::rest(&pattern);
     let whole = Field::new(&pattern, &rest);
-    assert_eq!(whole.solids.len(), pattern.pieces.len() - 1);
+    assert_eq!(whole.solids.all.len(), pattern.pieces.len() - 1);
     assert!(Bone::ALL.iter().all(|bone| {
         let own = rest.bone(*bone, true);
         whole.frame(*bone) == own && *bone != Bone::Fore || own != Mat4::IDENTITY
     }));
-    assert!(whole.solids.iter().all(|solid| {
+    assert!(whole.solids.all.iter().all(|solid| {
         let world = rest.bone(solid.piece.bone, true) * placed(&solid.piece);
         solid.into.abs_diff_eq(world.inverse(), 1e-6)
     }));
@@ -156,6 +156,7 @@ fn a_stout_field_grows_what_is_thin_and_fills_its_hollows() {
     let stout = own.stout(0.05);
     let bones: Vec<(Bone, bool)> = stout
         .solids
+        .all
         .iter()
         .map(|solid| (solid.piece.bone, solid.hollow()))
         .collect();

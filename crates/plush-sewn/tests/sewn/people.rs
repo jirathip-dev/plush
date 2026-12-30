@@ -2,6 +2,8 @@ use loom_render::Vec3;
 use plush_sewn::pattern::{Bone, Hair, Piece};
 use plush_sewn::{Fabric, Pattern, Sewn, dye};
 
+use crate::baked;
+
 pub const HEAD: Vec3 = Vec3::new(0.60, 0.56, 0.55);
 
 pub fn person(hair: Hair) -> Pattern {
@@ -28,7 +30,7 @@ fn hair_covers_the_crown_and_leaves_the_face_free() {
         Hair::bob(plain()),
         Hair::swept(plain()),
     ] {
-        let toy = Sewn::new(&person(hair));
+        let toy = baked::bare(&person(hair));
         for near in [true, false] {
             let hair = hair_of(&toy, near);
             let eye = toy.eye_height();
@@ -44,7 +46,7 @@ fn hair_covers_the_crown_and_leaves_the_face_free() {
 #[test]
 fn a_bun_and_a_tail_stand_out_behind() {
     let back = |hair: Hair| {
-        let toy = Sewn::new(&person(hair));
+        let toy = baked::bare(&person(hair));
         hair_of(&toy, true).iter().fold(0.0_f32, |z, p| z.min(p.z))
     };
     let own = back(Hair::swept(plain()));
@@ -65,7 +67,7 @@ fn broken_hair_is_still_finite() {
         part: [f32::NAN, f32::NEG_INFINITY],
         ..Hair::short(plain()).with([lost])
     };
-    let toy = Sewn::new(&person(hair));
+    let toy = baked::bare(&person(hair));
     let all = toy.meshes(true).iter().flat_map(|mesh| &mesh.vertices);
     assert!(all.into_iter().all(|v| Vec3::from(v.at).is_finite()));
 }

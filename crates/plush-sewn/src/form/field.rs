@@ -1,3 +1,5 @@
+mod kept;
+
 use loom_render::{Mat4, Vec3};
 
 use crate::count::{float, noise};
@@ -5,12 +7,14 @@ use crate::doll::Lathed;
 use crate::form::joints::Frames;
 use crate::form::solid::{Solid, ellipsoid, placed};
 use crate::pattern::{Area, Bone, Pattern, Piece};
+pub(crate) use kept::Kept;
+use kept::Solids;
 
 const FAR: f32 = 1e3;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Field {
-    solids: Vec<Solid>,
+    solids: Solids,
     parts: Vec<(Bone, Vec<Solid>)>,
     frames: Vec<(Bone, Mat4)>,
     pub(crate) unit: f32,
@@ -28,12 +32,7 @@ pub(crate) fn gathered<'a>(
     more: f32,
 ) -> f32 {
     solids.fold(d, |d, solid| {
-        let soft = solid.piece.blend + more;
-        if solid.piece.hollow {
-            -solid.met(-d, p, soft)
-        } else {
-            solid.met(d, p, soft)
-        }
+        solid.joined_to(d, p, solid.piece.blend + more)
     })
 }
 
@@ -60,38 +59,44 @@ impl Field {
         let solids: Vec<Solid> = sound.map(solid).collect();
         Self {
             parts: parts(&solids),
-            solids,
+            solids: Solids::new(solids),
             frames: Bone::ALL.map(|bone| (bone, rest.bone(bone, true))).to_vec(),
             unit: unit(pattern, rest),
         }
     }
 
     pub(crate) fn stout(&self, least: f32) -> Self {
-        let stouter = self.solids.iter().map(|solid| solid.stouter(least));
+        let stouter = self.solids.all.iter().map(|solid| solid.stouter(least));
         let mut solids: Vec<Solid> = stouter.collect();
-        let both = self.solids.iter().zip(&solids);
+        let both = self.solids.all.iter().zip(&solids);
         let grown = both.filter(|(was, now)| was.piece != now.piece);
         let grown: Vec<Bone> = grown.map(|(was, _)| was.piece.bone).collect();
         solids.retain(|Solid { piece, .. }| !(piece.hollow && grown.contains(&piece.bone)));
         Self {
             parts: parts(&solids),
-            solids,
+            solids: Solids::new(solids),
             frames: self.frames.clone(),
             unit: self.unit,
         }
     }
 
     pub(crate) fn some(&self, p: Vec3, more: f32, keep: impl Fn(&Piece) -> bool) -> f32 {
-        let kept = self.solids.iter().filter(|solid| keep(&solid.piece));
+        let kept = self.solids.all.iter().filter(|solid| keep(&solid.piece));
         gathered(FAR, kept, p, more)
     }
 
     pub(crate) fn distance(&self, p: Vec3) -> f32 {
-        self.some(p, 0.0, |piece| !piece.loose)
+        self.sewn(p, 0.0, Kept::body)
+    }
+    pub(crate) fn sewn(&self, p: Vec3, more: f32, pick: impl Fn(&Kept) -> u64) -> f32 {
+        self.solids.met(FAR, p, |blend| blend + more, pick)
+    }
+    pub(crate) fn off(&self, p: Vec3, pick: impl Fn(&Kept) -> u64) -> f32 {
+        self.solids.met(FAR, p, |_| 0.0, pick)
     }
 
     pub(crate) fn from(&self, p: Vec3, keep: impl Fn(&Piece) -> bool) -> f32 {
-        let kept = self.solids.iter().filter(|solid| keep(&solid.piece));
+        let kept = self.solids.all.iter().filter(|solid| keep(&solid.piece));
         kept.filter(|solid| !solid.piece.hollow)
             .fold(FAR, |d, solid| solid.met(d, p, 0.0))
     }
@@ -103,8 +108,8 @@ impl Field {
     }
 
     pub(crate) fn seam(&self, p: Vec3, own: impl Fn(Bone) -> bool) -> f32 {
-        let here = self.from(p, |piece| own(piece.bone));
-        here - self.from(p, |piece| !own(piece.bone))
+        let here = self.off(p, |kept| kept.solid(kept.that(&own)));
+        here - self.off(p, |kept| kept.solid(!kept.that(&own)))
     }
 
     pub(crate) fn frame(&self, bone: Bone) -> Mat4 {
@@ -119,7 +124,7 @@ impl Field {
     pub(crate) fn bounds_of(&self, keep: impl Fn(&Piece) -> bool) -> [Vec3; 2] {
         let start = [Vec3::splat(FAR), Vec3::splat(-FAR)];
         let whole = |solid: &&Solid| !solid.piece.hollow && keep(&solid.piece);
-        let solid = self.solids.iter().filter(whole);
+        let solid = self.solids.all.iter().filter(whole);
         let [low, high] = solid.fold(start, |[low, high], solid| {
             let [a, b] = solid.around();
             [low.min(a), high.max(b)]
@@ -132,7 +137,7 @@ impl Field {
     }
 
     pub(crate) fn top(&self) -> f32 {
-        let whole = self.solids.iter().filter(|solid| !solid.piece.hollow);
+        let whole = self.solids.all.iter().filter(|solid| !solid.piece.hollow);
         let high = |solid: &Solid| {
             if solid.piece.loose {
                 Lathed::new(&solid.piece, &solid.world, self.unit).along(Vec3::Y)

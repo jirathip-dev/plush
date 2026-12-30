@@ -19,7 +19,7 @@ fn body() -> Field {
     let on = |bone| (bone, Mat4::from_translation(Vec3::new(0.2, 0.1, 0.0)));
     Field {
         parts: parts(&solids),
-        solids,
+        solids: Solids::new(solids),
         frames: Bone::ALL.map(on).to_vec(),
         unit: 2.0,
     }

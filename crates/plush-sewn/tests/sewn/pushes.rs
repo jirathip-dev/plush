@@ -3,9 +3,11 @@ use plush_sewn::toy::{Stride, worn};
 use plush_sewn::{Marks, Outfit, Place, Sewn};
 use plushspec::{PlushRigPose, SoftFrame, SoftMark, SoftMotion};
 
+use super::dents::beside;
 use super::follows::filmed;
 use super::pressed::{Press, SECONDS, film, named};
 use super::{idle, needed, plain};
+use crate::baked;
 use crate::toys;
 
 pub const PRESS: Press = Press {
@@ -80,8 +82,8 @@ impl Left {
 
 #[test]
 fn skin_gives_way_to_what_a_simulation_presses_on_it_and_comes_back() {
-    for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+    beside(toys::all(), |(name, pattern)| {
+        let toy = baked::bare(&pattern);
         let surface = toy.surface(true);
         for place in [Place::Belly, Place::RightCheek, Place::LeftSole] {
             if surface.named(place).is_none() {
@@ -93,7 +95,7 @@ fn skin_gives_way_to_what_a_simulation_presses_on_it_and_comes_back() {
             assert!(is < was * 0.45, "{name} {place:?}: {is} of {was} in it");
             assert!(last < 0.003, "{name} {place:?}: {last} left at the end");
         }
-    }
+    });
 }
 
 #[test]
@@ -102,7 +104,7 @@ fn skin_gives_way_to_a_thin_ball_and_a_wide_one_to_a_jab_and_to_one_that_stays()
     let jab: Way = |t| if (0.2..0.3).contains(&t) { 1.0 } else { -1.0 };
     let stays: Way = |t| (t * 4.0 - 1.0).min(1.0);
     let slow: Way = once;
-    let toy = Sewn::new(&toys::all().remove(1).1);
+    let toy = baked::bare(&toys::all().remove(1).1);
     for (kind, ball, deep, way, comes_back) in [
         ("thin", 0.03, 0.025, slow, true),
         ("wide", 0.11, 0.045, slow, true),
@@ -134,8 +136,8 @@ fn skin_gives_way_to_a_thin_ball_and_a_wide_one_to_a_jab_and_to_one_that_stays()
 
 #[test]
 fn a_toy_that_acts_and_meets_nothing_is_saved_with_no_dent_however_fast() {
-    for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+    beside(toys::all(), |(name, pattern)| {
+        let toy = baked::bare(&pattern);
         let stride = Stride::of(&pattern);
         let acts: [(&str, &dyn Fn(f32) -> PlushRigPose); 3] = [
             ("runs", &|t| {
@@ -157,12 +159,12 @@ fn a_toy_that_acts_and_meets_nothing_is_saved_with_no_dent_however_fast() {
                 assert!(frame.is_still(), "{name} {act}: {}", furthest(frame));
             }
         }
-    }
+    });
 }
 
 #[test]
 fn a_dent_goes_along_with_a_toy_that_acts() {
-    let toy = Sewn::dressed(&toys::all().remove(1).1, &Outfit::default());
+    let toy = baked::dressed(&toys::all().remove(1).1, &Outfit::default());
     let turning = |t: f32| PlushRigPose {
         view: t * 90.0,
         lean: 6.0 * (t * 9.0).sin(),
@@ -190,7 +192,7 @@ fn a_dent_goes_along_with_a_toy_that_acts() {
 
 #[test]
 fn fibres_flatten_under_a_press_and_rise_again_slowly() {
-    let toy = Sewn::new(&toys::all().remove(0).1);
+    let toy = baked::bare(&toys::all().remove(0).1);
     let press = Press {
         place: Place::Belly,
         ..PRESS
@@ -224,7 +226,7 @@ fn fibres_flatten_under_a_press_and_rise_again_slowly() {
 
 #[test]
 fn marks_reach_every_figure_of_a_toy_and_any_other_that_grows_fibres() {
-    let toy = Sewn::new(&toys::all().remove(0).1);
+    let toy = baked::bare(&toys::all().remove(0).1);
     let wet = SoftMark {
         at: [0.0, 0.7, 0.4],
         radius: 0.2,

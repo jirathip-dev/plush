@@ -1,16 +1,17 @@
 use loom_render::Vec3;
 use plush_sewn::toy::{Stride, seated};
-use plush_sewn::{Fabric, Garment, Outfit, Prop, Sewn};
+use plush_sewn::{Fabric, Garment, Outfit, Prop};
 
 use super::solid::Solid;
 use super::{idle, plain};
+use crate::baked;
 use crate::toys;
 
 #[test]
 fn a_long_robe_lies_over_the_legs_and_on_the_floor_of_a_seated_toy() {
     let robe = Garment::robe(Fabric::METAL.dyed([0.5; 3]));
     for (name, pattern) in toys::all() {
-        let toy = Sewn::dressed(&pattern, &Outfit::default().with(robe));
+        let toy = baked::dressed(&pattern, &Outfit::default().with(robe));
         let palette = toy.palette(&seated(&pattern.shape(), &idle(), 0.0), &plain());
         let rest = Solid::of(toy.meshes(true), |fabric| fabric != Fabric::METAL);
         let body = rest.posed(&palette);
@@ -43,7 +44,7 @@ fn nothing_worn_on_the_head_hides_the_eyes() {
             ),
         ];
         for (wears, outfit) in worn {
-            let toy = Sewn::dressed(&pattern, &outfit);
+            let toy = baked::dressed(&pattern, &outfit);
             let over = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::METAL);
             let eyes = Solid::of(toy.meshes(true), |fabric| fabric == Fabric::GLOSS);
             let front = |p: &&Vec3| p.x.abs() > 0.03 && (p.y - toy.eye_height()).abs() < 0.02;
@@ -62,7 +63,7 @@ fn a_far_toy_keeps_its_patches_and_its_shield_in_their_own_colours() {
     let (red, white) = ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
     let shield = Prop::kite_shield(Fabric::CLOTH.dyed(red), Fabric::CLOTH.dyed(white));
     for (name, pattern) in toys::all() {
-        let toy = Sewn::dressed(&pattern, &Outfit::default().bearing(shield));
+        let toy = baked::dressed(&pattern, &Outfit::default().bearing(shield));
         let vertices = || toy.meshes(false).iter().flat_map(|mesh| &mesh.vertices);
         for (part, own) in [("face", [255, 0, 0]), ("cross", [0, 0, 255])] {
             let count = vertices().filter(|v| v.colour.starts_with(&own)).count();
@@ -75,7 +76,7 @@ fn a_far_toy_keeps_its_patches_and_its_shield_in_their_own_colours() {
 fn a_far_pose_moves_a_dressed_toy_as_the_near_one_does() {
     let robe = Garment::robe(Fabric::METAL.dyed([0.5; 3]));
     for (name, pattern) in toys::all() {
-        let toy = Sewn::dressed(&pattern, &Outfit::default().with(robe));
+        let toy = baked::dressed(&pattern, &Outfit::default().with(robe));
         let own = Solid::of(toy.meshes(false), |_| true);
         let stride = Stride::of(&pattern);
         for pose in [idle(), stride.pose(&idle(), stride.step * 0.7, 1.0)] {

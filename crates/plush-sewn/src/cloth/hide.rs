@@ -3,7 +3,6 @@ use loom_render::Vec3;
 use super::cut::{Garment, Past, TUCK};
 use crate::form::field::slope;
 use crate::form::tape::Fit;
-use crate::pattern::Piece;
 
 const SHUT: f32 = 0.010;
 const SLANT: f32 = 0.5;
@@ -95,8 +94,8 @@ impl Garment {
     }
 
     pub(super) fn off(&self, fit: &Fit, p: Vec3) -> f32 {
-        let off = |piece: &Piece| !self.worn_on(piece) && !piece.loose;
-        fit.field.from(p, |piece| self.worn_on(piece)) - fit.field.from(p, off)
+        let own = fit.field.off(p, |kept| kept.whole(self.cut.on));
+        own - fit.field.off(p, |kept| kept.others(self.cut.on))
     }
 
     pub(super) fn under(&self, fit: &Fit, p: Vec3) -> bool {

@@ -7,12 +7,13 @@ use plush_sewn::{Fabric, Garment, Outfit, Pattern, Prop, Sewn, Stuff};
 use super::dents::beside;
 use super::solid::{Solid, away};
 use super::{faced, idle, plain, slim};
+use crate::baked;
 use crate::{outfits, toys};
 
 #[test]
 fn every_body_is_one_closed_surface_close_by_and_far_away() {
     for (name, pattern) in toys::all().into_iter().chain(slim::builds()) {
-        let toy = Sewn::new(&pattern);
+        let toy = baked::bare(&pattern);
         let rig = pattern.rig;
         let elbow = rig.shoulder[0] + rig.upper_arm;
         let bodies = [true, false].map(|near| {
@@ -38,8 +39,8 @@ fn every_body_is_one_closed_surface_close_by_and_far_away() {
 
 #[test]
 fn nothing_floats_off_a_body_or_its_face() {
-    for (name, pattern) in toys::all() {
-        let toy = Sewn::new(&pattern);
+    beside(toys::all(), |(name, pattern)| {
+        let toy = baked::bare(&pattern);
         let looks = [Expression::Neutral, Expression::Happy, Expression::Strain];
         let mut poses = vec![idle(), seated(&pattern.shape(), &idle(), 0.0)];
         poses.push(plush_loom::portrait_pose(Expression::Focused));
@@ -69,7 +70,7 @@ fn nothing_floats_off_a_body_or_its_face() {
                 );
             }
         }
-    }
+    });
 }
 
 #[test]
@@ -85,9 +86,9 @@ fn the_same_input_gives_the_same_bytes() {
 
 #[test]
 fn a_dressed_toy_keeps_within_its_budget() {
-    for (name, pattern) in toys::all() {
+    beside(toys::all(), |(name, pattern)| {
         for (wears, outfit) in outfits::all() {
-            let toy = Sewn::dressed(&pattern, &outfit);
+            let toy = baked::dressed(&pattern, &outfit);
             let count = |near| {
                 let meshes = toy.meshes(near).iter();
                 meshes.map(plush_sewn::SewnMesh::triangles).sum::<usize>()
@@ -99,7 +100,7 @@ fn a_dressed_toy_keeps_within_its_budget() {
             let most = toy.palette(&idle(), &plain()).len();
             assert!(most <= 256, "{name} {wears}: {most} joints");
         }
-    }
+    });
 }
 
 pub fn everything(torn: f32) -> Outfit {
@@ -149,7 +150,7 @@ fn a_toy_wearing_and_holding_everything_keeps_within_its_budget() {
         toys::all().into_iter().chain([("small", small())]),
         |(name, pattern)| {
             for torn in [0.0, 1.0] {
-                let toy = Sewn::dressed(&pattern, &everything(torn));
+                let toy = baked::dressed(&pattern, &everything(torn));
                 let meshes = toy.meshes(true).iter();
                 let count: usize = meshes.map(plush_sewn::SewnMesh::triangles).sum();
                 assert!(count <= 25_000, "{name} torn {torn}: {count}");

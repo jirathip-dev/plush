@@ -13,17 +13,14 @@ pub(crate) fn float(count: usize) -> f32 {
     f32::from(u16::try_from(count).unwrap_or(u16::MAX))
 }
 
+#[expect(
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "it stops at the ends of its range, and what is not a number is 0"
+)]
 pub(crate) fn whole(value: f32, most: usize) -> usize {
-    let (mut low, mut high) = (0, most.min(usize::from(u16::MAX)));
-    while low < high {
-        let mid = (low + high).div_ceil(2);
-        if float(mid) <= value {
-            low = mid;
-        } else {
-            high = mid - 1;
-        }
-    }
-    low
+    usize::from(value as u16).min(most)
 }
 
 pub(crate) fn step(from: f32, to: f32, x: f32) -> f32 {

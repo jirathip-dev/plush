@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 pub struct SoftField {
     grain: f32,
     places: BTreeMap<[i32; 3], [f32; 3]>,
+    ends: [[i32; 2]; 3],
 }
 
 #[expect(
@@ -56,9 +57,17 @@ impl SoftField {
         let own = moved
             .iter()
             .filter(|own| sound && own.by.iter().any(|by| *by != 0.0));
+        let mut ends = [[i32::MAX, i32::MIN]; 3];
+        let places = own.map(|own| {
+            for ([low, high], on) in ends.iter_mut().zip(own.on) {
+                (*low, *high) = ((*low).min(on), (*high).max(on));
+            }
+            (own.on, own.by)
+        });
         Self {
             grain,
-            places: own.map(|own| (own.on, own.by)).collect(),
+            places: places.collect(),
+            ends,
         }
     }
 
@@ -68,7 +77,11 @@ impl SoftField {
     }
 
     fn around(&self, p: [f32; 3]) -> impl Iterator<Item = (f64, [f32; 3])> {
-        let [x, y, z] = p.map(|x| SoftPlace::beside(x, self.grain).into_iter().flatten());
+        let ([x, y, z], [wide, high, deep]) = (p, self.ends);
+        let [x, y, z] = [(x, wide), (y, high), (z, deep)].map(|(x, [low, high])| {
+            let beside = SoftPlace::beside(x, self.grain).into_iter().flatten();
+            beside.filter(move |(on, _)| (low..=high).contains(on))
+        });
         z.flat_map(move |(k, c)| {
             let x = x.clone();
             y.clone().flat_map(move |(j, b)| {

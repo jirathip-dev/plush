@@ -1,10 +1,14 @@
+use std::sync::Arc;
+
 use loom_render::{Figure, Gpu, Instance, Mat4, Skin, Vec3, Vertex};
 use plush_sewn::{Fabrics, Follower, Outfit, Place, Sewn};
 use plushspec::{SoftField, SoftFrame, SoftMotion, SoftPlace};
 
+use super::dents::beside;
+use super::near::{Went, nearest_of_sorted};
 use super::pressed::{SECONDS, named};
 use super::{idle, needed, plain};
-use crate::{outfits, toys};
+use crate::{baked, outfits, toys};
 
 type Own<'a> = (&'a Vertex, &'a Skin, u32);
 
@@ -66,12 +70,12 @@ fn both(toy: &Sewn, motion: &SoftMotion, near: bool) -> [Vec<Vertex>; 2] {
 }
 
 /// Every test toy, bare and in an outfit.
-pub fn cast() -> impl Iterator<Item = (String, Sewn)> {
+pub fn cast() -> impl Iterator<Item = (String, Arc<Sewn>)> {
     let outfits = outfits::all().into_iter().cycle();
     let dressed = toys::all().into_iter().zip(outfits);
     dressed.flat_map(|((name, pattern), (wears, outfit))| {
-        let bare = Sewn::dressed(&pattern, &Outfit::default());
-        let worn = Sewn::dressed(&pattern, &outfit);
+        let bare = baked::dressed(&pattern, &Outfit::default());
+        let worn = baked::dressed(&pattern, &outfit);
         [
             (name.to_owned(), bare),
             (format!("{name} in {wears}"), worn),
@@ -119,7 +123,7 @@ fn with_no_pressure_a_toy_is_exactly_as_it_is_today() {
 
 #[test]
 fn skin_follows_the_soft_shape_under_it_and_the_rest_stays() {
-    for (name, toy) in cast() {
+    beside(cast(), |(name, toy)| {
         let (at, out) = named(&toy, Place::Belly);
         let motion = dented(at, out, 0.2 * toy.height(), 0.05 * toy.height());
         let calm = SoftFrame::default();
@@ -152,7 +156,7 @@ fn skin_follows_the_soft_shape_under_it_and_the_rest_stays() {
             }
             assert!(told > 3 && still > 400, "{name}: {told} and {still}");
         }
-    }
+    });
 }
 
 #[test]
@@ -164,8 +168,9 @@ fn a_dented_skin_faces_the_way_that_its_triangles_do() {
         let mut first = 0;
         let (mut off, mut seen) = (0.0, 0.0);
         for mesh in toy.meshes(true) {
-            let own = after.get(first..first + mesh.vertices.len());
-            let own = own.unwrap_or_default();
+            let own = after
+                .get(first..first + mesh.vertices.len())
+                .unwrap_or_default();
             first += mesh.vertices.len();
             let (tris, _) = mesh.indices.as_chunks::<3>();
             for tri in tris {
@@ -190,23 +195,6 @@ fn a_dented_skin_faces_the_way_that_its_triangles_do() {
         }
         assert!(seen <= 0.0 || off / seen > 0.95, "{name}: {}", off / seen);
     }
-}
-
-type Went = ((u32, Skin), Vec3, Vec3);
-
-fn nearest_of_sorted(skin: &[&Went], (_, was, is): &Went) -> Option<(f32, f32)> {
-    let (left, right) = skin.split_at(skin.partition_point(|own| own.1.x < was.x));
-    let mut best: Option<(f32, f32)> = None;
-    let mut look = |(_, a, to): &Went| {
-        let ends = best.is_some_and(|(off, _)| (a.x - was.x).abs() > off);
-        if !ends && best.is_none_or(|(off, _)| a.distance(*was) < off) {
-            best = Some((a.distance(*was), to.distance(*is)));
-        }
-        !ends
-    };
-    let _ = left.iter().rev().all(|own| look(own));
-    let _ = right.iter().all(|own| look(own));
-    best
 }
 
 fn strained(toy: &Sewn, [before, after]: &[Vec<Vertex>; 2], stirred: &mut usize) -> [f32; 2] {
@@ -242,12 +230,11 @@ fn strained(toy: &Sewn, [before, after]: &[Vec<Vertex>; 2], stirred: &mut usize)
 
 #[test]
 fn eyes_noses_and_buttons_stay_stiff_and_stay_on() {
-    let mut stirred = 0;
-    for (name, toy) in cast() {
+    let told = beside(cast(), |(name, toy)| {
+        let mut stirred = 0;
         let eye = Vec3::Y * toy.eye_height();
-        let places = [Place::Nose, Place::Belly, Place::LeftCheek];
         let surface = toy.surface(true);
-        for place in places {
+        for place in [Place::Nose, Place::Belly, Place::LeftCheek] {
             if surface.named(place).is_none() {
                 continue;
             }
@@ -256,18 +243,22 @@ fn eyes_noses_and_buttons_stay_stiff_and_stay_on() {
                 let at = at.lerp(eye.with_x(at.x).with_z(at.z), side);
                 let motion = dented(at, out, wide * toy.height(), 0.035 * toy.height());
                 let [bent, left] = strained(&toy, &both(&toy, &motion, true), &mut stirred);
-                let unit = toy.height();
-                assert!(bent < 1e-4 * unit, "{name} {place:?}: bent by {bent}");
-                assert!(left < 0.006 * unit, "{name} {place:?}: {left} off");
+                assert!(
+                    bent < 1e-4 * toy.height(),
+                    "{name} {place:?}: bent by {bent}"
+                );
+                assert!(left < 0.006 * toy.height(), "{name} {place:?}: {left} off");
             }
         }
-    }
+        stirred
+    });
+    let stirred: usize = told.into_iter().sum();
     assert!(stirred > 60, "only {stirred} parts moved");
 }
 
 #[test]
 fn a_frame_is_read_alone_and_in_any_order() {
-    let toy = Sewn::new(&toys::all().remove(1).1);
+    let toy = baked::bare(&toys::all().remove(1).1);
     let mut motion = SoftMotion {
         frames: Vec::new(),
         ..dented(Vec3::ZERO, Vec3::Z, 0.2, 0.05)

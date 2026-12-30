@@ -1,9 +1,10 @@
 use loom_render::{Mat4, Touchable, Vec3};
 use plush_sewn::pattern::{Bone, Build, Piece, Snout};
-use plush_sewn::{Fabric, Garment, Outfit, Place, Probe, Sewn, Surface};
+use plush_sewn::{Fabric, Garment, Outfit, Place, Probe, Surface};
 
 use super::places::{at_rest, plush};
 use super::{idle, plain};
+use crate::baked;
 
 #[test]
 fn a_host_names_its_own_patch_on_a_shoe_and_on_a_sewn_on_piece() {
@@ -14,7 +15,7 @@ fn a_host_names_its_own_patch_on_a_shoe_and_on_a_sewn_on_piece() {
         pattern
             .with([Piece::ball(Bone::Hips, button, Vec3::splat(0.08))
                 .loose(Fabric::TIN.dyed([0.2; 3]))]);
-    let toy = Sewn::dressed(&pattern, &Outfit::default().with(Garment::boots(felt)));
+    let toy = baked::dressed(&pattern, &Outfit::default().with(Garment::boots(felt)));
     let toe = Probe::new(Bone::Foot, Vec3::ZERO, Vec3::Z);
     for near in [true, false] {
         let surface = toy.surface(near);
