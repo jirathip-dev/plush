@@ -1,15 +1,15 @@
 use super::walk_grounds::{Counting, DT, SPOT, TURN_FROM, TURN_TO, grounds, to, turned, walked};
-use super::{Checked, assert_close, load_neutral_plush, walk_fixture};
-use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose, sample_gait};
+use super::{Checked, Figure, assert_close, walk_fixture};
+use plushspec::walk::{Feet, Level, Stance, Walk};
+use plushspec::{PlushRigPose, sample_gait};
 use std::cell::Cell;
 
 #[test]
 fn walks_match_the_fixture() -> Checked {
     let fixture = walk_fixture::read()?;
     assert_eq!(fixture.schema_version, 2);
-    assert_eq!(fixture.plush, "neutral-plush.plush.json");
-    let plush = load_neutral_plush()?;
+    assert_eq!(fixture.figure, "neutral-figure.json");
+    let figure = Figure::neutral()?;
     assert_eq!((fixture.dt, fixture.towards), (DT, SPOT));
     let turn = &fixture.turn;
     assert_eq!((turn.heading, turn.towards), (TURN_FROM, TURN_TO));
@@ -19,18 +19,18 @@ fn walks_match_the_fixture() -> Checked {
         assert_eq!(walks.keys().collect::<Vec<_>>(), names);
     }
     for (name, ground) in grounds() {
-        let straight = walked(&plush, ground, fixture.steps);
+        let straight = walked(&figure, ground, fixture.steps);
         let want = fixture.walks.get(name).ok_or(name)?;
         fixture.assert_matches(name, &straight, want)?;
-        let turned = turned(&plush, ground, turn.steps);
+        let turned = turned(&figure, ground, turn.steps);
         let want = turn.walks.get(name).ok_or(name)?;
         fixture.assert_matches(&format!("{name}, turning"), &turned, want)?;
     }
     Ok(())
 }
 
-fn ankles(plush: &Plush, stance: &Stance) -> [[f32; 3]; 2] {
-    let sk = plush.skeleton(&stance.pose, [0.0, 0.0]);
+fn ankles(figure: &Figure, stance: &Stance) -> [[f32; 3]; 2] {
+    let sk = figure.rig.skeleton(&stance.pose, 0.0, 0.0);
     sk.shoe.map(|shoe| stance.place.world.then(&shoe).origin)
 }
 
@@ -42,18 +42,19 @@ fn planted(stance: &Stance) -> [bool; 2] {
 
 #[test]
 fn planted_feet_stay_put_on_the_ground_they_land_on() -> Checked {
-    let plush = load_neutral_plush()?;
-    let rig = &plush.spec().rig;
-    let rest = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
+    let figure = Figure::neutral()?;
+    let rest = figure.ankle();
     for (name, ground) in grounds() {
-        let stances = walked(&plush, ground, 300);
+        let stances = walked(&figure, ground, 300);
         let mut landings = 0;
         for pair in stances.windows(2) {
             let [before, now] = pair else { continue };
             let held = planted(before).into_iter().zip(planted(now));
-            for ((was, is), (from, to)) in
-                held.zip(ankles(&plush, before).into_iter().zip(ankles(&plush, now)))
-            {
+            for ((was, is), (from, to)) in held.zip(
+                ankles(&figure, before)
+                    .into_iter()
+                    .zip(ankles(&figure, now)),
+            ) {
                 if !is {
                     continue;
                 }
@@ -75,12 +76,12 @@ fn planted_feet_stay_put_on_the_ground_they_land_on() -> Checked {
 }
 
 #[test]
-fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Checked {
-    let plush = load_neutral_plush()?;
-    let gait = plush.spec().gait;
+fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_2() -> Checked {
+    let figure = Figure::neutral()?;
+    let gait = figure.gait;
     let pose = PlushRigPose::default();
     let walk = to([0.0, 50.0], &pose);
-    let mut walker = Walker::new(&plush, [0.0, 0.0], 0.0);
+    let mut walker = figure.walker([0.0, 0.0], 0.0);
     let mut checked = 0;
     for _ in 0..240 {
         let stance = walker.step(DT, &walk, &Level(0.0));
@@ -105,7 +106,7 @@ fn on_a_level_floor_at_full_pace_the_walk_is_the_gait_of_math_5() -> Checked {
 
 #[test]
 fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Checked {
-    let plush = load_neutral_plush()?;
+    let figure = Figure::neutral()?;
     let sit = PlushRigPose {
         y: -0.25,
         ..PlushRigPose::default()
@@ -120,7 +121,7 @@ fn it_arrives_and_asks_the_ground_at_most_three_times_a_step() -> Checked {
                 feet,
                 ..to(SPOT, &sit)
             };
-            let mut walker = Walker::new(&plush, [0.0, 0.0], 0.0);
+            let mut walker = figure.walker([0.0, 0.0], 0.0);
             let mut last = None;
             for _ in 0..600 {
                 counting.asked.set(0);

@@ -1,7 +1,7 @@
 use super::frame::{DEGREES, Frame, euler, rx, ry, rz};
 use super::pose::PlushRigPose;
 use super::{PlushRigMark, PlushRigSpec};
-use crate::body::math::{V3, mul, normalize, scale};
+use crate::math::{V3, mul, normalize, scale};
 use std::collections::BTreeMap;
 
 /// A posed skeleton in the plush's own space (BODY.md §1); sided arrays are `[L, R]`.

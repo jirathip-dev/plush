@@ -1,8 +1,9 @@
 # Sewn toys
 
 `plush_sewn` makes a character as one stuffed toy: a closed skin sewn from rounded pieces, in real toy
-fabrics, with a stitched face and clothes cut from its own surface. It stands beside the part-based figure
-(`articulate`), and every pose, gesture, reaction, talk, portrait and socket of `plush_loom` works on both.
+fabrics, with a stitched face and clothes cut from its own surface. A pattern is the one way to describe a toy's body.
+`articulate` in `plush_loom` only places loose parts on a posed rig, with no skin; every pose, gesture, reaction, talk,
+portrait and socket of `plush_loom` works on both.
 The host owns its characters and outfits; this crate holds the tools, and neutral examples in its tests.
 
 ## A pattern, an outfit, a picture

@@ -1,5 +1,5 @@
 {
-  "description": "The neutral plush walked by plushspec::walk::Walker from (0, 0), heading 0, towards (0.4, 1.5) in the stand pose with its feet placed, one step of dt seconds at a time; every tenth step's stance. `turn` holds the same for a walk that has to turn sharply: its own heading, spot and step count. Each ground is a formula the test writes out.",
+  "description": "The neutral figure walked by plushspec::walk::Walker from (0, 0), heading 0, towards (0.4, 1.5) in the stand pose with its feet placed, one step of dt seconds at a time; every tenth step's stance. `turn` holds the same for a walk that has to turn sharply: its own heading, spot and step count. Each ground is a formula the test writes out.",
   "dt": 0.01666666753590107,
   "every": 10,
   "grounds": {
@@ -8,7 +8,7 @@
     "ramp": "height 0.05 x + 0.12 z, slope (0.05, 0.12)"
   },
   "ik_angle_tolerance": 0.005,
-  "plush": "neutral-plush.plush.json",
+  "figure": "neutral-figure.json",
   "schema_version": 2,
   "steps": 300,
   "tolerance": 0.00001,

@@ -1,5 +1,6 @@
+use super::Figure;
+use plushspec::PlushRigPose;
 use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose};
 use std::cell::Cell;
 
 pub(super) const DT: f32 = 1.0 / 60.0;
@@ -54,13 +55,13 @@ pub(super) fn grounds() -> [(&'static str, &'static dyn Ground); 3] {
     [("level", &Level(0.0)), ("ramp", &RAMP), ("kerb", &Kerb)]
 }
 
-pub(super) fn walked(plush: &Plush, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
-    let walker = Walker::new(plush, [0.0, 0.0], 0.0);
+pub(super) fn walked(figure: &Figure, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
+    let walker = figure.walker([0.0, 0.0], 0.0);
     stances(walker, SPOT, ground, [DT].repeat(steps))
 }
 
-pub(super) fn turned(plush: &Plush, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
-    let walker = Walker::new(plush, [0.0, 0.0], TURN_FROM);
+pub(super) fn turned(figure: &Figure, ground: &dyn Ground, steps: usize) -> Vec<Stance> {
+    let walker = figure.walker([0.0, 0.0], TURN_FROM);
     stances(walker, TURN_TO, ground, [DT].repeat(steps))
 }
 

@@ -1,7 +1,7 @@
-use super::load_neutral_plush;
+use super::Figure;
 use super::property_files::{config, fail};
 use super::walk_grounds::{Slope, to};
-use plushspec::walk::{Feet, Ground, Level, Walk, Walker};
+use plushspec::walk::{Feet, Ground, Level, Walk};
 use plushspec::{PlushGait, PlushRigPose, sample_gait};
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
@@ -76,11 +76,10 @@ fn never_sinks(
     asks: &[Ask],
     ticks: Vec<f32>,
 ) -> Result<(), TestCaseError> {
-    let plush = load_neutral_plush().map_err(fail)?;
-    let rig = &plush.spec().rig;
-    let rest = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
+    let figure = Figure::neutral().map_err(fail)?;
+    let rest = figure.ankle();
     let pose = PlushRigPose::default();
-    let mut walker = Walker::new(&plush, [0.0, 0.0], heading);
+    let mut walker = figure.walker([0.0, 0.0], heading);
     let asks = asks.iter().cycle().flat_map(|ask| [*ask; 15]);
     for ((step, dt), ask) in ticks.into_iter().enumerate().zip(asks) {
         let (towards, feet) = match ask {
@@ -97,7 +96,7 @@ fn never_sinks(
         if feet == Feet::AsPosed {
             continue;
         }
-        for shoe in plush.skeleton(&stance.pose, [0.0, 0.0]).shoe {
+        for shoe in figure.rig.skeleton(&stance.pose, 0.0, 0.0).shoe {
             let [x, y, z] = stance.place.world.then(&shoe).origin;
             let floor = ground.at(x, z).height + rest;
             prop_assert!(y >= floor - 1e-4, "step {step}: ankle {y} under {floor}");
@@ -194,16 +193,15 @@ fn bug_91_a_sharp_turn_keeps_every_foot_out_of_the_ground() -> Result<(), TestCa
 
 #[test]
 fn bug_91_a_sharp_turn_does_not_drop_the_hips_to_the_floor() -> Result<(), TestCaseError> {
-    let plush = load_neutral_plush().map_err(fail)?;
-    let rig = &plush.spec().rig;
-    let ankle = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
+    let figure = Figure::neutral().map_err(fail)?;
+    let (ankle, joint) = (figure.ankle(), figure.rig.hip_joint[1]);
     let pose = PlushRigPose::default();
     for heading in (-30_i8..=30).map(|i| 0.1 * f32::from(i)) {
         let walk = to([0.0, 0.5], &pose);
-        let mut walker = Walker::new(&plush, [0.0, 0.0], heading);
+        let mut walker = figure.walker([0.0, 0.0], heading);
         for step in 0..120 {
             let stance = walker.step(1.0 / 60.0, &walk, &Level(0.0));
-            let hip = stance.place.world.origin[1] + stance.pose.y + rig.hip_joint[1];
+            let hip = stance.place.world.origin[1] + stance.pose.y + joint;
             prop_assert!(
                 hip >= ankle + 0.09,
                 "heading {heading}, step {step}: hip at {hip}"

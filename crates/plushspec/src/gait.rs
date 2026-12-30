@@ -1,4 +1,4 @@
-use crate::body::math::UNDER_ONE;
+use crate::math::UNDER_ONE;
 use crate::types::PlushGait;
 use std::f32::consts::TAU;
 

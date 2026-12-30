@@ -2,7 +2,7 @@ use plush_loom::{Activity, Expression, FootedWalker, PoseBlender, SurfaceQuery, 
 use plushspec::PlushRigPose;
 use plushspec::walk::Ground;
 
-use crate::{Result, plush};
+use crate::{Figure, Result, figure};
 
 const DT: f32 = 1.0 / 30.0;
 
@@ -19,14 +19,14 @@ fn level(_x: f32, _z: f32) -> (f32, [f32; 2]) {
 }
 
 fn walk(ground: fn(f32, f32) -> (f32, [f32; 2])) -> Result<(Vec<[f32; 2]>, f32)> {
-    let plush = plush()?;
+    let Figure { gait, rig } = figure()?;
     let ground = SurfaceQuery::new(ground);
-    let mut walker = FootedWalker::new(&plush, [0.0, 0.0], 0.0);
+    let mut walker = FootedWalker::new(&rig, gait, [0.0, 0.0], 0.0);
     let (mut gaps, mut height) = (Vec::new(), 0.0);
     for _ in 0..120 {
         let towards = Some([0.0, 3.0]);
         let stance = walker.step(DT, towards, Activity::Walk, Expression::Neutral, &ground);
-        let skeleton = plush.skeleton(&stance.pose, [0.0; 2]);
+        let skeleton = rig.skeleton(&stance.pose, 0.0, 0.0);
         let [l, r] = skeleton.shoe.each_ref().map(|shoe| {
             let p = stance.place.world.then(shoe).origin;
             p[1] - ground.at(p[0], p[2]).height
@@ -79,7 +79,8 @@ fn blending_holds_on_bad_time_and_moves_monotonically() {
 
 #[test]
 fn a_walker_tilts_its_feet_to_the_slope_and_wears_the_expression() -> Result {
-    let mut walker = FootedWalker::new(&plush()?, [0.0; 2], 0.0);
+    let Figure { gait, rig } = figure()?;
+    let mut walker = FootedWalker::new(&rig, gait, [0.0; 2], 0.0);
     let ground = SurfaceQuery::new(|x, z| (0.2 * z + 0.05 * x, [0.05, 0.2]));
     let mut step = |activity| {
         walker.step(
@@ -105,7 +106,8 @@ fn a_walker_tilts_its_feet_to_the_slope_and_wears_the_expression() -> Result {
 #[test]
 fn a_walkers_motion_runs_on_with_time_and_holds_on_bad_time() -> Result {
     let ground = SurfaceQuery::new(level);
-    let mut walker = FootedWalker::new(&plush()?, [0.0; 2], 0.0);
+    let Figure { gait, rig } = figure()?;
+    let mut walker = FootedWalker::new(&rig, gait, [0.0; 2], 0.0);
     let mut settled = |dt| {
         walker.step(dt, None, Activity::Work, Expression::Neutral, &ground);
         walker.pose().clone()

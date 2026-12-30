@@ -1,0 +1,1 @@
+"xtask/src/*.rs" = "public to plushspec's tests, which check this repository with these readers and lists"

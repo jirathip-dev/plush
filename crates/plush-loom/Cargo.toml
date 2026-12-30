@@ -15,7 +15,6 @@ path = "tests/bench/speed.rs"
 harness = false
 
 [dependencies]
-loom-procgen = { git = "https://github.com/jirathip-dev/loom", rev = "525288a53963364251a8c4800369d4ae65503f46", version = "0.0.0" }
 loom-render = { git = "https://github.com/jirathip-dev/loom", rev = "525288a53963364251a8c4800369d4ae65503f46", version = "0.0.0" }
 plushspec = { workspace = true }
 

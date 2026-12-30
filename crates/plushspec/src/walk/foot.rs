@@ -1,5 +1,5 @@
 use super::{Ground, V3};
-use crate::body::math::lerp;
+use crate::math::lerp;
 
 const SPARE: f32 = 0.1;
 const STANCE: f32 = 2.0;

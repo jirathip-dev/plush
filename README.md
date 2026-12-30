@@ -1,45 +1,38 @@
 # plush
 
-Procedural SDF plush characters: the PlushSpec format, one Rust core, Animalese, and the `plush-loom` adapter with the `plush-sewn` toys beside it.
+Plush characters in pure Rust: one core that poses and walks a figure, Animalese, the `plush-loom` adapter, and the `plush-sewn` toys beside it.
+
+**A toy's body is described in one way: a `plush-sewn` pattern.** [`docs/sewn-toys.md`](docs/sewn-toys.md) is the guide. The older recipe files (`.plush.json`, `.outfit.json`, `.scene.json` and `.prop.json`), their reader, converter and baker were removed in #139; an app that still needs them stays on an earlier commit.
 
 ## Goals
 
-- **The PlushSpec format**: versioned recipes, outfits, poses and scenes, with the maths reference and neutral conformance fixtures.
-- **One Rust core** (`plushspec`): read, resolve, evaluate, rig, pose and gait, the only CPU reader.
-- **Animalese**: a plush's voice as notes, samples and mouth shapes.
+- **Sewn toys** (`plush-sewn`): a pattern becomes one closed skin in real toy fabrics, with fitted clothes and a stitched face.
+- **One Rust core** (`plushspec`): the rig, poses, pose libraries, gait and saved soft motion, with the maths reference and neutral conformance fixtures.
+- **Animalese**: a toy's voice as notes, samples and mouth shapes.
 - **The walker**: where a figure stands and its pose with the feet placed, on ground the host answers.
 - **Public-ready, tagged releases**: consumers pin a semver tag.
 
 ## Non-goals
 
-- No cast or real rooms: private characters and their rooms live in each app's own repository.
-- No engine or mesher: the engine meshes and draws what the core samples. The one shared adapter to it is the `plush-loom` crate (the owner's 2026-12-14 decision), and the `plush-sewn` toys may use the engine beside it (the owner's 2026-12-24 decision); the core and the other crates never depend on the engine.
+- No cast or rooms: private characters and their rooms live in each app's own repository.
+- No engine or mesher: the engine meshes and draws. The one shared adapter to it is the `plush-loom` crate (the owner's 2026-12-14 decision), and the `plush-sewn` toys may use the engine beside it (the owner's 2026-12-24 decision); the core and the other crates never depend on the engine.
 - No terrain or pathfinding: the host answers the ground, one point at a time.
-- No speech recognition or text to speech: the format carries a neutral voice hint, the app speaks.
+- No speech recognition or text to speech: the app listens and speaks.
 
 ## Layout
 
-- `spec/MATH.md` — Canonical SDF primitives, polynomial `smin`, units, axes, handedness, plush fleece lighting, and shared procedural gait math
-- `spec/BODY.md` — The body language a recipe's body is written in
-- `spec/schemas/` (also `schema/`) — JSON Schemas (Draft 2020-12) for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json`, `.motion.json` and a single primitive
-- `spec/fixtures/` (also `fixtures/`) — Neutral bipedal test plush, outfit, poses and studio scene; the `studio` sweep and a block as props, and a yard scene placing them; the old versions under `v2/` and `v1/`; `sdf-conformance-v1.json` (one spec per primitive with expected distances, `smin`, lighting with each term on and off, gait) `body-conformance-v2.json` (the blended character's and the block's expected distances at fixed points) and `walk-conformance-v2.json` (the walker's stances over a level floor, a ramp and a kerb, straight and turning sharply); `kernel-` and `rig-kernel-conformance-v1.json` and `walk-kernel-conformance-v2.json` (generic points of every formula, rig bone and walk step, worked out from the spec's text)
+- `spec/MATH.md` — Units, axes, handedness, and the shared maths of the gait and the walk
+- `spec/BODY.md` — The rig, poses, pose cycles and overlays, and the soft motion file
+- `spec/schemas/` (also `schema/`) — JSON Schemas (Draft 2020-12) for `.poses.json` and `.motion.json`
+- `spec/fixtures/` (also `fixtures/`) — The neutral figure (`neutral-figure.json`: a rig and a gait), poses and a soft motion; `gait-conformance-v1.json`, `rig-conformance-v1.json` and `walk-conformance-v2.json` (the walker's stances over a level floor, a ramp and a kerb, straight and turning sharply); `rig-kernel-conformance-v1.json` and `walk-kernel-conformance-v2.json` (generic points of every rig bone and walk step, worked out from the spec's text); `animalese-conformance-v1.json`
 - `crates/plushspec/` — Zero-unsafe Rust crate
 - `crates/plush-animalese/` — Pure-Rust procedural Animalese voice synthesis and visemes
-- `crates/plush-loom/` — The one adapter to the loom engine: bakes a plush into loom meshes, one list a pose, with crevice AO in the vertex colours, and maps its surfaces to loom materials. It also evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), holds the face controls (`face.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
-- `crates/plush-sewn/` — Toys sewn as one skin with fitted clothes, drawn by the loom engine; the host's guide is `docs/sewn-toys.md`
+- `crates/plush-loom/` — The one adapter to the loom engine, which gives a figure's parts, poses and sockets in loom's matrices. It evaluates an articulated figure on a posed rig (`articulated/`; the standard figure's proportions, parts and sockets sit apart in `articulated/standard.rs`), plays the neutral activities and expressions of the pose library (`expression.rs`), holds the face controls (`face.rs`), blends poses (`blend.rs`) and plants feet on the ground the host answers (`footing.rs`). Reactions (`reaction.rs`), conversation (`talk.rs`), timing marks (`marks.rs`), portraits (`portrait.rs`), equipment (`loadout.rs`, `gear.rs`), species (`articulated/species.rs`) and a quadruped (`articulated/quadruped.rs`) build on the same rig. The host picks the character, activity, expression, outfit and tools
+- `crates/plush-sewn/` — Toys sewn as one skin from a pattern, with fitted clothes, drawn by the loom engine; the host's guide is `docs/sewn-toys.md`
+- `xtask/` — Not published: the readers and lists that the tests check this repository with
 - `docs/architecture/plush-workspace/` — The workspace ADR and its slices
 
-Private character recipes, app-specific scenes and their props live in each private app repository and load through `Plush::read`, `SceneSpec::from_json_str` and `Prop::read`.
-
-## Sharing baked poses
-
-Use `plush_loom::BakeCache::new(plush, settings, capacity)` for a small set of recurring poses.
-Pass a resolved `Plush` or an `Arc<Plush>`. Keep a separate cache for each outfit and set of bake
-settings. `get_or_bake(&pose)` shares the CPU meshes, material names and surfaces in an `Arc`.
-The key ignores the pose label, view and squash, which do not affect baking. A miss bakes the
-whole pose before evicting the least recently used entry. Capacity is measured in poses.
-With zero capacity every call bakes afresh. The host owns GPU uploads and handles, and can keep
-using a result after eviction or `clear()`. For continuously changing motion use the articulated rig.
+Private characters, their patterns and their rooms live in each private app repository.
 
 ## Verification
 
@@ -53,7 +46,8 @@ cargo test --workspace
 `activity_pose(activity, expression, phase)` plays a cycle of `spec/fixtures/neutral-poses.poses.json` (BODY.md §2):
 change a pose there, not in Rust. A host plays its own library with `plushspec::cycle(&library, name, phase)`.
 `overlay(&pose, &walking_pose(&gait, distance, weight), Idle::sample(seconds, phase))` lays the walk's swing, breath
-and sway over any pose. `FootedWalker` joins the activities to `plushspec::walk::Walker`, which plants the feet.
+and sway over any pose. `FootedWalker::new(&rig, gait, at, heading)` joins the activities to `plushspec::walk::Walker`, which
+plants the feet of any rig.
 
 ## One-shot gestures
 
@@ -77,7 +71,7 @@ a figure is down, and hide or redraw its back layer: worn pieces do not lift the
 `plush_loom::Talk` has `Greet`, `Explain`, `Refuse`, `Agree`, `Plead`, `Laugh` and `Think`, layered over a
 standing pose with `talk.sample(&base, progress)`. `talk.face(face, progress)` blends a `Face` into the
 gesture's expression and back, and leaves its gaze and blinks to the host. Pass the face in the `Look` given to
-`BodyShape::articulate` or `Sewn::palette`. Baked figures read the pose's `eyes` label, which switches at once.
+`BodyShape::articulate` or `Sewn::palette`.
 
 A `Face` is a setting of the controls every figure shares: `gaze`, `blink`, `wide`, `squint`, `raise`, `knit`, `open` and
 `smile`. All are 0 at rest, and all but `gaze` and `open` take each side alone (`Sides`). `Expression::face()` gives a
@@ -121,6 +115,6 @@ its pieces. At weight 1 a planted paw stays where it is as the host moves the fi
 Versions are semver git tags; consumers pin a tag.
 
 - A breaking schema change bumps `schema_version` and the minor version, and ships the step from the
-  version before; readers convert older files and refuse a newer `schema_version`.
+  version before; readers refuse a `schema_version` they cannot read.
 - A fix that changes no schema or fixture value bumps the patch version.
 - `Cargo.toml`'s `version` matches the tag.

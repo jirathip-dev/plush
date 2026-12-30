@@ -38,7 +38,7 @@ pub struct PlushRigMark {
     pub radii: Option<[f32; 3]>,
 }
 
-/// A recipe's rig: the skeleton's rest offsets and its named marks (BODY.md §1).
+/// A figure's rig: the skeleton's rest offsets and its named marks (BODY.md §1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlushRigSpec {
     pub hips: [f32; 3],

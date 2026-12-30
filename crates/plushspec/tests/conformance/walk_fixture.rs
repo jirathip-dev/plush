@@ -9,7 +9,7 @@ pub(super) struct WalkFixture {
     pub(super) schema_version: u32,
     pub(super) tolerance: f32,
     pub(super) ik_angle_tolerance: f32,
-    pub(super) plush: String,
+    pub(super) figure: String,
     pub(super) dt: f32,
     pub(super) towards: [f32; 2],
     pub(super) steps: usize,

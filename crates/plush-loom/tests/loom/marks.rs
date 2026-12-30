@@ -6,7 +6,7 @@ use plush_loom::{
 use crate::articulation::still;
 use crate::gesture::ALL;
 use crate::reaction::lowest;
-use crate::{Result, plush};
+use crate::{Result, figure};
 
 fn passed(marks: &[Mark], from: f32, to: f32) -> Vec<Cue> {
     marks_crossed(marks, from, to)
@@ -79,7 +79,7 @@ fn reaction_marks_sit_where_the_body_and_the_feet_touch_down() {
 
 #[test]
 fn walk_marks_sit_where_a_lifted_foot_lands() -> Result {
-    let gait = plush()?.spec().gait;
+    let gait = figure()?.gait;
     let cycle = 4.0 * gait.stride_length;
     let height = |at: f32, side: usize| {
         let pose = walking_pose(&gait, at * cycle, 1.0);

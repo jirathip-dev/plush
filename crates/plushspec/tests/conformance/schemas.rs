@@ -1,7 +1,5 @@
-use super::convert_edges::holder;
-use super::{Checked, spec_root, tree};
+use super::{Checked, here, tree};
 use serde_json::{Map, Value};
-use std::fs;
 
 struct Checker<'a> {
     root: &'a Value,
@@ -117,13 +115,12 @@ fn bounds(s: &Value, v: &Value, at: &str) -> Result<(), String> {
 }
 
 pub fn json(path: &str) -> Checked<Value> {
-    Ok(serde_json::from_str(&fs::read_to_string(
-        spec_root().join(path),
-    )?)?)
+    Ok(serde_json::from_str(&here(&format!("spec/{path}"))?)?)
 }
 
 fn set(doc: &mut Value, at: &str, key: &str, value: Value) -> Checked {
-    holder(doc, at)?.insert(key.into(), value);
+    let holder = doc.pointer_mut(at).and_then(Value::as_object_mut);
+    holder.ok_or(at)?.insert(key.into(), value);
     Ok(())
 }
 
@@ -134,13 +131,7 @@ pub fn validate(schema: &Value, doc: &Value) -> Result<(), String> {
 #[test]
 fn fixtures_match_their_schemas() -> Checked {
     for (schema, fixture) in [
-        ("plush", "neutral-plush.plush.json"),
-        ("outfit", "neutral-outfit.outfit.json"),
         ("pose", "neutral-poses.poses.json"),
-        ("scene", "neutral-scene.scene.json"),
-        ("scene", "neutral-yard.scene.json"),
-        ("prop", "neutral-block.prop.json"),
-        ("prop", "studio.prop.json"),
         ("motion", "neutral-press.motion.json"),
     ] {
         let s = json(&format!("schemas/{schema}.schema.json"))?;
@@ -151,67 +142,14 @@ fn fixtures_match_their_schemas() -> Checked {
 }
 
 #[test]
-fn primitive_fixtures_cover_every_kind_and_match_the_schema() -> Checked {
-    let schema = json("schemas/primitive.schema.json")?;
-    let fixture = json("fixtures/sdf-conformance-v1.json")?;
-    let cases = fixture
-        .get("primitives")
-        .and_then(Value::as_array)
-        .ok_or("primitives")?;
-    let mut seen = Vec::new();
-    for case in cases {
-        let shape = case.get("shape").ok_or("shape")?;
-        validate(&schema, shape)
-            .map_err(|e| format!("{}: {e}", case.get("name").unwrap_or(shape)))?;
-        seen.extend(shape.get("kind").cloned());
-    }
-    let kinds = schema
-        .pointer("/properties/kind/enum")
-        .and_then(Value::as_array)
-        .ok_or("kind enum")?;
-    for kind in kinds {
-        assert!(seen.contains(kind), "no fixture for {kind}");
-    }
-    let mut sphere = cases
-        .first()
-        .and_then(|c| c.get("shape"))
-        .cloned()
-        .ok_or("first shape")?;
-    sphere.as_object_mut().ok_or("shape")?.remove("r");
-    assert!(validate(&schema, &sphere).is_err(), "a sphere needs r");
-    set(&mut sphere, "", "kind", "torus".into())?;
-    assert!(validate(&schema, &sphere).is_err(), "unknown kind");
-    Ok(())
-}
-
-#[test]
 fn schemas_refuse_wrong_shapes() -> Checked {
-    let (part, mark) = ("/body/parts/0", "/frames/1/marks/0");
-    let empty = Value::Object(Map::new());
     for (schema, fixture, at, key, value) in [
-        ("outfit", "neutral-outfit.outfit", "", "gait", empty.clone()),
-        (
-            "plush",
-            "neutral-plush.plush",
-            "",
-            "schema_version",
-            1.into(),
-        ),
-        ("plush", "neutral-plush.plush", part, "colour", "red".into()),
-        ("prop", "neutral-block.prop", "", "rig", empty),
         (
             "motion",
             "neutral-press.motion",
-            mark,
+            "/frames/1/marks/0",
             "pressed",
             1.5.into(),
-        ),
-        (
-            "scene",
-            "neutral-yard.scene",
-            "",
-            "backdrop",
-            "studio".into(),
         ),
         (
             "pose",
@@ -219,6 +157,13 @@ fn schemas_refuse_wrong_shapes() -> Checked {
             "/wave",
             "eyes",
             "squint".into(),
+        ),
+        (
+            "pose",
+            "neutral-poses.poses",
+            "/wave",
+            "body",
+            "round".into(),
         ),
     ] {
         let mut doc = tree(&format!("{fixture}.json"))?;

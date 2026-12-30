@@ -10,7 +10,7 @@ mod number;
 
 const UNIT: f32 = 1e-3;
 
-/// What a simulation made of one soft thing, saved frame by frame (BODY.md §7). All of it is told of the thing at rest, before any pose. It and its parts are JSON alone, and `serde` refuses in them what [`SoftMotion::from_json_str`] and [`SoftMotion::to_json`] refuse.
+/// What a simulation made of one soft thing, saved frame by frame (BODY.md §3). All of it is told of the thing at rest, before any pose. It and its parts are JSON alone, and `serde` refuses in them what [`SoftMotion::from_json_str`] and [`SoftMotion::to_json`] refuse.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SoftMotion {
     pub schema_version: u32,

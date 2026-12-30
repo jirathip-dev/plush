@@ -7,10 +7,9 @@ mod stand;
 #[cfg(test)]
 mod tests;
 
-use crate::body::math::V3;
 use crate::gait::{GaitPose, sample_gait};
-use crate::plush::Plush;
-use crate::rig::{Frame, Idle, Placement, PlushRigPose, overlay, ry};
+use crate::math::V3;
+use crate::rig::{Frame, Idle, Placement, PlushRigPose, PlushRigSpec, overlay, ry};
 use crate::types::PlushGait;
 use foot::{Foot, Footing, Tether};
 use legs::Legs;
@@ -52,7 +51,7 @@ pub struct Stance {
     pub arrived: bool,
 }
 
-/// A figure walking (MATH.md §5): where it stands, its heading and phase, and each foot.
+/// A figure walking (MATH.md §2.1): where it stands, its heading and phase, and each foot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Walker {
     gait: PlushGait,
@@ -65,13 +64,12 @@ pub struct Walker {
 }
 
 impl Walker {
-    /// A figure standing at `at` (x, z), facing `heading` (radians about +y; 0 faces +z).
+    /// A figure with this rig and gait, standing at `at` (x, z), facing `heading` (radians about +y; 0 faces +z).
     #[must_use]
-    pub fn new(plush: &Plush, at: [f32; 2], heading: f32) -> Self {
-        let legs = Legs::of(&plush.spec().rig);
+    pub fn new(rig: &PlushRigSpec, gait: PlushGait, at: [f32; 2], heading: f32) -> Self {
         let mut walker = Self {
-            gait: plush.spec().gait,
-            legs,
+            gait,
+            legs: Legs::of(rig),
             at,
             heading,
             phase: 0.0,

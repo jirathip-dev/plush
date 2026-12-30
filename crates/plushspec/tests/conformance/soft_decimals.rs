@@ -1,8 +1,6 @@
+use super::Checked;
 use super::soft_doors::{taken, with};
 use plushspec::{PlushSpecError, SoftMotion};
-use std::error::Error;
-
-type Checked = Result<(), Box<dyn Error>>;
 
 const ONE: &str = "/frames/1/marks/0/pressed";
 const RADIUS: &str = "/frames/1/marks/0/radius";

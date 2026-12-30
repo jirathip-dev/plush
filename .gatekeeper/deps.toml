@@ -1,9 +1,9 @@
 growth = 2
 
 [cargo]
-serde = "canonical JSON serialization for PlushSpec and SceneSpec"
-serde_json = "canonical JSON decoding for PlushSpec, SceneSpec, and conformance fixtures"
-loom-procgen = "plush-loom hands a plush's field, and plush-sewn a toy's, to loom's generic SDF baker (git rev 525288a until its next tag)"
-loom-render = "plush-loom maps plush surfaces to loom materials; plush-sewn makes loom's skinned figures and coats (git rev 525288a until its next tag)"
+serde = "JSON for poses, rigs, gaits and soft motions"
+serde_json = "reads and writes pose libraries and soft motions, and reads the conformance fixtures"
+loom-procgen = "plush-sewn hands a toy's field to loom's generic SDF baker (git rev 525288a until its next tag)"
+loom-render = "plush-loom poses figures in loom's matrices; plush-sewn makes loom's skinned figures and coats (git rev 525288a until its next tag)"
 loom-physics = "plush-sewn's tests and pictures press a toy with loom's soft bodies and save the motion it follows (git rev 525288a until its next tag; a dev-dependency)"
-proptest = "plushspec's, plush-loom's and plush-sewn's property tests cover what Kani cannot reach: conversion, round trips, the body language, the walk (#77, q7197), and a sewn toy's solids, skins and cuts (#142), and where a distance falls in a walk's cycle (#165)"
+proptest = "plushspec's, plush-loom's and plush-sewn's property tests cover what Kani cannot reach: round trips, the walk (#77, q7197), and a sewn toy's solids, skins and cuts (#142), and where a distance falls in a walk's cycle (#165)"

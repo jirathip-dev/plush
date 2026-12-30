@@ -1,7 +1,7 @@
 use super::SoftPlace;
 use std::collections::BTreeMap;
 
-/// How far everything in and around a soft thing has moved in one frame (BODY.md §7).
+/// How far everything in and around a soft thing has moved in one frame (BODY.md §3).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SoftField {
     grain: f32,

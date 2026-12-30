@@ -1,6 +1,6 @@
 use super::foot::Footing;
 use super::{Ground, GroundPoint, PI, SIDES, Walker, forward};
-use crate::body::math::{V3, add, sub};
+use crate::math::{V3, add, sub};
 use crate::rig::PlushRigPose;
 
 const TILT: f32 = PI / 6.0;

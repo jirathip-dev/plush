@@ -1,15 +1,9 @@
-use crate::yaml::{self, EMPTY, Node};
-use std::error::Error;
+use crate::{Checked, repo_root};
 use std::fs;
 use std::path::PathBuf;
+use xtask::yaml::{self, EMPTY, Node};
 
-pub(crate) fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-}
-
-fn workflows() -> Result<Vec<(PathBuf, String)>, Box<dyn Error>> {
+fn workflows() -> Checked<Vec<(PathBuf, String)>> {
     let mut out = Vec::new();
     for entry in fs::read_dir(repo_root().join(".github/workflows"))? {
         let path = entry?.path();
@@ -82,19 +76,14 @@ fn check_job(name: &str, job: &Node, load: Load) -> Result<bool, String> {
         .scalar()
         .ok_or_else(|| format!("{name}: `uses` is not a string"))?;
     let local = target.strip_prefix("./").ok_or_else(|| {
-        format!(
-            "{name} calls `{target}`, a reusable workflow in another repository, which can vanish"
-        )
+        format!("{name} calls `{target}`, a workflow in another repository, which can vanish")
     })?;
     let called = yaml::parse(&load(local)?).map_err(|e| format!("{local}: {e}"))?;
     let call = workflow_call(&called)
         .ok_or_else(|| format!("{local} has no on.workflow_call; it is not reusable"))?;
     let wrong = undeclared(job, call);
-    if wrong.is_empty() {
-        Ok(true)
-    } else {
-        Err(format!("{name} passes {local} {wrong:?}"))
-    }
+    let told = format!("{name} passes {local} {wrong:?}");
+    wrong.is_empty().then_some(true).ok_or(told)
 }
 
 fn check_workflow(name: &str, text: &str, load: Load) -> Result<usize, String> {
@@ -111,9 +100,8 @@ fn check_workflow(name: &str, text: &str, load: Load) -> Result<usize, String> {
     }
     let mut local_calls = 0;
     for (job, body) in tree.get("jobs").unwrap_or(EMPTY).entries() {
-        if check_job(&format!("{name}: job `{job}`"), body, load)? {
-            local_calls += 1;
-        }
+        let local = check_job(&format!("{name}: job `{job}`"), body, load)?;
+        local_calls += usize::from(local);
     }
     Ok(local_calls)
 }
@@ -123,17 +111,14 @@ fn load_from_repo(local: &str) -> Result<String, String> {
 }
 
 #[test]
-fn bug_64_workflows_call_only_reusable_workflows_in_this_repo() -> Result<(), Box<dyn Error>> {
+fn bug_64_workflows_call_only_reusable_workflows_in_this_repo() -> Checked {
     let all = workflows()?;
     assert!(!all.is_empty(), "no workflows found");
     let mut local_calls = 0;
     for (path, text) in &all {
         local_calls += check_workflow(&path.display().to_string(), text, &load_from_repo)?;
     }
-    assert!(
-        local_calls > 0,
-        "ci.yml should call the local gates workflow"
-    );
+    assert!(local_calls > 0, "ci.yml calls no local gates workflow");
     Ok(())
 }
 
@@ -157,10 +142,7 @@ fn bug_64_workflow_call_reads_the_real_declaration() -> Result<(), String> {
         let entries = call.get(k).unwrap_or(EMPTY).entries();
         entries.iter().map(|(k, _)| k.as_str()).collect()
     };
-    assert_eq!(
-        (keys("inputs"), keys("secrets")),
-        (vec!["scope"], vec!["token"])
-    );
+    assert_eq!([keys("inputs"), keys("secrets")], [["scope"], ["token"]]);
     let call_of = |text| yaml::parse(text).map(|t| workflow_call(&t).is_some());
     assert!(!call_of("on:\n  workflow_dispatch: # workflow_call:\n")?);
     assert!(!call_of(
@@ -203,10 +185,8 @@ fn bug_64_remote_reusable_workflows_fail_in_any_form() {
         "  remote:\n    steps:\n      - {uses: owner/repo/.github/workflows/gone.yml@v1}\n",
     ] {
         let ci = format!("{base}{remote}");
-        assert!(
-            check(&ci).is_err_and(|e| e.contains("another repository")),
-            "{ci}"
-        );
+        let told = check(&ci).is_err_and(|e| e.contains("another repository"));
+        assert!(told, "{ci}");
     }
     for broken in [
         "jobs:\n  gates:\n    uses: ./g.yml\n    uses: owner/repo/.github/workflows/x.yml@v1\n",

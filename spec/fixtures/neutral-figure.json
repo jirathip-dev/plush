@@ -1,0 +1,139 @@
+{
+  "description": "The neutral figure: the gait and the rig that the fixtures and tests walk and pose.",
+  "gait": {
+    "stride_length": 0.2,
+    "step_height": 0.1,
+    "hop_bias": 0.25,
+    "body_bob": 0.05,
+    "arm_swing": 0.35,
+    "ear_bounce": 0.15,
+    "tail_sway": 0.2,
+    "pace": 0.62
+  },
+  "rig": {
+    "hips": [
+      0.0,
+      0.5,
+      0.0
+    ],
+    "head": [
+      0.0,
+      0.64,
+      0.02
+    ],
+    "shoulder": [
+      0.24,
+      0.28,
+      0.1
+    ],
+    "arm_root": [
+      0.0,
+      0.03,
+      -0.02
+    ],
+    "hip_joint": [
+      0.16,
+      0.42,
+      0.02
+    ],
+    "knee": [
+      0.0,
+      -0.06,
+      0.02
+    ],
+    "ankle": [
+      0.0,
+      -0.2,
+      0.0
+    ],
+    "tail_root": [
+      0.0,
+      -0.42,
+      0.0
+    ],
+    "upper_arm": 0.2,
+    "forearm": 0.18,
+    "tail": [
+      [
+        0.0,
+        0.2,
+        -0.22,
+        0.09
+      ],
+      [
+        0.0,
+        0.18,
+        -0.3,
+        0.08
+      ],
+      [
+        0.0,
+        0.17,
+        -0.36,
+        0.07
+      ],
+      [
+        0.0,
+        0.17,
+        -0.4,
+        0.05
+      ]
+    ],
+    "lie": {
+      "offset": [
+        -0.4,
+        0.5,
+        0.0
+      ],
+      "roll": -80.0
+    },
+    "marks": {
+      "boot_tip": {
+        "bone": "shoe",
+        "points": [
+          [
+            0.0,
+            -0.05,
+            0.12
+          ]
+        ],
+        "scale": 1.1
+      },
+      "crown": {
+        "bone": "head",
+        "points": [
+          [
+            0.0,
+            0.34,
+            0.0
+          ]
+        ],
+        "scale": 1.0
+      },
+      "eye": {
+        "bone": "head",
+        "points": [],
+        "scale": 1.0,
+        "directions": [
+          [
+            0.5,
+            0.15,
+            0.8
+          ]
+        ],
+        "radii": [
+          0.3,
+          0.28,
+          0.29
+        ]
+      }
+    },
+    "bound": [
+      "paw",
+      "crown",
+      "elbow",
+      "tail",
+      "boot_tip"
+    ]
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jirathip-dev/plushspec/spec/schemas/motion.schema.json",
   "title": "SoftMotion",
-  "description": "A soft thing's saved motion, schema v1 (BODY.md §7): what a simulation made of it, frame by frame, told of the thing at rest. Each frame is whole by itself. Every number fits in 32 bits. A reader also refuses what no schema can tell: a place of the grid twice in one frame, a turn that is not one long, and a grid step written with a point or an exponent.",
+  "description": "A soft thing's saved motion, schema v1 (BODY.md §3): what a simulation made of it, frame by frame, told of the thing at rest. Each frame is whole by itself. Every number fits in 32 bits. A reader also refuses what no schema can tell: a place of the grid twice in one frame, a turn that is not one long, and a grid step written with a point or an exponent.",
   "type": "object",
   "additionalProperties": false,
   "required": [

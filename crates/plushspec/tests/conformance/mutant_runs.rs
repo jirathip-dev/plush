@@ -1,7 +1,5 @@
-use crate::ci_workflows::repo_root;
-use crate::toml::{Value, find, read};
-use std::error::Error;
-use std::fs;
+use crate::{Checked, here};
+use xtask::toml::{Value, find, read};
 
 fn part(arg: &str) -> Option<String> {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_./".contains(c);
@@ -40,8 +38,8 @@ fn parts(run: &str) -> Vec<String> {
 }
 
 #[test]
-fn only_the_command_that_gatekeeper_runs_is_counted() -> Result<(), Box<dyn Error>> {
-    let gate = fs::read_to_string(repo_root().join(".gatekeeper/gates/mutants-sewn.toml"))?;
+fn only_the_command_that_gatekeeper_runs_is_counted() -> Checked {
+    let gate = here(".gatekeeper/gates/mutants-sewn.toml")?;
     let (rest, run) = gate.split_at(gate.find("run = ").ok_or("no run")?);
     let (run, form) = (run.trim_end(), "run = \"ci/mutants plush-sewn/form\"");
     let of = |part: &str| format!("crates/plush-sewn/src/{part}");

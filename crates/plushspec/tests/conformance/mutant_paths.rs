@@ -1,12 +1,10 @@
-use crate::active_gates::{CONFIG, Gate, active, gate_files, rust_globs};
-use crate::ci_workflows::repo_root;
-use crate::doctests::rust_files;
-use crate::mutant_lists::{OWED, WEEKLY};
 use crate::mutant_runs::judged;
-use crate::toml::{Entry, read};
-use std::error::Error;
-use std::fs;
+use crate::{Checked, here, none, repo_root};
 use std::path::{Path, PathBuf};
+use xtask::gates::{CONFIG, Gate, active, gate_files, rust_globs};
+use xtask::mutant_lists::{OWED, WEEKLY};
+use xtask::rust::rust_files;
+use xtask::toml::{Entry, read};
 
 const GLOB: [char; 7] = ['*', '?', '[', ']', '{', '}', '\\'];
 
@@ -56,7 +54,7 @@ fn proof(path: &str) -> bool {
     inside.is_some_and(|path| path.starts_with("proofs/") || path.ends_with("/proofs.rs"))
 }
 
-pub(crate) fn sources(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
+pub(crate) fn sources(root: &Path) -> Checked<Vec<String>> {
     let mut sources = Vec::new();
     for path in rust_files(&root.join("crates"))? {
         let path = path.strip_prefix(root)?.display().to_string();
@@ -70,23 +68,21 @@ pub(crate) fn sources(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
     Ok(sources)
 }
 
-#[test]
-fn every_source_is_judged_by_a_mutant_gate_or_owed_by_name() -> Result<(), Box<dyn Error>> {
+fn all_here() -> Checked<(String, Vec<Gate>, Vec<String>)> {
     let root = repo_root();
-    let config = fs::read_to_string(root.join(CONFIG))?;
-    let gates = judged_by_all(&config, &gate_files(&root)?)?;
-    let sources = sources(&root)?;
-    let left = unjudged(&sources, &gates);
-    let wrong = unnamed(&left, &OWED);
-    assert!(
-        wrong.is_empty(),
-        "no mutant gate judges these, and OWED, the list of what is still to come (#159), only gets shorter:\n{}",
-        wrong.join("\n")
-    );
+    Ok((here(CONFIG)?, gate_files(&root)?, sources(&root)?))
+}
+
+#[test]
+fn every_source_is_judged_by_a_mutant_gate_or_owed_by_name() -> Checked {
+    let (config, files, sources) = all_here()?;
+    let left = unjudged(&sources, &judged_by_all(&config, &files)?);
+    let why = "no mutant gate judges these, and OWED, the list of what is still to come (#159), only gets shorter";
+    none(&unnamed(&left, &OWED), why);
     let paid = paid(&left, &OWED);
-    assert!(
-        paid.is_empty(),
-        "a gate judges all of these, so take them out of OWED: {paid:?}"
+    none(
+        &paid,
+        "a gate judges all of these, so take them out of OWED",
     );
     Ok(())
 }
@@ -131,11 +127,8 @@ fn only_these_are_missed(
 }
 
 #[test]
-fn a_path_taken_out_of_the_weekly_gate_is_seen() -> Result<(), Box<dyn Error>> {
-    let root = repo_root();
-    let config = fs::read_to_string(root.join(CONFIG))?;
-    let files = gate_files(&root)?;
-    let sources = sources(&root)?;
+fn a_path_taken_out_of_the_weekly_gate_is_seen() -> Checked {
+    let (config, files, sources) = all_here()?;
     let without = |config: &str, start: &str| {
         let glob = if start.ends_with('/') { "**" } else { "" };
         let less = config.replace(&format!("\"{start}{glob}\","), "");
@@ -143,27 +136,19 @@ fn a_path_taken_out_of_the_weekly_gate_is_seen() -> Result<(), Box<dyn Error>> {
         less
     };
     for start in WEEKLY {
-        let less = without(&config, start);
-        assert!(
-            only_these_are_missed(&sources, &less, &files, &[start])?,
-            "{start}"
-        );
+        let missed = only_these_are_missed(&sources, &without(&config, start), &files, &[start])?;
+        assert!(missed, "{start}");
     }
     let loom = WEEKLY.map(|start| start.starts_with("crates/plush-loom/").then_some(start));
     let loom: Vec<&str> = loom.into_iter().flatten().collect();
-    let less = loom
-        .iter()
-        .fold(config, |less, start| without(&less, start));
+    let less = loom.iter().fold(config, |less, own| without(&less, own));
     assert!(only_these_are_missed(&sources, &less, &files, &loom)?);
     Ok(())
 }
 
 #[test]
-fn a_gate_that_gatekeeper_turns_off_leaves_its_sources_unjudged() -> Result<(), Box<dyn Error>> {
-    let root = repo_root();
-    let config = fs::read_to_string(root.join(CONFIG))?;
-    let mut files = gate_files(&root)?;
-    let sources = sources(&root)?;
+fn a_gate_that_gatekeeper_turns_off_leaves_its_sources_unjudged() -> Checked {
+    let (config, mut files, sources) = all_here()?;
     let missed = |config: &str, files: &[Gate], starts: &[&str]| {
         only_these_are_missed(&sources, config, files, starts)
     };
@@ -183,14 +168,14 @@ fn a_gate_that_gatekeeper_turns_off_leaves_its_sources_unjudged() -> Result<(), 
     assert!(missed(&core, &files, &WEEKLY)?, "{core}");
     let other = format!("{config}\n[off]\n\"rust/mutant\" = \"x\"\n\"local/web\" = \"x\"\n");
     assert!(!missed(&other, &files, &[""])?, "{other}");
-    files.push((root.join(".gatekeeper/gates/mutants.toml"), String::new()));
+    files.push((PathBuf::from("mutants.toml"), String::new()));
     assert!(missed(&config, &files, &WEEKLY)?);
     Ok(())
 }
 
 #[test]
-fn a_glob_that_judges_less_than_it_seems_is_refused() -> Result<(), Box<dyn Error>> {
-    let config = fs::read_to_string(repo_root().join(CONFIG))?;
+fn a_glob_that_judges_less_than_it_seems_is_refused() -> Checked {
+    let config = here(CONFIG)?;
     let whole = "\"crates/plushspec/src/**\"";
     assert!(config.contains(whole), "{config}");
     assert_eq!(weekly(&read(&config)?, &[])?, WEEKLY);
@@ -202,7 +187,7 @@ fn a_glob_that_judges_less_than_it_seems_is_refused() -> Result<(), Box<dyn Erro
         "crates/plushspec/src/**/*.rs",
         "crates/plushspec/src/*/**",
         "crates/plushspec/src/w?lk.rs",
-        "crates/plushspec/src/{rig,sdf}.rs",
+        "crates/plushspec/src/{rig,gait}.rs",
         "crates/plushspec/src/[a-z]/**",
         "crates/plushspec/src/",
         "crates/plushspec/src",
@@ -231,12 +216,13 @@ fn a_gate_that_is_off_or_judges_only_some_mutants_covers_nothing() -> Result<(),
     let unread = judged_by_all("", &[(PathBuf::from("a.toml"), hidden)]);
     assert!(unread.is_err_and(|why| why.starts_with("a.toml: ")));
 
-    for whole in [
+    let whole = [
         "a/form",
         "--unit a/form",
         "--jobs 4 a/form",
         "a/form --unit",
-    ] {
+    ];
+    for whole in whole {
         assert_eq!(judged(&run(whole))?, ["crates/a/src/form"], "{whole}");
     }
     let some = [

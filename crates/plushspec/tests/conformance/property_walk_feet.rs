@@ -1,5 +1,5 @@
 use super::property_files::{config, fail};
-use super::walk_feet::{Straight, plush};
+use super::walk_feet::{Straight, figure};
 use proptest::prelude::*;
 
 proptest! {
@@ -13,7 +13,7 @@ proptest! {
         asks in prop::collection::vec((prop::option::of(0.0_f32..1.5), 1_usize..60), 2..8),
         ticks in prop::collection::vec(0.0_f32..0.04, 60),
     ) {
-        let mut walk = Straight::new(plush(stride, pace).map_err(fail)?, heading);
+        let mut walk = Straight::new(figure(stride, pace).map_err(fail)?, heading);
         let mut ticks = ticks.iter().cycle();
         for (further, steps) in asks {
             let (sin, cos) = heading.sin_cos();

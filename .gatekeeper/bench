@@ -5,8 +5,7 @@
 # TRIES times with every round so far counted, before it fails: noise goes away and a real slowdown stays.
 # The base is `--base <rev>`, else origin/main, the last promoted code, else the commit before: the first that is
 # not this checkout's own. gatekeeper gives staging's nightly run staging itself, so that run compares with main.
-# Both sides run this checkout's bench on the base's fixtures, which newer readers convert. A base that no longer
-# builds it (a moved import) runs its own.
+# Both sides run this checkout's bench, which builds its fixture in. A base that does not build it runs its own.
 set -eu
 ROUNDS=15
 TRIES=3
@@ -42,7 +41,7 @@ speed() {
     side=$1
     dir=$2
     shift 2
-    (cd "$dir" && PLUSH_BENCH_FIXTURES="$old/spec/fixtures" CARGO_TARGET_DIR="$work/target-$side" \
+    (cd "$dir" && CARGO_TARGET_DIR="$work/target-$side" \
         cargo bench --quiet --locked -p plush-loom --bench speed "$@")
 }
 mkdir -p "$old/${bench%/*}"

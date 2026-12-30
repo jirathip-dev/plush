@@ -1,12 +1,11 @@
-use super::law_lists::owed;
-use super::runnable::{Files, crate_files, runs};
-use crate::active_gates::{CONFIG, Gate, active, gate_files, rust_globs};
-use crate::ci_workflows::repo_root;
+use super::runnable::runs;
 use crate::mutant_paths::{sources, unnamed};
-use crate::toml::{Value, find, read};
-use std::error::Error;
-use std::fs;
+use crate::{Checked, here, repo_root};
 use std::path::PathBuf;
+use xtask::gates::{CONFIG, Gate, active, gate_files, rust_globs};
+use xtask::law_lists::owed;
+use xtask::rust::{Files, crate_files};
+use xtask::toml::{Value, find, read};
 
 fn by_law(gate: &str) -> Result<Vec<String>, String> {
     let gate = read(gate)?;
@@ -37,13 +36,13 @@ pub(crate) struct Repo {
 }
 
 impl Repo {
-    pub(crate) fn here() -> Result<Self, Box<dyn Error>> {
+    pub(crate) fn here() -> Checked<Self> {
         let root = repo_root();
         let files = crate_files(&root)?;
         let mut sources = sources(&root)?;
         sources.retain(|path| files.get(path).is_some_and(|text| text.contains("fn ")));
         Ok(Self {
-            config: fs::read_to_string(root.join(CONFIG))?,
+            config: here(CONFIG)?,
             gates: gate_files(&root)?,
             files,
             sources,
@@ -80,11 +79,8 @@ impl Repo {
         let laws = self.laws()?;
         let unrun = self.unrun()?;
         let run = |path: &&str| !unrun.contains(path) && runs(&self.files, path);
-        let tested: Vec<&str> = self
-            .properties()
-            .filter(run)
-            .filter_map(by_property)
-            .collect();
+        let tested = self.properties().filter(run).filter_map(by_property);
+        let tested: Vec<&str> = tested.collect();
         let held = |path: &str| {
             let below = |own: &&str| {
                 let rest = path.strip_prefix(own);
@@ -102,7 +98,7 @@ impl Repo {
 }
 
 #[test]
-fn a_source_that_nothing_holds_is_seen() -> Result<(), Box<dyn Error>> {
+fn a_source_that_nothing_holds_is_seen() -> Checked {
     let law = "about = \"L1: x\"\nfix = \"fix a or b in crates/a/src/one.rs\"\n[law]\nholds = [\"crates/a/src/proofs.rs\"]";
     assert_eq!(by_law(law)?, ["crates/a/src/one.rs"]);
     assert_eq!(by_law(&law.replace("[law]", "[other]"))?, [""; 0]);

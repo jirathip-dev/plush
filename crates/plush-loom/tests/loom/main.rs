@@ -1,6 +1,4 @@
 mod articulation;
-mod bake;
-mod cache;
 mod clearance;
 #[cfg(not(target_family = "wasm"))]
 #[path = "../../../plushspec/tests/conformance/cycles.rs"]
@@ -11,7 +9,6 @@ mod library;
 mod loadout;
 mod marks;
 mod motion;
-mod parity;
 mod parts;
 mod portrait;
 #[cfg(not(target_family = "wasm"))]
@@ -26,7 +23,8 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use plush_loom::{Face, Look};
-use plushspec::{Plush, PlushOutfit, PlushRigPose, pose_library};
+use plushspec::{PlushGait, PlushRigPose, PlushRigSpec, pose_library};
+use serde::Deserialize;
 
 type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
@@ -42,13 +40,14 @@ fn read(name: &str) -> Result<String> {
     Ok(std::fs::read_to_string(root.join(name))?)
 }
 
-fn plush() -> Result<Plush> {
-    Ok(Plush::read(&read("neutral-plush.plush.json")?)?)
+#[derive(Deserialize)]
+struct Figure {
+    gait: PlushGait,
+    rig: PlushRigSpec,
 }
 
-fn dressed() -> Result<Plush> {
-    let outfit = PlushOutfit::from_json_str(&read("neutral-outfit.outfit.json")?)?;
-    Ok(plush()?.wearing(&outfit)?)
+fn figure() -> Result<Figure> {
+    Ok(serde_json::from_str(&read("neutral-figure.json")?)?)
 }
 
 fn poses() -> Result<BTreeMap<String, PlushRigPose>> {

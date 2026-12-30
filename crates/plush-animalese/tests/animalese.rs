@@ -1,5 +1,5 @@
 use plush_animalese::{Note, Synth, Tone, Viseme, Voice, note, viseme_of};
-use plushspec::{Plush, PlushMood};
+use plushspec::PlushMood;
 use serde_json::Value;
 use std::error::Error;
 use std::fs;
@@ -132,27 +132,12 @@ fn notes_samples_and_mouths_match_the_swift_engine() -> Result {
 }
 
 #[test]
-fn a_plush_speaks_at_its_recipes_pitch() -> Result {
-    let plush = Plush::read(&fixture("neutral-plush.plush.json")?)?;
-    let voice = Voice::of(plush.spec());
-    near(
-        voice.pitch_hz,
-        format!("{}", plush.spec().voice.animalese_pitch_hz).parse()?,
-        TOLERANCE,
-        "pitch",
-    );
-    let low = note('a', PlushMood::Cozy, &voice, None, 0.5).ok_or("no note")?;
-    let high = note(
-        'a',
-        PlushMood::Cozy,
-        &Voice {
-            pitch_hz: 1.2 * voice.pitch_hz,
-        },
-        None,
-        0.5,
-    )
-    .ok_or("no note")?;
-    assert!(high.start_hz > low.start_hz);
+fn a_higher_voice_speaks_higher() -> Result {
+    let start = |pitch_hz| {
+        let made = note('a', PlushMood::Cozy, &Voice { pitch_hz }, None, 0.5);
+        made.map(|note| note.start_hz).ok_or("no note")
+    };
+    assert!(start(1.2 * 390.0)? > start(390.0)?);
     Ok(())
 }
 

@@ -1,5 +1,5 @@
 use plushspec::walk::{Feet, Ground, GroundPoint, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose};
+use plushspec::{PlushGait, PlushRigPose, PlushRigSpec};
 
 use crate::{Activity, Expression, PoseBlender, activity_pose};
 
@@ -40,12 +40,12 @@ pub struct FootedWalker {
 }
 
 impl FootedWalker {
-    /// Places a new grounded walker at world XZ `at` facing `heading` radians about +Y.
+    /// Places a new grounded walker with this rig and gait at world XZ `at` facing `heading` radians about +Y.
     #[must_use]
-    pub fn new(plush: &Plush, at: [f32; 2], heading: f32) -> Self {
+    pub fn new(rig: &PlushRigSpec, gait: PlushGait, at: [f32; 2], heading: f32) -> Self {
         let initial = activity_pose(Activity::Idle, Expression::Neutral, 0.0);
         Self {
-            walker: Walker::new(plush, at, heading),
+            walker: Walker::new(rig, gait, at, heading),
             blender: PoseBlender::new(initial, 9.0),
             phase: 0.0,
         }

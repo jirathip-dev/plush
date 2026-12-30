@@ -1,4 +1,4 @@
-use crate::body::math::{V3, add, dot, scale};
+use crate::math::{V3, add, dot, scale};
 
 /// A 3×3 matrix stored by rows.
 pub type M3 = [[f32; 3]; 3];

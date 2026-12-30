@@ -4,7 +4,7 @@ mod viseme;
 pub use synth::Synth;
 pub use viseme::{Viseme, viseme_of};
 
-use plushspec::{PlushMood, PlushSpec};
+use plushspec::PlushMood;
 
 const VOWELS: [(f64, f64); 5] = [
     (780.0, 1320.0),
@@ -26,16 +26,6 @@ const CLOSED: Viseme = Viseme::new(0.14, 0.35, 0.15);
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Voice {
     pub pitch_hz: f32,
-}
-
-impl Voice {
-    /// The voice a recipe asks for.
-    #[must_use]
-    pub fn of(spec: &PlushSpec) -> Self {
-        Self {
-            pitch_hz: narrow(spec.voice.animalese_pitch_hz),
-        }
-    }
 }
 
 /// What a note sounds like: a voiced vowel through two formants, or a plain chime.

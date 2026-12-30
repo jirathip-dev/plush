@@ -1,7 +1,7 @@
 use super::walk_grounds::to;
-use super::{Checked, assert_abs_close, assert_close, fixture, load_neutral_plush, tree};
-use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose};
+use super::{Checked, Figure, assert_abs_close, assert_close, fixture, tree};
+use plushspec::PlushRigPose;
+use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -93,18 +93,18 @@ fn values(stance: &Stance) -> [f32; 20] {
     ]
 }
 
-fn plush(run: &Run) -> Checked<Plush> {
-    let mut tree = tree("neutral-plush.plush.json")?;
+fn figure(run: &Run) -> Checked<Figure> {
+    let mut tree = tree("neutral-figure.json")?;
     for (at, given) in [("/gait", &run.gait), ("/rig", &run.rig)] {
         let into = tree.pointer_mut(at).and_then(Value::as_object_mut);
         let given = given.as_object().ok_or(at)?.clone();
         into.ok_or(at)?.extend(given);
     }
-    Ok(Plush::read(&tree.to_string())?)
+    Ok(serde_json::from_value(tree)?)
 }
 
 fn walked(run: &Run) -> Checked<Vec<Stance>> {
-    let mut walker = Walker::new(&plush(run)?, run.at, run.heading);
+    let mut walker = figure(run)?.walker(run.at, run.heading);
     let mut out = Vec::new();
     for leg in &run.legs {
         let walk = Walk {
@@ -151,10 +151,10 @@ fn generic_walks_match_the_worked_out_ones() -> Checked {
 
 #[test]
 fn it_stands_at_the_arriving_distance_and_sets_out_past_it() -> Checked {
-    let plush = load_neutral_plush()?;
+    let figure = Figure::neutral()?;
     let pose = PlushRigPose::default();
     for (x, arrived) in [(0.03, true), (0.030_001, false)] {
-        let mut walker = Walker::new(&plush, [0.0; 2], 0.0);
+        let mut walker = figure.walker([0.0; 2], 0.0);
         let stance = walker.step(0.1, &to([x, 0.0], &pose), &Level(0.0));
         assert_eq!(stance.arrived, arrived, "{x}");
     }

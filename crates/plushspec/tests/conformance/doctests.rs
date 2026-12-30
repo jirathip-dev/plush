@@ -1,9 +1,9 @@
 use crate::ci_toolchain::packages;
-use crate::ci_workflows::repo_root;
+use crate::{Checked, none, repo_root};
 use serde_json::Value;
-use std::error::Error;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use xtask::rust::rust_files;
 
 fn may_hold_a_doctest(line: &str) -> bool {
     let line = line.trim_start();
@@ -16,20 +16,7 @@ fn may_hold_a_doctest(line: &str) -> bool {
         && (line.starts_with("/**") || line.starts_with("/*!") || bare.contains("doc="))
 }
 
-pub(crate) fn rust_files(dir: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path)?);
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    Ok(found)
-}
-
-fn doctests_under(dir: &Path, found: &mut Vec<String>) -> Result<(), Box<dyn Error>> {
+fn doctests_under(dir: &Path, found: &mut Vec<String>) -> Checked {
     for path in rust_files(dir)? {
         for (at, line) in fs::read_to_string(&path)?.lines().enumerate() {
             if may_hold_a_doctest(line) {
@@ -42,16 +29,15 @@ fn doctests_under(dir: &Path, found: &mut Vec<String>) -> Result<(), Box<dyn Err
 
 fn library_without_doctests(target: &Value) -> Option<&Path> {
     let kinds = target.get("kind")?.as_array()?;
-    let library = kinds
-        .iter()
-        .any(|k| k.as_str().is_some_and(|k| k.ends_with("lib")));
+    let mut kinds = kinds.iter().filter_map(Value::as_str);
+    let library = kinds.any(|kind| kind.ends_with("lib"));
     let off = !target.get("doctest")?.as_bool()?;
     let root = Path::new(target.get("src_path")?.as_str()?);
     (library && off).then_some(root.parent()?)
 }
 
 #[test]
-fn a_library_that_skips_doctests_holds_none() -> Result<(), Box<dyn Error>> {
+fn a_library_that_skips_doctests_holds_none() -> Checked {
     let mut found = Vec::new();
     for package in packages(&repo_root().join("Cargo.toml"))? {
         let targets = package.get("targets").and_then(Value::as_array);
@@ -61,11 +47,8 @@ fn a_library_that_skips_doctests_holds_none() -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    assert!(
-        found.is_empty(),
-        "cargo would never run these: remove `doctest = false` from the crate's Cargo.toml\n{}",
-        found.join("\n")
-    );
+    let why = "cargo would never run these: remove `doctest = false` from the crate's Cargo.toml";
+    none(&found, why);
     Ok(())
 }
 

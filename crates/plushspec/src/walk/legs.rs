@@ -1,5 +1,5 @@
 use super::{V3, wrap};
-use crate::body::math::{add, dot, length};
+use crate::math::{add, dot, length};
 use crate::rig::{PlushRigSpec, mat_vec, rx, rz};
 
 #[derive(Debug, Clone, Copy, PartialEq)]

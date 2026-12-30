@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "Walks of MATH.md 5.1 on generic rigs, headings and grounds, worked out from the spec's text in f64 by a program outside this repo, never by the core. A walk's rig and gait replace the neutral plush's; its ground is height + rise . (x, z), 0.05 more from z = kerb on; an absent spot is a stand.",
+  "description": "Walks of MATH.md 2.1 on generic rigs, headings and grounds, worked out from the spec's text in f64 by a program outside this repo, never by the core. A walk's rig and gait replace the neutral figure's; its ground is height + rise . (x, z), 0.05 more from z = kerb on; an absent spot is a stand.",
   "tolerance": 5e-05,
   "ik_angle_tolerance": 0.005,
   "fields": [

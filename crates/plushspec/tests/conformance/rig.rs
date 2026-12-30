@@ -1,4 +1,4 @@
-use super::{Checked, assert_close, fixture, load_neutral_plush};
+use super::{Checked, Figure, assert_close, fixture};
 use plushspec::rig::euler;
 use plushspec::{Frame, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library};
 use serde::Deserialize;
@@ -147,8 +147,62 @@ fn an_empty_pose_is_the_stand_body_md_2_gives() -> Checked {
     for (key, value) in want.as_object().ok_or("want")? {
         assert_eq!(written.get(key), Some(value), "{key}");
     }
-    let plush = load_neutral_plush()?;
-    let sk = plush.skeleton(stand, [0.0; 2]);
-    assert_ne!(plush.bounds(&sk), [[0.0; 3]; 2]);
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct Joints {
+    schema_version: u32,
+    tolerance: f32,
+    skeleton: Vec<Posed>,
+}
+
+#[derive(Deserialize)]
+struct Posed {
+    pose: String,
+    yaw: f32,
+    pitch: f32,
+    expected: BTreeMap<String, Value>,
+}
+
+fn joints(sk: &PlushRigSkeleton) -> [(&'static str, Vec<[f32; 3]>); 11] {
+    let [x, y, z, _] = sk.tail[3];
+    [
+        ("hips", vec![sk.hips.origin]),
+        ("head", vec![sk.head.origin]),
+        ("shin_L", vec![sk.shin[0].origin]),
+        ("shoe_R", vec![sk.shoe[1].origin]),
+        ("paw_L", vec![sk.paw[0]]),
+        ("paw_R", vec![sk.paw[1]]),
+        ("elbow_R", vec![sk.elbow()[1]]),
+        ("arm_root_L", vec![sk.arm_root[0]]),
+        ("tail3", vec![[x, y, z]]),
+        ("eye_mark", sk.mark("eye")),
+        ("boot_tip_mark", sk.mark("boot_tip")),
+    ]
+}
+
+#[test]
+fn skeleton_matches_fixture() -> Checked {
+    let f: Joints = fixture("rig-conformance-v1.json")?;
+    assert_eq!(f.schema_version, 1);
+    let rig = Figure::neutral()?.rig;
+    let library: BTreeMap<String, PlushRigPose> = fixture("neutral-poses.poses.json")?;
+    for c in &f.skeleton {
+        let sk = rig.skeleton(library.get(&c.pose).ok_or("pose")?, c.yaw, c.pitch);
+        let given = joints(&sk);
+        assert_eq!(c.expected.len(), given.len() + 1, "{}", c.pose);
+        for (name, got) in given {
+            let want = c.expected.get(name).ok_or(name)?;
+            let want: Vec<[f32; 3]> = if name.ends_with("_mark") {
+                serde_json::from_value(want.clone())?
+            } else {
+                vec![serde_json::from_value(want.clone())?]
+            };
+            same(&got, &want, f.tolerance, name);
+        }
+        let count = c.expected.get("point_count").and_then(Value::as_u64);
+        assert_eq!(u64::try_from(sk.points().len()).ok(), count);
+    }
     Ok(())
 }

@@ -1,21 +1,18 @@
-use super::{Checked, edited};
+use super::{Checked, Figure};
+use plushspec::PlushRigPose;
 use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
-use plushspec::{Plush, PlushRigPose};
 
 const DT: f32 = 1.0 / 60.0;
 const HELD: f32 = 1e-4;
 
-pub(super) fn plush(stride: f32, pace: f32) -> Checked<Plush> {
-    let gait = [
-        ("/gait/stride_length", stride.into()),
-        ("/gait/pace", pace.into()),
-    ];
-    let tree = edited("neutral-plush.plush.json", &gait)?;
-    Ok(Plush::read(&tree.to_string())?)
+pub(super) fn figure(stride_length: f32, pace: f32) -> Checked<Figure> {
+    let mut figure = Figure::neutral()?;
+    (figure.gait.stride_length, figure.gait.pace) = (stride_length, pace);
+    Ok(figure)
 }
 
 pub(super) struct Straight {
-    plush: Plush,
+    figure: Figure,
     walker: Walker,
     heading: f32,
     held: [Option<[f32; 2]>; 2],
@@ -25,10 +22,10 @@ pub(super) struct Straight {
 }
 
 impl Straight {
-    pub(super) fn new(plush: Plush, heading: f32) -> Self {
+    pub(super) fn new(figure: Figure, heading: f32) -> Self {
         Self {
-            walker: Walker::new(&plush, [0.0; 2], heading),
-            plush,
+            walker: figure.walker([0.0; 2], heading),
+            figure,
             heading,
             held: [None; 2],
             slid: 0.0,
@@ -49,7 +46,7 @@ impl Straight {
         let swing = stance.pose.tail - pose.tail;
         let still = stance.speed <= 0.0;
         let planted = [still || swing <= 0.0, still || swing >= 0.0];
-        let shoes = self.plush.skeleton(&stance.pose, [0.0; 2]).shoe;
+        let shoes = self.figure.rig.skeleton(&stance.pose, 0.0, 0.0).shoe;
         for ((held, planted), shoe) in self.held.iter_mut().zip(planted).zip(shoes) {
             let [x, _, z] = stance.place.world.then(&shoe).origin;
             if !planted {
@@ -61,9 +58,8 @@ impl Straight {
                 self.landings += 1;
             }
         }
-        let rig = &self.plush.spec().rig;
-        let bones = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
-        let hip = stance.place.world.origin[1] + stance.pose.y + rig.hip_joint[1] - bones;
+        let hip = self.figure.rig.hip_joint[1] - self.figure.ankle();
+        let hip = stance.place.world.origin[1] + stance.pose.y + hip;
         self.lowest_hip = self.lowest_hip.min(hip);
         stance
     }
@@ -78,7 +74,7 @@ impl Straight {
 fn bug_91_planted_feet_stay_put_from_spot_to_spot() -> Checked {
     for (stride, pace) in [(0.2, 0.62), (0.12, 0.62), (0.2, 1.5)] {
         for gap in [0.1, 0.3, 0.6, 1.0] {
-            let mut walk = Straight::new(plush(stride, pace)?, 0.0);
+            let mut walk = Straight::new(figure(stride, pace)?, 0.0);
             let mut spot = gap;
             for _ in 0..600 {
                 if walk.step(DT, Some(spot)).arrived {
@@ -99,7 +95,7 @@ fn bug_91_planted_feet_stay_put_through_a_pause() -> Checked {
     for (stride, pace) in [(0.2, 0.62), (0.15, 1.0)] {
         for before in 20..100 {
             for pause in [1, 8, 30, 200] {
-                let mut walk = Straight::new(plush(stride, pace)?, 0.0);
+                let mut walk = Straight::new(figure(stride, pace)?, 0.0);
                 for (steps, ahead) in [(before, Some(9.0)), (pause, None), (120, Some(9.0))] {
                     for _ in 0..steps {
                         walk.step(DT, ahead);
@@ -117,7 +113,7 @@ fn bug_91_planted_feet_stay_put_through_a_pause() -> Checked {
 #[test]
 fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches() -> Checked {
     for (stride, pace) in [(0.25, 0.62), (0.2, 2.5), (0.1, 0.3), (0.15, 1.0)] {
-        let mut walk = Straight::new(plush(stride, pace)?, 0.0);
+        let mut walk = Straight::new(figure(stride, pace)?, 0.0);
         for _ in 0..400 {
             walk.step(DT, Some(90.0));
         }
@@ -128,7 +124,7 @@ fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches() -> Chec
 
 #[test]
 fn a_figure_with_no_stride_keeps_its_standing_foot_under_it() -> Checked {
-    let mut walk = Straight::new(plush(0.0, 0.62)?, 0.0);
+    let mut walk = Straight::new(figure(0.0, 0.62)?, 0.0);
     let [rest, _] = walk.step(0.0, None).pose.leg_r;
     for _ in 0..200 {
         let [now, _] = walk.step(DT, Some(1.5)).pose.leg_r;

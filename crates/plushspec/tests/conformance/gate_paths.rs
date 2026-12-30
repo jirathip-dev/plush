@@ -1,9 +1,7 @@
-use crate::ci_workflows::repo_root;
-use crate::runnable::crate_files;
-use crate::toml::{Value, find, read};
-use std::error::Error;
-use std::fs;
+use crate::{Checked, here, none, repo_root};
 use std::path::PathBuf;
+use xtask::rust::crate_files;
+use xtask::toml::{Value, find, read};
 
 fn holds_a_property(line: &str) -> bool {
     let code = |before: &str| !before.contains('"') && !before.contains("//");
@@ -30,22 +28,18 @@ fn missed_by_the_gate(files: &[(PathBuf, String)]) -> Vec<String> {
         .collect()
 }
 
-fn texts(folder: &str) -> Result<Vec<(PathBuf, String)>, Box<dyn Error>> {
+fn texts(folder: &str) -> Checked<Vec<(PathBuf, String)>> {
     let all = crate_files(&repo_root())?.into_iter();
     let own = all.filter(|(path, _)| path.starts_with(folder));
     Ok(own.map(|(path, text)| (path.into(), text)).collect())
 }
 
 #[test]
-fn every_property_test_is_in_a_module_the_gate_runs() -> Result<(), Box<dyn Error>> {
+fn every_property_test_is_in_a_module_the_gate_runs() -> Checked {
     let files = texts("crates/")?;
     assert!(files.iter().any(|(_, t)| t.lines().any(holds_a_property)));
-    let missed = missed_by_the_gate(&files);
-    assert!(
-        missed.is_empty(),
-        "`rust/proptest` runs only tests with `prop` in their path: move these into a `property_*` module\n{}",
-        missed.join("\n")
-    );
+    let why = "`rust/proptest` runs only tests with `prop` in their path: move these into a `property_*` module";
+    none(&missed_by_the_gate(&files), why);
     Ok(())
 }
 
@@ -90,15 +84,11 @@ fn run_twice(files: &[(PathBuf, String)]) -> Vec<String> {
 }
 
 #[test]
-fn bug_133_no_sewn_test_runs_in_both_test_gates() -> Result<(), Box<dyn Error>> {
+fn bug_133_no_sewn_test_runs_in_both_test_gates() -> Checked {
     let files = texts("crates/plush-sewn/")?;
     assert!(files.iter().any(|(_, text)| text.contains("#[test]")));
-    let twice = run_twice(&files);
-    assert!(
-        twice.is_empty(),
-        "sewn tests bake whole toys, and `rust/proptest` runs each test with `prop` in its path again: rename these\n{}",
-        twice.join("\n")
-    );
+    let why = "sewn tests bake whole toys, and `rust/proptest` runs each test with `prop` in its path again: rename these";
+    none(&run_twice(&files), why);
     Ok(())
 }
 
@@ -110,7 +100,7 @@ fn bug_133_a_test_that_would_run_twice_is_seen() {
     assert_eq!(run_twice(&files), wanted);
 }
 
-fn budget(config: &str, gate: &str) -> Result<Option<u32>, Box<dyn Error>> {
+fn budget(config: &str, gate: &str) -> Checked<Option<u32>> {
     match find(&read(config)?, &["budgets", gate]) {
         Some(Value::Bare(seconds)) => Ok(Some(seconds.replace('_', "").parse()?)),
         Some(other) => Err(format!("`{gate}` has no whole number of seconds: {other:?}").into()),
@@ -119,18 +109,15 @@ fn budget(config: &str, gate: &str) -> Result<Option<u32>, Box<dyn Error>> {
 }
 
 #[test]
-fn bug_133_the_test_gate_gives_a_slow_runner_twice_the_usual_time() -> Result<(), Box<dyn Error>> {
-    let config = fs::read_to_string(repo_root().join(".gatekeeper/config.toml"))?;
+fn bug_133_the_test_gate_gives_a_slow_runner_twice_the_usual_time() -> Checked {
+    let config = here(".gatekeeper/config.toml")?;
     let seconds = budget(&config, "rust/test")?.ok_or("rust/test has the pack's budget, 300 s")?;
-    assert!(
-        seconds >= 600,
-        "a slow hosted runner took 304 s; {seconds} s"
-    );
+    assert!(seconds >= 600, "a slow runner took 304 s; {seconds} s");
     Ok(())
 }
 
 #[test]
-fn bug_133_a_budget_is_read_however_it_is_spelled() -> Result<(), Box<dyn Error>> {
+fn bug_133_a_budget_is_read_however_it_is_spelled() -> Checked {
     for text in [
         "[budgets]\n\"rust/test\" = 600",
         "[budgets]\n\"rust/test\" = 600 # slow runners",

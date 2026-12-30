@@ -1,1 +1,1 @@
-"crates/plush-loom/src/lib.rs" = "public plush to loom adapter: a game bakes a plush into loom meshes, one list a pose"
+"crates/plush-loom/src/lib.rs" = "public plush to loom adapter: re-exports what Rust hosts pose, move and dress a figure with"

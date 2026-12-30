@@ -1,7 +1,5 @@
-use crate::ci_workflows::repo_root;
-use crate::toml::{Entry, Value, read};
-use std::error::Error;
-use std::fs;
+use crate::{Checked, here};
+use xtask::toml::{Entry, Value, read};
 
 const PROOFS: [&str; 2] = [
     "crates/plushspec/src/proofs/**",
@@ -23,16 +21,16 @@ fn allowed() -> Vec<Entry> {
 }
 
 #[test]
-fn nothing_but_proofs_and_the_device_is_kept_from_the_mutant_gates() -> Result<(), Box<dyn Error>> {
-    let config = fs::read_to_string(repo_root().join(".cargo/mutants.toml"))?;
+fn nothing_but_proofs_and_the_device_is_kept_from_the_mutant_gates() -> Checked {
+    let config = here(".cargo/mutants.toml")?;
     let why = "any other setting here can hide mutants from every gate";
     assert_eq!(read(&config)?, allowed(), "{why}");
     Ok(())
 }
 
 #[test]
-fn an_exclusion_is_seen_however_toml_spells_it() -> Result<(), Box<dyn Error>> {
-    let config = fs::read_to_string(repo_root().join(".cargo/mutants.toml"))?;
+fn an_exclusion_is_seen_however_toml_spells_it() -> Checked {
+    let config = here(".cargo/mutants.toml")?;
     let file = "crates/plush-sewn/src/form/solid.rs";
     let first = "exclude_globs = [";
     assert!(config.contains(first), "{config}");

@@ -1,8 +1,7 @@
-use super::runnable::{Files, code, conditions, crate_files, declared};
-use crate::ci_workflows::repo_root;
-use crate::toml::read;
-use std::error::Error;
+use crate::{Checked, none, repo_root};
 use std::fs;
+use xtask::rust::{Files, code, conditions, crate_files, declared};
+use xtask::toml::read;
 
 fn condition(manifest: &str) -> Result<Option<String>, String> {
     let entries = read(manifest)?;
@@ -68,7 +67,7 @@ fn unguarded(files: &Files, folder: &str, when: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_module_that_needs_proptest_is_built_only_where_it_is() -> Result<(), Box<dyn Error>> {
+fn a_module_that_needs_proptest_is_built_only_where_it_is() -> Checked {
     let root = repo_root();
     let files = crate_files(&root)?;
     let mut seen = Vec::new();
@@ -79,12 +78,9 @@ fn a_module_that_needs_proptest_is_built_only_where_it_is() -> Result<(), Box<dy
             continue;
         };
         let folder = format!("{}/", folder.strip_prefix(&root)?.display());
-        let wrong = unguarded(&files, &folder, &when);
-        assert!(
-            wrong.is_empty(),
-            "proptest is not there for every target: put `{when}` on the `mod` of these\n{}",
-            wrong.join("\n")
-        );
+        let why =
+            format!("proptest is not there for every target: put `{when}` on the `mod` of these");
+        none(&unguarded(&files, &folder, &when), &why);
         seen.push(folder);
     }
     seen.sort();

@@ -54,11 +54,17 @@ paths = ["crates/plush-sewn/src/**"]
 mods = ["plush_sewn"]
 may_use = ["core", "plush-loom"]
 
+[[layer]]
+name = "xtask"
+paths = ["xtask/src/**"]
+mods = ["xtask"]
+may_use = []
+
 [[ban]]
 pattern = "loom"
-paths = ["Cargo.toml", "crates/*/Cargo.toml", "spec/**"]
+paths = ["Cargo.toml", "crates/*/Cargo.toml", "xtask/Cargo.toml", "spec/**"]
 except = ["crates/plush-loom/Cargo.toml", "crates/plush-sewn/Cargo.toml"]
-reason = "siblings: only the shared plush-loom adapter and the plush-sewn toys beside it depend on the engine; the format and the other crates never name it"
+reason = "siblings: only the shared plush-loom adapter and the plush-sewn toys beside it depend on the engine; the spec and the other crates never name it"
 comments = true
 ignore_case = true
 
@@ -83,22 +89,15 @@ comments = true
 [[ban]]
 pattern = "Kokoro"
 paths = ["crates/**", "spec/**"]
-reason = "text to speech belongs to the app that talks; the format carries a neutral tts_voice hint"
+reason = "text to speech belongs to the app that talks"
 comments = true
 ignore_case = true
 
 [[ban]]
-pattern = "default_tts_voice"
-paths = ["crates/**"]
-except = ["crates/plushspec/src/convert/**"]
-reason = "an old key lives only in the step that converts it; the types know the current version alone"
-
-[[ban]]
-pattern = "outdoor"
-paths = ["crates/**"]
-except = ["crates/plushspec/src/convert/**"]
-reason = "a version 1 backdrop name lives only in the step that converts it; plush's source holds no room"
-ignore_case = true
+pattern = ".plush.json"
+paths = ["crates/**", "spec/**"]
+reason = "a toy's body is described in one way, a plush-sewn pattern; the recipe format is gone (#139)"
+comments = true
 
 [[ban]]
 pattern = "terrain"
@@ -110,12 +109,12 @@ ignore_case = true
 policy = "strict"
 
 [[size]]
-paths = ["crates/*/src/**/*.rs", "crates/*/tests/**/*.rs"]
+paths = ["crates/*/src/**/*.rs", "crates/*/tests/**/*.rs", "xtask/src/**/*.rs"]
 max_file_lines = 300
 max_fn_lines = 60
 
 [[size]]
-paths = ["Cargo.toml", "crates/*/Cargo.toml"]
+paths = ["Cargo.toml", "crates/*/Cargo.toml", "xtask/Cargo.toml"]
 max_file_lines = 100
 
 [[size]]

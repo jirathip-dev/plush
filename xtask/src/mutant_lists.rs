@@ -1,0 +1,32 @@
+pub const OWED: [&str; 22] = [
+    "crates/plush-loom/src/articulated/",
+    "crates/plush-loom/src/expression.rs",
+    "crates/plush-loom/src/face.rs",
+    "crates/plush-loom/src/gear.rs",
+    "crates/plush-loom/src/gesture.rs",
+    "crates/plush-loom/src/ground.rs",
+    "crates/plush-loom/src/leg.rs",
+    "crates/plush-loom/src/lib.rs",
+    "crates/plush-loom/src/loadout.rs",
+    "crates/plush-loom/src/portrait.rs",
+    "crates/plush-loom/src/reaction.rs",
+    "crates/plush-loom/src/reaction_keys.rs",
+    "crates/plush-loom/src/talk.rs",
+    "crates/plush-sewn/src/cloth/",
+    "crates/plush-sewn/src/doll/",
+    "crates/plush-sewn/src/face/",
+    "crates/plush-sewn/src/fleece/",
+    "crates/plush-sewn/src/hard/",
+    "crates/plush-sewn/src/lib.rs",
+    "crates/plush-sewn/src/needle/",
+    "crates/plush-sewn/src/pattern/",
+    "crates/plush-sewn/src/toy/",
+];
+
+pub const WEEKLY: [&str; 5] = [
+    "crates/plushspec/src/",
+    "crates/plush-animalese/src/",
+    "crates/plush-loom/src/blend.rs",
+    "crates/plush-loom/src/footing.rs",
+    "crates/plush-loom/src/marks.rs",
+];

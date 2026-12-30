@@ -2,25 +2,25 @@
 
 Guidance for coding agents working in this repository. `CLAUDE.md` imports this file; edit this one.
 
-`plush` is a pure-Rust Cargo workspace for procedural SDF plush characters: the PlushSpec format, one
-CPU core, Animalese speech, and two crates for the `loom` engine:
-the adapter and the sewn toys. See `README.md` for goals and non-goals, and `docs/architecture/plush-workspace/` for the ADR.
+`plush` is a pure-Rust Cargo workspace for plush characters: the core that poses and walks a figure, Animalese speech, and
+two crates for the `loom` engine: the adapter and the sewn toys. A toy's body is described in one way, a
+`plush-sewn` pattern. See `README.md` for goals and non-goals, and `docs/architecture/plush-workspace/` for the ADR.
 
 ## Workspace layout
 
 | Path | Crate | What it is | May use |
 | --- | --- | --- | --- |
-| `crates/plushspec` | `plushspec` | Character, outfit, scene, prop and pose format and the CPU evaluator (read, resolve, rig, pose, gait, walk). The single source of truth. | — |
+| `crates/plushspec` | `plushspec` | The rig, poses, pose library, gait, walk and saved soft motion. The single source of truth for them. | — |
 | `crates/plush-animalese` | `plush_animalese` | Procedural, data-driven Animalese speech synthesis and visemes. | `plushspec` |
-| `crates/plush-loom` | `plush_loom` | Engine adapter: hands Plush SDF fields, poses and materials to `loom`. | `plushspec` |
-| `crates/plush-sewn` | `plush_sewn` | Toys sewn as one skin with fitted clothes, drawn by `loom`. Guide: `docs/sewn-toys.md`. | `plushspec`, `plush-loom` |
+| `crates/plush-loom` | `plush_loom` | Engine adapter: body shapes, activities, gestures, faces and gear in `loom`'s types. | `plushspec` |
+| `crates/plush-sewn` | `plush_sewn` | Toys sewn as one skin from a pattern, with fitted clothes, drawn by `loom`: the one way to make a toy. Guide: `docs/sewn-toys.md`. | `plushspec`, `plush-loom` |
+| `xtask` | `xtask` | Not published, and no part of a toy: the TOML, YAML and Rust readers and the lists of laws and mutant gates that `plushspec`'s tests check this repo with. | — |
 
 Other paths:
 
-- `spec/MATH.md`, `spec/BODY.md` — the maths reference and the body language.
-- `spec/schemas/` (also `schema/`) — JSON Schemas for `.plush.json`, `.outfit.json`, `.poses.json`, `.scene.json`, `.prop.json`, `.motion.json`, and single primitives.
-- `spec/fixtures/` (also `fixtures/`) — neutral test plush, scenes and conformance fixtures; older versions under `v1/`, `v2/`.
-- `crates/plushspec/src/convert/` — steps that convert older schema versions.
+- `spec/MATH.md`, `spec/BODY.md` — the units, gait and walk; the rig, poses and soft motion.
+- `spec/schemas/` (also `schema/`) — JSON Schemas for `.poses.json` and `.motion.json`.
+- `spec/fixtures/` (also `fixtures/`) — the neutral figure, poses and motion, and the conformance fixtures.
 - `.gatekeeper/` — the gate runner and its laws; `.drover/` — repo rules and the architecture check (`arch.toml`).
 
 ## Verification
@@ -43,7 +43,7 @@ Commit the `.proptest-regressions` file a failure leaves beside its test, with t
 `plush-sewn` keeps its own beside the code: `form/solid/tests/property_solid.rs` holds `form/solid.rs` and all under `form/solid/`.
 Take their `config()` from `count/tests/any.rs`: it leaves the number of cases to the gate, so the nightly run tries 10000.
 `every_source_is_held_by_a_law_or_a_property_or_owed_by_name` holds the list of what neither holds yet: it only gets shorter.
-That list, `law_lists.rs`, names each file alone. Only a law or property that a gate runs counts: not one that is off, ignored or empty.
+That list, `xtask/src/law_lists.rs`, names each file alone. Only a law or property that a gate runs counts: not one that is off, ignored or empty.
 `proptest` is not built for wasm, so put `#[cfg(not(target_family = "wasm"))]` on the `mod` of each `property_*` and `any` there,
 and of each `property_*` and `cycles` in `plush-loom`'s tests.
 Keep `prop` out of the names of `plush-sewn`'s other tests, which bake whole toys: that gate would run each of them again.
@@ -76,21 +76,24 @@ line from the crate's `Cargo.toml`; `a_library_that_skips_doctests_holds_none` f
 ## Hard rules
 
 - **Rust only.** No handwritten Swift/Metal `PlushKit`, no `plush-msl`, no `xcframework` builds in this repo.
-- **Neutral format only.** No private character recipes, brand names or app-specific assets; they live in each app's own repository.
-- **Exact math.** Every formula in `spec/MATH.md` matches the fixtures (`spec/fixtures/sdf-conformance-v1.json`,
-  `spec/fixtures/body-conformance-v2.json`) in `plushspec` to `<= 1e-5`.
+- **One body format.** A toy's body is a `plush-sewn` pattern. The old recipe files (`.plush.json`) are gone (#139): add no
+  second way.
+- **Neutral format only.** No private characters, brand names or app-specific assets; they live in each app's own repository.
+- **Exact math.** Every formula in `spec/MATH.md` matches the fixtures (`spec/fixtures/gait-conformance-v1.json`,
+  `spec/fixtures/walk-conformance-v2.json`) in `plushspec` to `<= 1e-5`.
 - **Versioned schema changes.** A breaking change bumps `schema_version` and ships the step from the version
-  before in `crates/plushspec/src/convert/` in the same PR. Readers convert older files and refuse only newer
-  ones with `UnsupportedSchemaVersion`.
+  before in the same PR. A reader refuses every version it cannot read with `UnsupportedSchemaVersion`. `.motion.json`,
+  the one versioned file, is at its first version.
 - **Runner labels.** Never hardcode runner labels in `.github/workflows/ci.yml` (it is frozen); use `GATEKEEPER_RUNNERS`.
 
 ## Architecture checks (`.drover/arch.toml`)
 
-- Layers follow the "May use" column above; `plushspec` depends on no other workspace crate.
+- Layers follow the "May use" column above; `plushspec` depends on no other workspace crate, and only its tests
+  use `xtask`.
 - Only `crates/plush-loom/Cargo.toml` and `crates/plush-sewn/Cargo.toml` name `loom` or `wgpu`. The other crates open no GPU device.
-- No speech-to-text or text-to-speech engines in `crates/` or `spec/`; the format carries a neutral `tts_voice` hint.
+- No speech-to-text or text-to-speech engines in `crates/` or `spec/`.
 - No terrain in crate sources: plush asks the host's `Ground` one point at a time.
-- Old schema keys and names live only in `crates/plushspec/src/convert/`.
+- Nothing in `crates/` or `spec/` names a `.plush.json` file.
 - Size limits: Rust files `<= 300` lines, functions `<= 60` lines; `Cargo.toml` files `<= 100` lines; workflow files `<= 200` lines.
 
 ## Code style

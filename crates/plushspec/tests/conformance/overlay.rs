@@ -1,4 +1,4 @@
-use super::{Checked, assert_close, load_neutral_plush};
+use super::{Checked, assert_close};
 use plushspec::{
     GaitPose, Idle, PlushGait, PlushRigPose, blend, cycle, gait_fraction, overlay, pose_library,
     sample_gait, walking_pose,
@@ -88,14 +88,14 @@ fn idle_breathes_sways_and_blinks_on_its_own_clocks() {
 }
 
 #[test]
-fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() -> Checked {
+fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() {
     let base = PlushRigPose {
         y: 0.5,
         roll: 1.0,
         tail: 2.0,
         ..PlushRigPose::default()
     };
-    let rest = sample_gait(&load_neutral_plush()?.spec().gait, 0.0, 0.0);
+    let rest = sample_gait(&gait(), 0.0, 0.0);
     assert_eq!(overlay(&base, &rest, Idle::default()), base);
     let gait = GaitPose {
         pelvis_y_offset: 0.25,
@@ -129,7 +129,6 @@ fn an_overlay_adds_the_gait_and_the_idle_life_to_the_pose() -> Checked {
         ..got
     };
     assert_eq!(kept, base);
-    Ok(())
 }
 
 #[test]

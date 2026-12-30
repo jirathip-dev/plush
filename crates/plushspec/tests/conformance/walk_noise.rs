@@ -1,7 +1,6 @@
 use super::walk_grounds::{DT, SPOT, TURN_FROM, TURN_TO, grounds, stances};
-use super::{Checked, raw, walk_fixture};
-use plushspec::Plush;
-use plushspec::walk::{Ground, Stance, Walker};
+use super::{Checked, Figure, walk_fixture};
+use plushspec::walk::{Ground, Stance};
 
 struct Inputs {
     heading: f32,
@@ -27,8 +26,8 @@ fn nudged(heading: f32, spot: [f32; 2]) -> Vec<Inputs> {
     out
 }
 
-fn walk(plush: &Plush, ground: &dyn Ground, steps: usize, inputs: &Inputs) -> Vec<Stance> {
-    let walker = Walker::new(plush, [0.0, 0.0], inputs.heading);
+fn walk(figure: &Figure, ground: &dyn Ground, steps: usize, inputs: &Inputs) -> Vec<Stance> {
+    let walker = figure.walker([0.0, 0.0], inputs.heading);
     stances(walker, inputs.spot, ground, [inputs.dt].repeat(steps))
 }
 
@@ -62,24 +61,24 @@ fn degrees(stances: &[Stance]) -> Vec<[f32; 6]> {
     stances.iter().map(ik_degrees).collect()
 }
 
-fn fixture() -> Checked<(Plush, usize, f32)> {
+fn fixture() -> Checked<(Figure, usize, f32)> {
     let own = walk_fixture::read()?;
-    let plush = Plush::read(&raw(&own.plush)?)?;
-    Ok((plush, own.steps, own.ik_angle_tolerance))
+    let figure = super::fixture(&own.figure)?;
+    Ok((figure, own.steps, own.ik_angle_tolerance))
 }
 
 fn stays_within_tolerance(heading: f32, spot: [f32; 2], steps: usize) -> Checked {
-    let (plush, _, ik) = fixture()?;
+    let (figure, _, ik) = fixture()?;
     let exact = Inputs {
         heading,
         spot,
         dt: DT,
     };
     for (name, ground) in grounds() {
-        let base = degrees(&walk(&plush, ground, steps, &exact));
+        let base = degrees(&walk(&figure, ground, steps, &exact));
         let mut moved = false;
         for (i, inputs) in nudged(heading, spot).iter().enumerate() {
-            let other = degrees(&walk(&plush, ground, steps, inputs));
+            let other = degrees(&walk(&figure, ground, steps, inputs));
             let width = widest(&base, &other).map_err(|e| format!("{name}, nudge {i}: {e}"))?;
             assert!(
                 width <= ik,

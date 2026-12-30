@@ -1,5 +1,5 @@
+use crate::Checked;
 use crate::ledger::Repo;
-use std::error::Error;
 use std::path::PathBuf;
 
 fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
@@ -33,7 +33,7 @@ fn of_sewn(own: &str, more: &[&str]) -> (String, String, Vec<String>) {
 }
 
 #[test]
-fn a_property_that_is_taken_away_is_seen() -> Result<(), Box<dyn Error>> {
+fn a_property_that_is_taken_away_is_seen() -> Checked {
     let mut repo = Repo::here()?;
     let whole = repo.files.clone();
     for (own, more) in PROPERTIES {
@@ -79,7 +79,7 @@ fn a_property_that_is_taken_away_is_seen() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_property_gate_that_is_off_holds_nothing() -> Result<(), Box<dyn Error>> {
+fn a_property_gate_that_is_off_holds_nothing() -> Checked {
     let mut repo = Repo::here()?;
     let config = repo.config.clone();
     let all = PROPERTIES.map(|(own, more)| of_sewn(own, more).2);
@@ -115,15 +115,12 @@ fn a_property_gate_that_is_off_holds_nothing() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn a_law_that_is_off_holds_nothing() -> Result<(), Box<dyn Error>> {
+fn a_law_that_is_off_holds_nothing() -> Checked {
     let mut repo = Repo::here()?;
     let config = repo.config.clone();
     let gates = repo.gates.clone();
     for (law, source) in [
-        ("law-primitive-schema", "types.rs"),
-        ("law-schema-chain", "convert/mod.rs"),
-        ("law-body-value", "body/value.rs"),
-        ("law-noise-hash1", "body/noise.rs"),
+        ("law-frame-compose", "math.rs"),
         ("law-pose-blend", "rig/pose.rs"),
         ("law-leg-drop", "walk/legs.rs"),
     ] {

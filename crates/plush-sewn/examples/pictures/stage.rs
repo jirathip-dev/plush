@@ -96,7 +96,7 @@ impl Stage {
         })
     }
 
-    pub fn scene(&self, from: Vec3, to: Vec3, fov: f32) -> Scene {
+    pub(crate) fn scene(&self, from: Vec3, to: Vec3, fov: f32) -> Scene {
         let eye = Eye {
             view: looking(from, to),
             proj: perspective(fov, f32::from(self.size.0) / f32::from(self.size.1)),
