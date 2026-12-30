@@ -5,6 +5,8 @@ mod motion;
 #[cfg(kani)]
 mod proofs;
 pub mod rig;
+#[cfg(test)]
+mod tests;
 pub mod types;
 pub mod walk;
 

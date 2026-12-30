@@ -84,3 +84,9 @@ pub fn activity_pose(activity: Activity, expression: Expression, phase: f32) -> 
     pose.mouth.0 |= face.mouth.0;
     pose
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_expression;
+}

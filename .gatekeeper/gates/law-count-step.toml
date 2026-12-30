@@ -1,0 +1,17 @@
+about = "L34: step stays in [0, 1], for both ends and the value on {-128..127}*0.0625 and unequal ends"
+fix = "fix step in crates/plush-sewn/src/count.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plush-sewn/src/count.rs",
+  "crates/plush-sewn/src/count/proofs.rs",
+  "crates/plush-sewn/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-count-step.toml",
+]
+run = "{tool:kani} kani -p plush-sewn --exact --harness count::proofs::step_is_a_share"
+
+[law]
+holds = ["crates/plush-sewn/src/count/proofs.rs"]

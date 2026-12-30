@@ -166,3 +166,6 @@ impl SoftMotion {
         Ok(serde_json::to_string(&Object(self))?)
     }
 }
+
+#[cfg(test)]
+mod tests;

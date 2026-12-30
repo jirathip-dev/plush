@@ -114,3 +114,10 @@ pub fn note(
 pub(crate) fn narrow(x: f64) -> f32 {
     x as f32
 }
+
+#[cfg(test)]
+mod tests {
+    #[path = "../../../plushspec/tests/conformance/cycles.rs"]
+    pub(crate) mod cycles;
+    mod property_lib;
+}

@@ -97,3 +97,10 @@ fn tilt(slope: [f32; 2], heading: f32) -> f32 {
     let [fx, fz] = forward(heading);
     (-slope[0].mul_add(fx, slope[1] * fz).atan()).clamp(-TILT, TILT)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_stand;
+}

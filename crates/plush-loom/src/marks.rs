@@ -53,3 +53,9 @@ pub const fn walk_marks() -> [Mark; 2] {
         Mark::new(Cue::Footfall(Foot::Right), 0.75),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_marks;
+}

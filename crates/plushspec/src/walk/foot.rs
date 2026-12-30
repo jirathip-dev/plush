@@ -121,3 +121,10 @@ impl Foot {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_foot;
+}

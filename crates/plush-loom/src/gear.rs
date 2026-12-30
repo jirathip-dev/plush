@@ -142,3 +142,9 @@ fn belt(body: &BodyShape) -> Vec<Piece> {
         block(Tone::Trim, buckle, Vec3::new(0.13, 0.11, 0.05)),
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_gear;
+}

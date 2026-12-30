@@ -259,3 +259,9 @@ fn within(value: f32, low: f32, high: f32) -> f32 {
         0.0
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_face;
+}

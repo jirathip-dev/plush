@@ -1,6 +1,6 @@
 use std::f32::consts::FRAC_PI_2;
 
-use plush_loom::{Activity, Expression, activity_pose, portrait_pose};
+use plush_loom::{Expression, activity_pose, portrait_pose};
 use plushspec::PlushRigPose;
 
 use crate::articulation::{ACTIVITIES, EXPRESSIONS};
@@ -39,14 +39,10 @@ fn every_activity_plays_the_key_poses_of_its_fixture_entry() -> Result {
 }
 
 #[test]
-fn an_expression_gives_its_eyes_and_mouth_unless_the_activity_has_its_own() -> Result {
+fn a_portrait_is_the_still_of_its_expression() -> Result {
     for expression in EXPRESSIONS {
         let still = pose(&format!("expression.{expression:?}").to_lowercase())?;
         assert_eq!(portrait_pose(expression), still);
-        let carry = activity_pose(Activity::Carry, expression, 0.5);
-        assert_eq!((&carry.eyes, carry.mouth), (&still.eyes, still.mouth));
-        assert_eq!(activity_pose(Activity::Sleep, expression, 0.5).eyes, "shut");
-        assert!(activity_pose(Activity::Celebrate, expression, 0.5).mouth.0);
     }
     Ok(())
 }

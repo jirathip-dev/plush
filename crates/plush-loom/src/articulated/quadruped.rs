@@ -209,3 +209,9 @@ impl Quadruped {
         push(parts, PartSlot::Foot, Mat4::from_translation(ankle), foot);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_quadruped;
+}

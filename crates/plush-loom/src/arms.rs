@@ -114,8 +114,5 @@ impl Arms {
 #[cfg(test)]
 mod tests {
     #[cfg(not(target_family = "wasm"))]
-    #[path = "../../../../plushspec/tests/conformance/cycles.rs"]
-    mod cycles;
-    #[cfg(not(target_family = "wasm"))]
     mod property_arms;
 }

@@ -170,3 +170,9 @@ pub(crate) fn part(pose: &mut PlushRigPose, by: f32) {
 fn envelope(progress: f32) -> f32 {
     ease((progress / RISE).min(1.0)) * ease(((1.0 - progress) / RISE).min(1.0))
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_talk;
+}

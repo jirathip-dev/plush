@@ -45,3 +45,8 @@ pub fn viseme_of(samples: &[f32], sample_rate: f32) -> Viseme {
     let smile = ((zcr - 0.05) * 6.0 - round * 0.45).clamp(-0.3, 1.0);
     Viseme { open, round, smile }
 }
+
+#[cfg(test)]
+mod tests {
+    mod property_viseme;
+}

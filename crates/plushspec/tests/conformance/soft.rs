@@ -39,57 +39,9 @@ fn a_saved_motion_reads_as_it_is_written_down() -> Checked {
     Ok(())
 }
 
-#[test]
-fn only_this_version_is_read() -> Checked {
-    for version in [0, 2, 9] {
-        let got = with("/schema_version", version.into())?;
-        assert!(
-            matches!(got, Err(PlushSpecError::UnsupportedSchemaVersion(n)) if n == version),
-            "{version}: {got:?}"
-        );
-    }
-    Ok(())
-}
-
 fn with(at: &str, value: Value) -> Checked<Result<SoftMotion, PlushSpecError>> {
     let own = edited(MOTION, &[(at, value)])?;
     Ok(SoftMotion::from_json_str(&own.to_string()))
-}
-
-#[test]
-fn a_number_out_of_its_range_is_refused_by_name() -> Checked {
-    let place = json!({ "on": [0, 4, 2], "by": [0.0, 0.0, 0.0] });
-    for (at, value, why) in [
-        ("/seconds", json!(0.0), "seconds and grain"),
-        ("/seconds", json!(-1.0), "seconds and grain"),
-        ("/grain", json!(0.0), "seconds and grain"),
-        ("/grain", json!(1e39), "seconds and grain"),
-        (
-            "/frames/1/moved/1",
-            place,
-            "frame 1, moved: one place twice",
-        ),
-        ("/frames/1/moved/0/by/2", json!(1e39), "frame 1, moved: not"),
-        ("/frames/1/late/tail/3", json!(0.9), "frame 1, late"),
-        ("/frames/1/late/tail/3", json!(0.7), "frame 1, late"),
-        ("/frames/1/marks/0/at/0", json!(-1e39), "frame 1, marks"),
-        ("/frames/1/marks/0/radius", json!(-0.1), "frame 1, marks"),
-        ("/frames/1/marks/0/radius", json!(1e39), "frame 1, marks"),
-        ("/frames/1/marks/1/wet", json!(1.01), "frame 1, marks"),
-        ("/frames/2/marks/0/pressed", json!(-0.01), "frame 2, marks"),
-    ] {
-        match with(at, value)? {
-            Err(e @ PlushSpecError::MotionNotSound { .. }) => {
-                let told = e.to_string();
-                assert!(told.contains(why), "{at}: {told}");
-                assert!(told.starts_with("a soft motion is not sound: "), "{told}");
-            }
-            other => return Err(format!("{at}: {other:?}").into()),
-        }
-    }
-    let edge = with("/frames/2/marks/0/pressed", json!(1.0))?;
-    assert!(edge.is_ok() && with("/frames/2/marks/0/radius", json!(0.0))?.is_ok());
-    Ok(())
 }
 
 #[test]
@@ -170,7 +122,7 @@ fn a_field_of_nothing_moves_nothing() {
 }
 
 #[test]
-fn a_motion_starts_empty_and_only_with_sound_steps() -> Checked {
+fn a_motion_starts_empty() -> Checked {
     let own = SoftMotion::new("own", 0.5, 0.25)?;
     assert_eq!(
         (own.id.as_str(), own.seconds, own.grain),
@@ -178,11 +130,5 @@ fn a_motion_starts_empty_and_only_with_sound_steps() -> Checked {
     );
     assert_eq!(own.frames.len(), 0);
     assert_eq!(SoftMotion::from_json_str(&own.to_json()?)?, own);
-    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        for (seconds, grain) in [(bad, 0.25), (0.5, bad)] {
-            let got = SoftMotion::new("own", seconds, grain);
-            assert!(matches!(got, Err(PlushSpecError::MotionNotSound { .. })));
-        }
-    }
     Ok(())
 }

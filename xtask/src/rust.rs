@@ -104,7 +104,8 @@ pub fn declared<'a>(text: &'a str, module: &str) -> Option<Vec<&'a str>> {
 pub fn conditions<'a>(files: &'a Files, path: &str) -> Option<Vec<&'a str>> {
     let (source, module) = path.strip_suffix(".rs")?.split_once("/tests/")?;
     let outer = files.get(&format!("{source}.rs"));
-    let outer = outer.or_else(|| files.get(&format!("{source}/mod.rs")))?;
+    let outer = outer.or_else(|| files.get(&format!("{source}/mod.rs")));
+    let outer = outer.or_else(|| files.get(&format!("{source}/lib.rs")))?;
     let inner = files.get(&format!("{source}/tests.rs")).unwrap_or(outer);
     let own = declared(inner, module)?;
     Some([declared(outer, "tests")?, own].concat())

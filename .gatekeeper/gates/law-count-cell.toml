@@ -1,0 +1,17 @@
+about = "L33: cell is the floor of its value, for every f32 in [-30000, 30000]"
+fix = "fix cell in crates/plush-sewn/src/count.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plush-sewn/src/count.rs",
+  "crates/plush-sewn/src/count/proofs.rs",
+  "crates/plush-sewn/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-count-cell.toml",
+]
+run = "{tool:kani} kani -p plush-sewn --exact --harness count::proofs::cell_is_the_floor"
+
+[law]
+holds = ["crates/plush-sewn/src/count/proofs.rs"]

@@ -131,16 +131,6 @@ fn notes_samples_and_mouths_match_the_swift_engine() -> Result {
     Ok(())
 }
 
-#[test]
-fn a_higher_voice_speaks_higher() -> Result {
-    let start = |pitch_hz| {
-        let made = note('a', PlushMood::Cozy, &Voice { pitch_hz }, None, 0.5);
-        made.map(|note| note.start_hz).ok_or("no note")
-    };
-    assert!(start(1.2 * 390.0)? > start(390.0)?);
-    Ok(())
-}
-
 const RATE: f32 = 24_000.0;
 
 fn held(tone: Tone, seconds: f32, open: f32) -> Note {
@@ -204,36 +194,6 @@ fn a_mouth_shows_from_two_hundredths_open() -> Result {
         .viseme();
     assert_eq!(shut, Viseme::default());
     Ok(())
-}
-
-#[test]
-fn a_note_without_length_is_silent() {
-    for seconds in [0.0, -0.0, -1.0, f32::NEG_INFINITY, f32::NAN] {
-        let (synth, out) = heard(&held(Tone::Voiced, seconds, 1.0), 480);
-        assert!(out.iter().all(|s| s.abs() <= 0.0), "{seconds}: {out:?}");
-        assert_eq!(synth.viseme(), Viseme::default(), "{seconds}");
-    }
-}
-
-#[test]
-fn a_synth_on_a_bad_clock_is_silent_idle_and_playing() {
-    let lengths = [1.0, f32::INFINITY, 0.0, -0.0, -1.0, f32::NAN];
-    let notes = lengths.map(|seconds| Some(held(Tone::Voiced, seconds, 1.0)));
-    for rate in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.0, -0.0, -RATE] {
-        for note in [None].iter().chain(&notes) {
-            let mut synth = Synth::new(rate);
-            if let Some(note) = note {
-                synth.play(note);
-            }
-            for block in 0..3 {
-                let mut out = [1.0; 480];
-                synth.render(&mut out);
-                let what = format!("rate {rate}, block {block}, {note:?}");
-                assert!(out.iter().all(|s| s.abs() <= 0.0), "{what}");
-                assert_eq!(synth.viseme(), Viseme::default(), "{what}");
-            }
-        }
-    }
 }
 
 #[test]

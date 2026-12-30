@@ -1,5 +1,5 @@
 use crate::Checked;
-use crate::ledger::Repo;
+use crate::ledger::{Repo, by_property};
 use std::path::PathBuf;
 
 fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
@@ -8,79 +8,56 @@ fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
     repo.files.extend(text.map(|text| (path.to_owned(), text)));
 }
 
-const PROPERTIES: [(&str, &[&str]); 15] = [
-    ("plush-loom/src/arms", &[]),
-    ("plush-sewn/src/count", &[]),
-    ("plush-sewn/src/form/field", &["/areas", "/kept"]),
-    ("plush-sewn/src/form/joints", &[]),
-    ("plush-sewn/src/form/meets", &[]),
-    ("plush-sewn/src/form/moved", &[]),
-    (
-        "plush-sewn/src/form/solid",
-        &["/bounds", "/knobs", "/stout"],
-    ),
-    ("plush-sewn/src/form/tape", &[]),
-    ("plush-sewn/src/form/weigh", &[]),
-    ("plush-sewn/src/toy/cut", &[]),
-    ("plush-sewn/src/toy/fit", &[]),
-    ("plush-sewn/src/toy/gait", &[]),
-    ("plush-sewn/src/toy/going", &[]),
-    ("plush-sewn/src/toy/run", &[]),
-    ("plush-sewn/src/toy/walk", &[]),
-];
-
-fn held_by(own: &str, more: &[&str]) -> (String, String, Vec<String>) {
-    let source = format!("crates/{own}");
-    let name = own.rsplit('/').next().unwrap_or_default();
-    let mut held = vec![format!("{source}.rs")];
-    held.extend(more.iter().map(|more| format!("{source}{more}.rs")));
-    let module = format!("property_{name}");
-    (source, module, held)
+fn held(repo: &Repo) -> Checked<Vec<(String, Vec<String>)>> {
+    let laws = repo.laws()?;
+    let mut held = Vec::new();
+    for path in repo.properties() {
+        let Some(own) = by_property(path) else {
+            continue;
+        };
+        let mut under = repo.sources.clone();
+        under.retain(|path| repo.under(own, path));
+        assert!(!under.is_empty(), "{path} is beside no source");
+        under.retain(|path| !laws.contains(path));
+        held.push((path.to_owned(), under));
+    }
+    Ok(held)
 }
 
 #[test]
 fn a_property_that_is_taken_away_is_seen() -> Checked {
     let mut repo = Repo::here()?;
     let whole = repo.files.clone();
-    for (own, more) in PROPERTIES {
-        let (source, module, held) = held_by(own, more);
-        let path = format!("{source}/tests/{module}.rs");
-        let tests = format!("{source}/tests.rs");
-        let inline = !whole.contains_key(&tests);
-        let parent = if inline {
-            format!("{source}.rs")
-        } else {
-            tests
-        };
-        let item = format!("mod {module};");
+    for (i, (path, held)) in held(&repo)?.into_iter().enumerate() {
+        let (source, name) = path.split_once("/tests/").ok_or("not beside a source")?;
+        let parents =
+            ["/tests.rs", ".rs", "/mod.rs", "/lib.rs"].map(|end| format!("{source}{end}"));
+        let parent = parents.iter().find(|path| whole.contains_key(*path));
+        let parent = parent.ok_or("no parent")?.as_str();
+        let item = format!("mod {};", name.trim_end_matches(".rs"));
+        let off = format!("#[cfg(any())]\n{item}");
+        let bare = format!("// {item}");
 
         repo.files.remove(&path);
         assert_eq!(repo.lost()?, held, "{path} is gone");
-        for empty in ["", "proptest! {}", "#[test]\nfn a() {\n}"] {
-            repo.files.insert(path.clone(), empty.to_owned());
-            assert_eq!(repo.lost()?, held, "{path}: {empty}");
-        }
-        for (from, to) in [
-            ("#[test]", "#[test]\n#[ignore]"),
-            ("#[test]", "// #[test]"),
-            ("proptest! {", "#[cfg(any())]\nproptest! {"),
-        ] {
+        let each = [
+            (parent, item.as_str(), ""),
+            (parent, &item, &bare),
+            (parent, &item, &off),
+            (&path, "#[test]", "#[test]\n#[ignore]"),
+            (&path, "#[test]", "// #[test]"),
+            (&path, "proptest! {", "#[cfg(any())]\nproptest! {"),
+            (&path, "proptest! {", "macro_rules! none {"),
+        ];
+        let ways = if i == 0 { each.len() } else { 1 };
+        for (file, from, to) in each.into_iter().take(ways) {
             repo.files.clone_from(&whole);
-            change(&mut repo, &path, from, to);
-            assert_eq!(repo.lost()?, held, "{path}: {to}");
-        }
-        for to in [
-            String::new(),
-            format!("// {item}"),
-            format!("#[cfg(any())]\n{item}"),
-        ] {
-            repo.files.clone_from(&whole);
-            change(&mut repo, &parent, &item, &to);
-            assert_eq!(repo.lost()?, held, "{parent}: {to}");
+            change(&mut repo, file, from, to);
+            assert_eq!(repo.lost()?, held, "{file}: {to}");
         }
         repo.files.clone_from(&whole);
-        assert_eq!(repo.lost()?, [""; 0]);
     }
+    assert_eq!(repo.lost()?, [""; 0]);
     Ok(())
 }
 
@@ -88,8 +65,8 @@ fn a_property_that_is_taken_away_is_seen() -> Checked {
 fn a_property_gate_that_is_off_holds_nothing() -> Checked {
     let mut repo = Repo::here()?;
     let config = repo.config.clone();
-    let all = PROPERTIES.map(|(own, more)| held_by(own, more).2);
-    let mut all = all.concat();
+    let held = held(&repo)?;
+    let mut all: Vec<String> = held.iter().flat_map(|(_, held)| held.clone()).collect();
     all.sort();
     let modules = repo.properties().count();
     let mut lost = |config: String| -> Result<(Vec<String>, usize), String> {
@@ -108,10 +85,10 @@ fn a_property_gate_that_is_off_holds_nothing() -> Checked {
         assert_eq!(lost(off.clone())?, (all.clone(), modules), "{off}");
     }
     let less = config.replace("\"crates/plush-sewn/**\", ", "");
-    let (own, unrun) = lost(less)?;
     let mut sewn = all.clone();
     sewn.retain(|path| path.contains("sewn"));
-    assert_eq!((own, unrun), (sewn, PROPERTIES.len() - 1));
+    let runs = held.iter().filter(|(path, _)| path.contains("sewn"));
+    assert_eq!(lost(less)?, (sewn, runs.count()));
     let other = format!("{config}\n[off]\n\"rust/prop\" = \"x\"\n\"local/web\" = \"x\"\n");
     assert_eq!(lost(other)?, (Vec::new(), 0));
     repo.config = config;

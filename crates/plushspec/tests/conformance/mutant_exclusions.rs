@@ -3,7 +3,7 @@ use xtask::toml::{Entry, Value, read};
 
 const PROOFS: [&str; 2] = [
     "crates/plushspec/src/proofs/**",
-    "crates/plushspec/src/**/proofs.rs",
+    "crates/*/src/**/proofs.rs",
 ];
 
 const NO_DEVICE: [&str; 1] =

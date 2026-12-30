@@ -43,8 +43,8 @@ fn never_deeper(species: Species, activity: Activity, phase: f32, steps: u8) {
 #[test]
 fn no_motion_pushes_a_paw_deeper_into_the_head_or_body_than_the_callers_pose() {
     for activity in ACTIVITIES {
-        for phase in [0.7, 4.8] {
-            never_deeper(Species::Standard, activity, phase, 50);
+        for phase in [0.0, 0.7, 1.56, 3.1, 4.8] {
+            never_deeper(Species::Standard, activity, phase, 100);
         }
     }
 }

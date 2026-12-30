@@ -1,6 +1,6 @@
 use super::{Checked, Figure, assert_close, fixture};
-use plushspec::rig::{euler, rx, ry, rz};
-use plushspec::{Frame, PlushRigPose, PlushRigSkeleton, PlushRigSpec, blend, pose_library};
+use plushspec::rig::euler;
+use plushspec::{Frame, PlushRigPose, PlushRigSkeleton, PlushRigSpec, pose_library};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -60,27 +60,6 @@ fn bone(sk: &PlushRigSkeleton, name: &str) -> Vec<Frame> {
 }
 
 #[test]
-fn angles_told_together_turn_as_one_axis_after_another() {
-    for [x, y, z] in [
-        [0.0; 3],
-        [30.0, 0.0, -50.0],
-        [-170.0, 80.0, 95.0],
-        [12.0, -140.0, 7.0],
-    ] {
-        let [a, b, c] = [x, y, z].map(f32::to_radians);
-        let each = Frame::r(rx(a))
-            .then(&Frame::r(ry(b)))
-            .then(&Frame::r(rz(c)));
-        let own = euler(x, y, z);
-        let off = own.iter().flatten().zip(each.rotation.iter().flatten());
-        let far = off
-            .map(|(own, each)| (own - each).abs())
-            .fold(0.0, f32::max);
-        assert!(far < 1e-6, "{x} {y} {z}: {far}");
-    }
-}
-
-#[test]
 fn every_bone_and_mark_of_a_generic_rig_lands_where_worked_out() -> Checked {
     let f = load()?;
     for c in &f.cases {
@@ -102,58 +81,17 @@ fn every_bone_and_mark_of_a_generic_rig_lands_where_worked_out() -> Checked {
 }
 
 #[test]
-fn a_turned_scaled_frame_applies_chains_and_undoes_itself() -> Checked {
+fn a_turned_scaled_frame_applies_and_undoes_itself() -> Checked {
     let f = load()?;
-    let frames: Vec<Frame> = f
-        .turns
-        .iter()
-        .map(|t| Frame {
-            rotation: euler(t.euler[0], t.euler[1], t.euler[2]),
+    for t in &f.turns {
+        let [x, y, z] = t.euler;
+        let frame = Frame {
+            rotation: euler(x, y, z),
             origin: t.origin,
             s: t.s,
-        })
-        .collect();
-    for (frame, t) in frames.iter().zip(&f.turns) {
+        };
         same(&[frame.apply(t.point)], &[t.applied], f.tolerance, "apply");
         same(&[frame.local(t.applied)], &[t.point], f.tolerance, "local");
-        for next in &frames {
-            let chained = frame.then(next);
-            let want = frame.apply(next.apply(t.point));
-            same(&[chained.apply(t.point)], &[want], f.tolerance, "then");
-            same(&[chained.local(want)], &[t.point], f.tolerance, "back");
-        }
-    }
-    Ok(())
-}
-
-fn numbers(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(list) => list.iter().flat_map(numbers).collect(),
-        _ => v.as_f64().into_iter().collect(),
-    }
-}
-
-#[test]
-fn a_blend_moves_every_number_and_switches_the_rest_at_half() -> Checked {
-    let f = load()?;
-    let [first, second] = f.cases.as_slice() else {
-        return Err("two poses".into());
-    };
-    let mut b = second.pose.clone();
-    b.eyes = "shut".into();
-    for t in [0.25_f32, 0.5, 0.75] {
-        let mixed = blend(&first.pose, &b, t);
-        let [from, to, got] = [&first.pose, &b, &mixed].map(serde_json::to_value);
-        let (from, to, got) = (from?, to?, got?);
-        for (key, value) in got.as_object().ok_or("pose")? {
-            let at = |v: &Value| v.get(key).map(numbers).unwrap_or_default();
-            for ((x, y), g) in at(&from).into_iter().zip(at(&to)).zip(numbers(value)) {
-                let want = x + (y - x) * f64::from(t);
-                assert!((g - want).abs() < 1e-4, "{key} at {t}: {g} not {want}");
-            }
-        }
-        let nearer = if t < 0.5 { &first.pose } else { &b };
-        assert_eq!((&mixed.eyes, mixed.lie), (&nearer.eyes, nearer.lie));
     }
     Ok(())
 }

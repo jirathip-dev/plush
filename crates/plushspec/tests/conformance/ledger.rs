@@ -22,9 +22,10 @@ fn by_law(gate: &str) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-fn by_property(test: &str) -> Option<&str> {
+pub(crate) fn by_property(test: &str) -> Option<&str> {
     let (source, name) = test.split_once("/tests/")?;
-    let own = source.contains("/src/") && name.starts_with("property_");
+    let own =
+        (source.contains("/src/") || source.ends_with("/src")) && name.starts_with("property_");
     own.then_some(source)
 }
 
@@ -32,7 +33,7 @@ pub(crate) struct Repo {
     pub(crate) config: String,
     pub(crate) gates: Vec<Gate>,
     pub(crate) files: Files,
-    sources: Vec<String>,
+    pub(crate) sources: Vec<String>,
 }
 
 impl Repo {
@@ -75,6 +76,15 @@ impl Repo {
         Ok(self.properties().filter(idle).collect())
     }
 
+    pub(crate) fn under(&self, own: &str, path: &str) -> bool {
+        let owner = |name| self.files.contains_key(&format!("{own}/{name}.rs"));
+        let folder = owner("mod") || owner("lib");
+        let rest = path.strip_prefix(own);
+        rest.is_some_and(|rest| {
+            [".rs", "/mod.rs", "/lib.rs"].contains(&rest) || (!folder && rest.starts_with('/'))
+        })
+    }
+
     pub(crate) fn unheld(&self) -> Result<Vec<&str>, String> {
         let laws = self.laws()?;
         let unrun = self.unrun()?;
@@ -82,11 +92,7 @@ impl Repo {
         let tested = self.properties().filter(run).filter_map(by_property);
         let tested: Vec<&str> = tested.collect();
         let held = |path: &str| {
-            let below = |own: &&str| {
-                let rest = path.strip_prefix(own);
-                rest.is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
-            };
-            laws.iter().any(|own| own == path) || tested.iter().any(below)
+            laws.iter().any(|own| own == path) || tested.iter().any(|own| self.under(own, path))
         };
         let left = self.sources.iter().map(String::as_str);
         Ok(left.filter(|path| !held(path)).collect())
@@ -111,6 +117,9 @@ fn a_source_that_nothing_holds_is_seen() -> Checked {
         ("crates/a/src/form/tape.rs", "#[cfg(test)]\nmod tests;"),
         ("crates/a/src/form/tape/tests.rs", "mod sizes;"),
         ("crates/a/src/form/tape/tests/sizes.rs", property),
+        ("crates/a/src/toy/mod.rs", "#[cfg(test)]\nmod tests;"),
+        ("crates/a/src/toy/tests.rs", "mod property_toy;"),
+        ("crates/a/src/toy/tests/property_toy.rs", property),
         ("crates/a/tests/all/property_walk.rs", property),
     ];
     let sources = [
@@ -119,6 +128,8 @@ fn a_source_that_nothing_holds_is_seen() -> Checked {
         "crates/a/src/form/solid/deep.rs",
         "crates/a/src/form/solids.rs",
         "crates/a/src/form/tape.rs",
+        "crates/a/src/toy/mod.rs",
+        "crates/a/src/toy/walk.rs",
     ];
     let config = "packs = [\"rust\"]\n[rust.proptest]\npaths = [\"crates/a/**\"]";
     let repo = Repo {
@@ -127,7 +138,8 @@ fn a_source_that_nothing_holds_is_seen() -> Checked {
         files: Files::from(files.map(|(path, text)| (path.to_owned(), text.to_owned()))),
         sources: sources.map(str::to_owned).to_vec(),
     };
-    let wanted = ["crates/a/src/form/solids.rs", "crates/a/src/form/tape.rs"];
+    let wanted = ["form/solids", "form/tape", "toy/walk"];
+    let wanted = wanted.map(|own| format!("crates/a/src/{own}.rs"));
     assert_eq!(repo.unheld()?, wanted);
     assert_eq!(repo.lost()?, wanted);
     Ok(())

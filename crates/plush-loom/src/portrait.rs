@@ -86,3 +86,9 @@ fn framed(shape: &BodyShape, pose: &PlushRigPose, axes: [Vec3; 3]) -> Vec<(Vec3,
 pub fn portrait_pose(expression: Expression) -> PlushRigPose {
     expression.still()
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_portrait;
+}

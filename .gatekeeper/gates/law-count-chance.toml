@@ -1,0 +1,17 @@
+about = "L31: chance is a share, at least 0 and under 1, for every three i32"
+fix = "fix chance in crates/plush-sewn/src/count.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plush-sewn/src/count.rs",
+  "crates/plush-sewn/src/count/proofs.rs",
+  "crates/plush-sewn/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-count-chance.toml",
+]
+run = "{tool:kani} kani -p plush-sewn --exact --harness count::proofs::chance_is_a_share_under_one"
+
+[law]
+holds = ["crates/plush-sewn/src/count/proofs.rs"]

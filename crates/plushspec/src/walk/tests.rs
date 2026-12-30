@@ -1,20 +1,27 @@
 use super::foot::Foot;
 use super::legs::Legs;
-use super::{FRAC_PI_2, Level, PI, TAU, Walker};
-use crate::rig::PlushRigSpec;
-use crate::types::PlushGait;
-use serde::Deserialize;
+use super::{FRAC_PI_2, Ground, GroundPoint, Level, PI, TAU, Walker};
+use crate::tests::{Figure, neutral};
+use proptest::prelude::*;
 
-const NEUTRAL: &str = include_str!("../../../../spec/fixtures/neutral-figure.json");
+mod property_walk;
 
-#[derive(Deserialize)]
-struct Figure {
-    gait: PlushGait,
-    rig: PlushRigSpec,
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Slope {
+    pub(super) height: f32,
+    pub(super) rise: [f32; 2],
 }
 
-fn neutral() -> serde_json::Result<Figure> {
-    serde_json::from_str(NEUTRAL)
+impl Ground for Slope {
+    fn at(&self, x: f32, z: f32) -> GroundPoint {
+        let (height, slope) = (self.height + self.rise[0] * x + self.rise[1] * z, self.rise);
+        GroundPoint { height, slope }
+    }
+}
+
+pub(super) fn slope() -> impl Strategy<Value = Slope> {
+    let rise = prop::array::uniform2(-0.15_f32..0.15);
+    (-1.0_f32..1.0, rise).prop_map(|(height, rise)| Slope { height, rise })
 }
 
 fn close(got: f32, want: f32) {

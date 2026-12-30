@@ -40,3 +40,10 @@ pub fn overlay(base: &PlushRigPose, gait: &GaitPose, idle: Idle) -> PlushRigPose
     pose.tail += gait.tail_yaw.to_degrees() + idle.sway * 5.0;
     pose
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_overlay;
+}

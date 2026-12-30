@@ -93,5 +93,7 @@ pub(crate) fn noise(p: Vec3) -> f32 {
     mix(face(0), face(1), off.z)
 }
 
+#[cfg(kani)]
+mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;

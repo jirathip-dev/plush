@@ -1,12 +1,22 @@
+use loom_render::Vec3;
 use plush_loom::{
-    Activity, BodyShape, Cue, Expression, Foot, Gesture, Look, Mark, PartSlot, Quadruped, Reaction,
-    activity_pose, gait_fraction, marks_crossed, walk_marks, walking_pose,
+    Activity, ArticulatedFrame, BodyShape, Cue, Expression, Foot, Gesture, Look, Mark, PartSlot,
+    Quadruped, Reaction, activity_pose, gait_fraction, marks_crossed, walk_marks, walking_pose,
 };
 
 use crate::articulation::still;
 use crate::gesture::ALL;
-use crate::reaction::lowest;
 use crate::{Result, figure};
+
+fn lowest(frame: &ArticulatedFrame, of: impl Fn(PartSlot) -> bool) -> f32 {
+    let parts = frame.parts.iter().filter(|part| of(part.slot));
+    parts
+        .map(|part| {
+            let reach = part.local.transpose().transform_vector3(Vec3::Y) * part.size * 0.5;
+            part.local.w_axis.y - reach.length()
+        })
+        .fold(f32::INFINITY, f32::min)
+}
 
 fn passed(marks: &[Mark], from: f32, to: f32) -> Vec<Cue> {
     marks_crossed(marks, from, to)
@@ -15,12 +25,7 @@ fn passed(marks: &[Mark], from: f32, to: f32) -> Vec<Cue> {
 }
 
 #[test]
-fn a_clock_passes_each_mark_once_and_wraps_around_a_loop() {
-    let marks = Reaction::Stagger.marks();
-    let clock: Vec<f32> = (0..=7_u8).map(|i| f32::from(i) / 7.0).collect();
-    let seen = clock.iter().zip(clock.iter().skip(1));
-    let seen: Vec<_> = seen.flat_map(|(a, b)| passed(marks, *a, *b)).collect();
-    assert_eq!(seen, marks.iter().map(|mark| mark.cue).collect::<Vec<_>>());
+fn a_clock_wraps_around_a_loop_and_passes_nothing_at_a_bad_time() {
     let walk = walk_marks();
     assert_eq!(passed(&walk, 0.7, 0.3).len(), 2);
     assert_eq!(passed(&walk, 0.8, 0.1), []);

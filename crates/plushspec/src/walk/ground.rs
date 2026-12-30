@@ -29,3 +29,10 @@ impl Ground for Level {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_ground;
+}

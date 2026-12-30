@@ -146,3 +146,9 @@ fn place(shape: &BodyShape, stand: Ankle, place: Place, side: f32) -> Ankle {
     }
     ankle
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_reaction;
+}

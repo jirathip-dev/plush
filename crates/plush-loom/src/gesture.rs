@@ -91,3 +91,11 @@ const ARC: f32 = 30.0;
 pub(crate) fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
+
+#[cfg(test)]
+pub(crate) mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) mod any;
+    #[cfg(not(target_family = "wasm"))]
+    mod property_gesture;
+}

@@ -1,0 +1,17 @@
+about = "L32: whole(value, most) is the greatest count up to most that is not over value, and 0 for NaN, for every f32 value and most in 0..=255"
+fix = "fix whole in crates/plush-sewn/src/count.rs"
+budget_secs = 120
+when = "nightly"
+setup = ["rust"]
+paths = [
+  "crates/plush-sewn/src/count.rs",
+  "crates/plush-sewn/src/count/proofs.rs",
+  "crates/plush-sewn/Cargo.toml",
+  "Cargo.toml",
+  "Cargo.lock",
+  ".gatekeeper/gates/law-count-whole.toml",
+]
+run = "{tool:kani} kani -p plush-sewn --exact --harness count::proofs::whole_is_the_greatest_count_not_over_the_value"
+
+[law]
+holds = ["crates/plush-sewn/src/count/proofs.rs"]

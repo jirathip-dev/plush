@@ -123,3 +123,9 @@ fn legs(
     let [pitch, roll, knee] = reach(thigh, shin, ankle.at - joint, bend).map(f32::to_degrees);
     ([pitch, roll], knee, ankle.pitch)
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_ground;
+}

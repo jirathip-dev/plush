@@ -1,8 +1,4 @@
-const OWED: [&str; 23] = [
-    "crates/plush-animalese/src/{lib,synth,viseme}.rs",
-    "crates/plush-loom/src/articulated/{mod,quadruped,shape,species,standard}.rs",
-    "crates/plush-loom/src/{blend,expression,face,footing,gear,gesture,ground,leg}.rs",
-    "crates/plush-loom/src/{loadout,marks,portrait,reaction,talk}.rs",
+const OWED: [&str; 15] = [
     "crates/plush-sewn/src/cloth/{cut,cuts,drape,ends,hang,hide,lap,posed,share,shell,tear}.rs",
     "crates/plush-sewn/src/cloth/{wing,woven}.rs",
     "crates/plush-sewn/src/doll/{hair,loose,mod}.rs",
@@ -18,10 +14,6 @@ const OWED: [&str; 23] = [
     "crates/plush-sewn/src/toy/{hull,late,leave,limb,marks,mod,mount,outfit,patches,pile,place}.rs",
     "crates/plush-sewn/src/toy/{poser,probe,record,search,settle,sewing,side,stand,stiff}.rs",
     "crates/plush-sewn/src/toy/{surface,tip,way}.rs",
-    "crates/plushspec/src/{error,motion}.rs",
-    "crates/plushspec/src/motion/{file,grid,number}.rs",
-    "crates/plushspec/src/rig/{overlay,skeleton}.rs",
-    "crates/plushspec/src/walk/{foot,ground,mod,stand}.rs",
 ];
 
 #[must_use]

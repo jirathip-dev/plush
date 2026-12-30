@@ -38,3 +38,9 @@ impl PoseBlender {
         &self.current
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_blend;
+}

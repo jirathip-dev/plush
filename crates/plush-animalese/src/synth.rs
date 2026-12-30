@@ -107,3 +107,8 @@ impl Synth {
         (sample * amp * self.gain * 1.25).tanh()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    mod property_synth;
+}

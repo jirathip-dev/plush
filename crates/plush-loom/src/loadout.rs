@@ -142,3 +142,9 @@ impl Loadout {
         parts
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_loadout;
+}

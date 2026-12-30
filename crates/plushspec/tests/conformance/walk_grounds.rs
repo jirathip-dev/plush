@@ -1,7 +1,6 @@
 use super::Figure;
 use plushspec::PlushRigPose;
 use plushspec::walk::{Feet, Ground, GroundPoint, Level, Stance, Walk, Walker};
-use std::cell::Cell;
 
 pub(super) const DT: f32 = 1.0 / 60.0;
 pub(super) const SPOT: [f32; 2] = [0.4, 1.5];
@@ -36,18 +35,6 @@ impl Ground for Kerb {
             height: if z >= 0.7 { 0.05 } else { 0.0 },
             slope: [0.0, 0.0],
         }
-    }
-}
-
-pub(super) struct Counting<'a> {
-    pub(super) ground: &'a dyn Ground,
-    pub(super) asked: Cell<u32>,
-}
-
-impl Ground for Counting<'_> {
-    fn at(&self, x: f32, z: f32) -> GroundPoint {
-        self.asked.set(self.asked.get() + 1);
-        self.ground.at(x, z)
     }
 }
 

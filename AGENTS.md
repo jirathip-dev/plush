@@ -44,6 +44,8 @@ Commit the `.proptest-regressions` file a failure leaves beside its test, with t
 Take their `config()` from `count/tests/any.rs`: it leaves the number of cases to the gate, so the nightly run tries 10000.
 `every_source_is_held_by_a_law_or_a_property_or_owed_by_name` holds the list of what neither holds yet: it only gets shorter.
 That list, `xtask/src/law_lists.rs`, names each file alone. Only a law or property that a gate runs counts: not one that is off, ignored or empty.
+A property holds the file it is beside and all in that file's own folder, but one beside a `mod.rs` or `lib.rs` holds that file alone.
+The test cannot tell a weak property from a strong one: plant a fault in the source and see its property fail.
 `proptest` is not built for wasm, so put `#[cfg(not(target_family = "wasm"))]` on the `mod` of each `property_*` and `any` there,
 and of each `property_*` and `cycles` in `plush-loom`'s tests.
 Keep `prop` out of the names of `plush-sewn`'s other tests, which bake whole toys: that gate would run each of them again.

@@ -54,35 +54,6 @@ fn a_share_is_judged_as_written_beyond_what_64_bits_can_tell() -> Checked {
 }
 
 #[test]
-fn a_length_is_judged_as_written_beyond_what_64_bits_can_tell() -> Checked {
-    let most = "3.4028235000000000000000e38";
-    let past = "3.40282350000000000000001e38";
-    let (minus, minus_past) = (format!("-{most}"), format!("-{past}"));
-    judged(&[
-        (RADIUS, "-1e-400", false),
-        (RADIUS, "1e-400", true),
-        (RADIUS, past, false),
-        (RADIUS, most, true),
-        (RADIUS, "1e400", false),
-        ("/seconds", "0.99999999999999999999e-45", false),
-        ("/seconds", "1.00000000000000000000e-45", true),
-        ("/grain", "1e-400", false),
-        ("/grain", "9999999999999999999999e-67", false),
-        ("/grain", "10000000000000000000001e-67", true),
-        ("/grain", past, false),
-        ("/grain", "1e99999999999999999999", false),
-        (BY, past, false),
-        (BY, minus_past.as_str(), false),
-        (BY, minus.as_str(), true),
-        (BY, "-1e-400", true),
-        (AT, past, false),
-        (AT, minus_past.as_str(), false),
-        (AT, "-1e400", false),
-        (AT, most, true),
-    ])
-}
-
-#[test]
 fn a_number_becomes_the_nearest_of_32_bits_at_once() -> Checked {
     let between = 1.0 + f64::from(f32::EPSILON) / 2.0;
     let text = with(BY, &format!("{between}0000000000000000001"))?;

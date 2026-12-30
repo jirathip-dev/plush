@@ -217,3 +217,9 @@ fn push_wings(parts: &mut Vec<ArticulatedPart>, hips: Mat4, wing: Lump, spread: 
         push(parts, PartSlot::Wing, tip, inner);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_standard;
+}

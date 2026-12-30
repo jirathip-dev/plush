@@ -215,3 +215,9 @@ fn otter(mut shape: BodyShape) -> BodyShape {
     };
     shape
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_species;
+}

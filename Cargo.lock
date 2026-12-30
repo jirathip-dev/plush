@@ -921,6 +921,7 @@ name = "plush-animalese"
 version = "0.1.0"
 dependencies = [
  "plushspec",
+ "proptest",
  "serde_json",
 ]
 

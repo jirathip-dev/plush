@@ -86,3 +86,9 @@ impl FootedWalker {
         self.blender.pose()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_footing;
+}

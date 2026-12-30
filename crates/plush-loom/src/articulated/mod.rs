@@ -99,18 +99,6 @@ pub fn articulate(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::{Activity, activity_pose};
-
-    #[test]
-    fn articulated_frame_populates_all_limbs_and_sockets() {
-        let rig = standard_rig();
-        let pose = activity_pose(Activity::Work, Expression::Focused, 0.4);
-        let idle = Idle::sample(1.2, 0.1);
-        let frame = articulate(&rig, &pose, Expression::Focused, idle, 0.04);
-        assert!(frame.parts.len() >= 20);
-        assert!(frame.head_top.y > 1.2);
-        assert!(frame.carry_socket.is_finite());
-        assert!(frame.tool_socket.is_finite());
-    }
+    #[cfg(not(target_family = "wasm"))]
+    mod property_articulated;
 }

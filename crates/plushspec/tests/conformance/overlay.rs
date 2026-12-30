@@ -1,6 +1,6 @@
 use super::{Checked, assert_close};
 use plushspec::{
-    GaitPose, Idle, PlushGait, PlushRigPose, blend, cycle, gait_fraction, overlay, pose_library,
+    GaitPose, Idle, PlushGait, PlushRigPose, cycle, gait_fraction, overlay, pose_library,
     sample_gait, walking_pose,
 };
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -37,29 +37,6 @@ fn a_walk_repeats_every_four_strides_and_lifts_each_foot_in_turn() {
     let [left, right] = [0.0, 1.0].map(|d| walking_pose(&gait, d, 1.0));
     assert_close(left.foot_l_y, 0.15, TOL, "left");
     assert_close(right.foot_r_y, 0.15, TOL, "right");
-}
-
-#[test]
-fn a_walk_with_bad_input_stands() {
-    let gait = gait();
-    let rest = sample_gait(&gait, 0.0, 0.0);
-    for bad in [f32::NAN, f32::INFINITY] {
-        assert_close(gait_fraction(&gait, bad), 0.0, 0.0, "distance");
-        assert_eq!(walking_pose(&gait, 0.0, bad), rest);
-    }
-    for stride_length in [0.0, -0.5, f32::NAN] {
-        let still = PlushGait {
-            stride_length,
-            ..gait
-        };
-        assert_close(gait_fraction(&still, 0.3), 0.0, 0.0, "stride");
-        assert_close(walking_pose(&still, 0.3, 1.0).foot_l_y, 0.0, 0.0, "stands");
-    }
-    let endless = PlushGait {
-        stride_length: f32::INFINITY,
-        ..gait
-    };
-    assert_close(gait_fraction(&endless, 0.3), 0.0, 0.0, "endless");
 }
 
 #[test]
@@ -156,16 +133,5 @@ fn a_cycle_swings_and_bobs_about_its_mid_pose() -> Checked {
     assert_eq!(at(f32::NAN)?, at(0.0)?);
     assert_eq!(cycle(&library, "held", 1.0).as_ref(), library.get("held"));
     assert_eq!(cycle(&library, "none", 1.0), None);
-    Ok(())
-}
-
-#[test]
-fn a_blend_takes_every_flag_and_label_of_the_nearer_pose() -> Checked {
-    let library = pose_library(
-        r#"{ "a": { "label": "A" },
-             "b": { "label": "B", "eyes": "shut", "tongue": true, "mouth": true, "chalky": true, "lie": true } }"#,
-    )?;
-    let (a, b) = (library.get("a").ok_or("a")?, library.get("b").ok_or("b")?);
-    assert_eq!((&blend(a, b, 0.49), &blend(a, b, 0.5)), (a, b));
     Ok(())
 }

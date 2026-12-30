@@ -116,3 +116,9 @@ pub(crate) fn extent(local: &Mat4, size: Vec3, axis: Vec3) -> f32 {
     let along = local.transpose().transform_vector3(axis);
     (along * size * 0.5).length()
 }
+
+#[cfg(test)]
+mod tests {
+    #[cfg(not(target_family = "wasm"))]
+    mod property_shape;
+}

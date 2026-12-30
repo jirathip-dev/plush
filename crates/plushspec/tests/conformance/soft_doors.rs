@@ -1,8 +1,8 @@
 use super::soft::MOTION;
 use super::{Checked, edited, tree};
 use plushspec::{SoftFrame, SoftLate, SoftMark, SoftMotion, SoftPlace};
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::fmt::Debug;
 
@@ -127,70 +127,6 @@ fn a_part_of_a_motion_is_judged_when_it_is_read_alone() {
     alone::<SoftLate>(&format!("[{still}, {still}, {still}]"), false);
 }
 
-fn unwritten<T: Serialize + Debug>(own: &T) {
-    let got = serde_json::to_string(own);
-    assert!(got.is_err(), "{own:?} is written as {got:?}");
-}
-
-#[test]
-fn serde_writes_only_what_can_be_read() -> Checked {
-    let own = SoftMotion::from_json_str(&tree(MOTION)?.to_string())?;
-    let text = serde_json::to_string(&own)?;
-    assert_eq!(text, own.to_json()?);
-    assert_eq!(serde_json::from_str::<SoftMotion>(&text)?, own);
-    let whole = |frame: SoftFrame| {
-        unwritten(&frame);
-        let frames = vec![frame];
-        unwritten(&SoftMotion {
-            frames,
-            ..own.clone()
-        });
-    };
-    let place = SoftPlace {
-        on: [0; 3],
-        by: [0.0, f32::NAN, 0.0],
-    };
-    unwritten(&place);
-    let zero = SoftPlace {
-        by: [0.0; 3],
-        ..place
-    };
-    for moved in [vec![place], vec![zero, zero]] {
-        whole(SoftFrame {
-            moved,
-            ..SoftFrame::default()
-        });
-    }
-    let mark = SoftMark {
-        at: [0.0; 3],
-        radius: 1.0,
-        pressed: 1.5,
-        wet: 0.0,
-    };
-    unwritten(&mark);
-    whole(SoftFrame {
-        marks: vec![mark],
-        ..SoftFrame::default()
-    });
-    let late = SoftLate {
-        tail: [0.0; 4],
-        ..SoftLate::default()
-    };
-    unwritten(&late);
-    whole(SoftFrame {
-        late,
-        ..SoftFrame::default()
-    });
-    for (schema_version, grain) in [(2, 0.1), (1, 0.0), (1, f32::INFINITY)] {
-        unwritten(&SoftMotion {
-            schema_version,
-            grain,
-            ..own.clone()
-        });
-    }
-    Ok(())
-}
-
 macro_rules! called_by_name {
     ($($own:ident $text:literal;)*) => {$(
         let mut from = serde_json::Deserializer::from_str($text);
@@ -208,14 +144,4 @@ fn a_part_whose_own_serde_calls_are_named_is_judged_too() {
         SoftLate r#"{"tail": [0, 0, 0, 0]}"#;
         SoftMark r#"{"at": [0, 0, 0], "radius": -1}"#;
     }
-    let late = SoftLate {
-        tail: [0.0; 4],
-        ..SoftLate::default()
-    };
-    let frame = SoftFrame {
-        late,
-        ..SoftFrame::default()
-    };
-    assert!(late.serialize(serde_json::value::Serializer).is_err());
-    assert!(frame.serialize(serde_json::value::Serializer).is_err());
 }

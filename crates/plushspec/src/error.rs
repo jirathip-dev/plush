@@ -41,3 +41,10 @@ pub(crate) fn check_schema_version(input: &str, supported: u32) -> Result<(), Pl
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_error;
+}

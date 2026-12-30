@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
-use super::cycles::{config, finite};
 use crate::Arms;
+use crate::gesture::tests::any::{config, finite};
 
 const SLACK: f32 = 1e-3;
 

@@ -1,6 +1,7 @@
+use super::walk_grounds::grounds;
 use super::{Checked, Figure};
 use plushspec::PlushRigPose;
-use plushspec::walk::{Feet, Level, Stance, Walk, Walker};
+use plushspec::walk::{Feet, Ground, Level, Stance, Walk, Walker};
 
 const DT: f32 = 1.0 / 60.0;
 const HELD: f32 = 1e-4;
@@ -15,8 +16,10 @@ pub(super) struct Straight {
     figure: Figure,
     walker: Walker,
     heading: f32,
+    pub(super) ground: &'static dyn Ground,
     held: [Option<[f32; 2]>; 2],
     pub(super) slid: f32,
+    pub(super) off: f32,
     landings: usize,
     lowest_hip: f32,
 }
@@ -27,8 +30,10 @@ impl Straight {
             walker: figure.walker([0.0; 2], heading),
             figure,
             heading,
+            ground: &Level(0.0),
             held: [None; 2],
             slid: 0.0,
+            off: 0.0,
             landings: 0,
             lowest_hip: f32::INFINITY,
         }
@@ -42,13 +47,17 @@ impl Straight {
             pose: &pose,
             feet: Feet::Placed,
         };
-        let stance = self.walker.step(dt, &walk, &Level(0.0));
+        let stance = self.walker.step(dt, &walk, self.ground);
         let swing = stance.pose.tail - pose.tail;
         let still = stance.speed <= 0.0;
         let planted = [still || swing <= 0.0, still || swing >= 0.0];
         let shoes = self.figure.rig.skeleton(&stance.pose, 0.0, 0.0).shoe;
         for ((held, planted), shoe) in self.held.iter_mut().zip(planted).zip(shoes) {
-            let [x, _, z] = stance.place.world.then(&shoe).origin;
+            let [x, y, z] = stance.place.world.then(&shoe).origin;
+            if planted {
+                let floor = self.ground.at(x, z).height + self.figure.ankle();
+                self.off = self.off.max((y - floor).abs());
+            }
             if !planted {
                 *held = None;
             } else if let Some([hx, hz]) = *held {
@@ -67,6 +76,11 @@ impl Straight {
     fn assert_held(&self, at: &str) {
         assert!(self.landings >= 4, "{at}: {} landings", self.landings);
         assert!(self.slid <= HELD, "{at}: a planted foot slid {}", self.slid);
+        assert!(
+            self.off <= HELD,
+            "{at}: a planted foot was {} off",
+            self.off
+        );
     }
 }
 
@@ -113,11 +127,14 @@ fn bug_91_planted_feet_stay_put_through_a_pause() -> Checked {
 #[test]
 fn bug_91_planted_feet_stay_put_at_any_stride_and_pace_the_leg_reaches() -> Checked {
     for (stride, pace) in [(0.25, 0.62), (0.2, 2.5), (0.1, 0.3), (0.15, 1.0)] {
-        let mut walk = Straight::new(figure(stride, pace)?, 0.0);
-        for _ in 0..400 {
-            walk.step(DT, Some(90.0));
+        for (name, ground) in grounds() {
+            let mut walk = Straight::new(figure(stride, pace)?, 0.0);
+            walk.ground = ground;
+            for _ in 0..400 {
+                walk.step(DT, Some(90.0));
+            }
+            walk.assert_held(&format!("stride {stride}, pace {pace}, {name}"));
         }
-        walk.assert_held(&format!("stride {stride}, pace {pace}"));
     }
     Ok(())
 }

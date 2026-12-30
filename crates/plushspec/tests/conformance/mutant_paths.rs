@@ -50,8 +50,7 @@ pub(crate) fn paid<'a>(left: &[&str], owed: &'a [impl AsRef<str>]) -> Vec<&'a st
 }
 
 fn proof(path: &str) -> bool {
-    let inside = path.strip_prefix("crates/plushspec/src/");
-    inside.is_some_and(|path| path.starts_with("proofs/") || path.ends_with("/proofs.rs"))
+    path.starts_with("crates/plushspec/src/proofs/") || path.ends_with("/proofs.rs")
 }
 
 pub(crate) fn sources(root: &Path) -> Checked<Vec<String>> {

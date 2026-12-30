@@ -155,3 +155,10 @@ fn placed(mark: &PlushRigMark, sk: &PlushRigSkeleton) -> Vec<V3> {
         .flat_map(|f| mark.points.iter().map(move |pt| f.apply(scale(*pt, k))))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod property_skeleton;
+}

@@ -61,45 +61,6 @@ fn the_steps_beside_a_place_share_it() {
 }
 
 #[test]
-fn a_place_and_its_mirror_image_move_alike_at_every_scale() {
-    for grain in [1e-45, 1e-30, 1e-9, 0.035, 1.0, 1e9, 1e20, f32::MAX] {
-        for x in [1e-45, 1e-30, 1e-9, 0.01, 0.3, 1.0, 1e9, 1e20, f32::MAX] {
-            let [low, high] = SoftPlace::beside(x, grain);
-            let other = |side: Option<(i32, f64)>| side.map(|(on, share)| (-on, share));
-            let mirrored = SoftPlace::beside(-x, grain);
-            if low.is_some() && low.is_none_or(|(_, share)| share < 1.0) {
-                assert_eq!(mirrored, [other(high), other(low)], "{x} by {grain}");
-            }
-            let far = SoftField::new(grain, &[SoftPlace { on: [0; 3], by: BY }]);
-            for axis in 0..3 {
-                let [to, back] = [x, -x].map(|x| far.at(along(axis, x)));
-                assert_eq!(to, back, "{x} by {grain}");
-            }
-        }
-    }
-}
-
-#[test]
-fn a_far_step_moves_a_near_place_by_its_small_share_on_both_sides() {
-    for (grain, by) in [(1e20, 1e20), (1e30, 1e30), (1e38, 1e38), (1e20, 1e25)] {
-        for step in [1, -1] {
-            for axis in 0..3 {
-                let on = along(axis, step);
-                let one = SoftPlace { on, by: [by; 3] };
-                let field = SoftField::new(grain, &[one]);
-                for x in [1.0, 0.25, 1e-10] {
-                    let at = SoftPlace::rest(on, x);
-                    let want = x * (by / grain);
-                    let own = field.at(at);
-                    let near = own.iter().all(|own| (own / want - 1.0).abs() < 1e-6);
-                    assert!(near, "{at:?} by {grain}: {own:?} and not {want}");
-                }
-            }
-        }
-    }
-}
-
-#[test]
 fn the_furthest_that_a_file_can_tell_stays_a_number() {
     let by = [f32::MAX, f32::MIN, f32::MAX];
     let both = [0, 1];
@@ -107,5 +68,20 @@ fn the_furthest_that_a_file_can_tell_stays_a_number() {
     let field = SoftField::new(0.3, all.as_flattened().as_flattened());
     for x in [0.01, 0.07, 0.1, 0.17, 0.29] {
         assert_eq!(field.at([x, 0.3 - x, x * 0.7]), by, "{x}");
+    }
+}
+
+#[test]
+fn a_far_step_moves_a_place_by_a_share_too_small_for_the_quotient() {
+    let (grain, x, far) = (9.313_227e-10_f32, 1.007_812_6_f32, 8_388_609.0_f32);
+    assert_eq!((grain.to_bits(), x.to_bits()), (0x3080_0001, 0x3f81_0001));
+    for (side, step) in [(1.0, 1_082_130_432), (-1.0, -1_082_130_432)] {
+        for axis in 0..3 {
+            let (on, at) = (along(axis, step), along(axis, x * side));
+            let by = [far, -far, 0.0];
+            let field = SoftField::new(grain, &[SoftPlace { on, by }]);
+            assert!(field.reaches(at));
+            assert_eq!(field.at(at), [1.0, -1.0, 0.0], "{at:?}");
+        }
     }
 }
