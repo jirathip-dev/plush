@@ -1,3 +1,4 @@
+mod arms;
 mod articulated;
 mod blend;
 mod expression;
@@ -14,6 +15,7 @@ mod reaction;
 mod reaction_keys;
 mod talk;
 
+pub use arms::Arms;
 pub use articulated::{
     ArticulatedFrame, ArticulatedPart, BodyShape, HeadShape, Look, Lump, PartShape, PartSlot,
     Quadruped, QuadrupedPose, Species, articulate, frame_mat4, standard_rig,

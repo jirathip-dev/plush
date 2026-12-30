@@ -17,6 +17,7 @@ paths = ["crates/plushspec/**", "crates/plush-loom/**", "crates/plush-sewn/**", 
 paths = [
     "crates/plushspec/src/**",
     "crates/plush-animalese/src/**",
+    "crates/plush-loom/src/arms.rs",
     "crates/plush-loom/src/blend.rs",
     "crates/plush-loom/src/footing.rs",
     "crates/plush-loom/src/marks.rs",
@@ -42,6 +43,7 @@ x86_64-unknown-linux-gnu = "0c3e4b319c380b1040a3919752c93dbe2826221c82b6d2270199
 "crates/plush-animalese/src/lib.rs" = "public Animalese: a host makes a plush's notes and feeds the synth to its own audio"
 "crates/plush-animalese/src/synth.rs" = "public synth a host renders into its audio buffer"
 "crates/plush-animalese/src/viseme.rs" = "public mouth shapes for the face, from the synth or any speech"
+"crates/plush-loom/src/arms.rs" = "public arms at work: a host writes its own moments and puts them on a pose"
 "crates/plush-loom/src/articulated/mod.rs" = "public articulated rig evaluator: part, slot and socket types a host draws from a posed rig"
 "crates/plush-loom/src/articulated/quadruped.rs" = "public four-legged rig with idle and walk sampled by Rust hosts"
 "crates/plush-loom/src/articulated/shape.rs" = "public biped body shapes and the look a host poses them with"

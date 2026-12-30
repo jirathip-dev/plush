@@ -19,6 +19,7 @@ mod fronts;
 mod gaps;
 mod garments;
 mod gazes;
+mod going;
 mod hangs;
 mod hats;
 mod holds;

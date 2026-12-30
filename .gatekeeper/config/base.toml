@@ -15,6 +15,7 @@ paths = ["crates/plushspec/**", "crates/plush-loom/**", "crates/plush-sewn/**", 
 paths = [
     "crates/plushspec/src/**",
     "crates/plush-animalese/src/**",
+    "crates/plush-loom/src/arms.rs",
     "crates/plush-loom/src/blend.rs",
     "crates/plush-loom/src/footing.rs",
     "crates/plush-loom/src/marks.rs",

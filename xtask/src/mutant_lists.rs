@@ -23,9 +23,10 @@ pub const OWED: [&str; 22] = [
     "crates/plush-sewn/src/toy/",
 ];
 
-pub const WEEKLY: [&str; 5] = [
+pub const WEEKLY: [&str; 6] = [
     "crates/plushspec/src/",
     "crates/plush-animalese/src/",
+    "crates/plush-loom/src/arms.rs",
     "crates/plush-loom/src/blend.rs",
     "crates/plush-loom/src/footing.rs",
     "crates/plush-loom/src/marks.rs",

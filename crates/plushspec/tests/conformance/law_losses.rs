@@ -8,23 +8,29 @@ fn change(repo: &mut Repo, path: &str, from: &str, to: &str) {
     repo.files.extend(text.map(|text| (path.to_owned(), text)));
 }
 
-const PROPERTIES: [(&str, &[&str]); 12] = [
-    ("count", &[]),
-    ("form/field", &["/areas", "/kept"]),
-    ("form/joints", &[]),
-    ("form/meets", &[]),
-    ("form/moved", &[]),
-    ("form/solid", &["/bounds", "/knobs", "/stout"]),
-    ("form/tape", &[]),
-    ("form/weigh", &[]),
-    ("toy/cut", &[]),
-    ("toy/fit", &[]),
-    ("toy/run", &[]),
-    ("toy/walk", &[]),
+const PROPERTIES: [(&str, &[&str]); 15] = [
+    ("plush-loom/src/arms", &[]),
+    ("plush-sewn/src/count", &[]),
+    ("plush-sewn/src/form/field", &["/areas", "/kept"]),
+    ("plush-sewn/src/form/joints", &[]),
+    ("plush-sewn/src/form/meets", &[]),
+    ("plush-sewn/src/form/moved", &[]),
+    (
+        "plush-sewn/src/form/solid",
+        &["/bounds", "/knobs", "/stout"],
+    ),
+    ("plush-sewn/src/form/tape", &[]),
+    ("plush-sewn/src/form/weigh", &[]),
+    ("plush-sewn/src/toy/cut", &[]),
+    ("plush-sewn/src/toy/fit", &[]),
+    ("plush-sewn/src/toy/gait", &[]),
+    ("plush-sewn/src/toy/going", &[]),
+    ("plush-sewn/src/toy/run", &[]),
+    ("plush-sewn/src/toy/walk", &[]),
 ];
 
-fn of_sewn(own: &str, more: &[&str]) -> (String, String, Vec<String>) {
-    let source = format!("crates/plush-sewn/src/{own}");
+fn held_by(own: &str, more: &[&str]) -> (String, String, Vec<String>) {
+    let source = format!("crates/{own}");
     let name = own.rsplit('/').next().unwrap_or_default();
     let mut held = vec![format!("{source}.rs")];
     held.extend(more.iter().map(|more| format!("{source}{more}.rs")));
@@ -37,7 +43,7 @@ fn a_property_that_is_taken_away_is_seen() -> Checked {
     let mut repo = Repo::here()?;
     let whole = repo.files.clone();
     for (own, more) in PROPERTIES {
-        let (source, module, held) = of_sewn(own, more);
+        let (source, module, held) = held_by(own, more);
         let path = format!("{source}/tests/{module}.rs");
         let tests = format!("{source}/tests.rs");
         let inline = !whole.contains_key(&tests);
@@ -82,7 +88,7 @@ fn a_property_that_is_taken_away_is_seen() -> Checked {
 fn a_property_gate_that_is_off_holds_nothing() -> Checked {
     let mut repo = Repo::here()?;
     let config = repo.config.clone();
-    let all = PROPERTIES.map(|(own, more)| of_sewn(own, more).2);
+    let all = PROPERTIES.map(|(own, more)| held_by(own, more).2);
     let mut all = all.concat();
     all.sort();
     let modules = repo.properties().count();
@@ -103,7 +109,9 @@ fn a_property_gate_that_is_off_holds_nothing() -> Checked {
     }
     let less = config.replace("\"crates/plush-sewn/**\", ", "");
     let (own, unrun) = lost(less)?;
-    assert_eq!((own, unrun), (all.clone(), PROPERTIES.len()));
+    let mut sewn = all.clone();
+    sewn.retain(|path| path.contains("sewn"));
+    assert_eq!((own, unrun), (sewn, PROPERTIES.len() - 1));
     let other = format!("{config}\n[off]\n\"rust/prop\" = \"x\"\n\"local/web\" = \"x\"\n");
     assert_eq!(lost(other)?, (Vec::new(), 0));
     repo.config = config;

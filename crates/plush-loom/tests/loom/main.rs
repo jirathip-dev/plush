@@ -1,3 +1,4 @@
+mod arms;
 mod articulation;
 mod clearance;
 #[cfg(not(target_family = "wasm"))]

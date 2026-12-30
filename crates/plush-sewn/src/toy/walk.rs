@@ -1,13 +1,11 @@
-use std::f32::consts::{PI, TAU};
-
 use loom_render::Vec3;
 use plushspec::PlushRigPose;
 
+use super::gait::{Tread, WALKS};
 use crate::count::{finite, mix, turned, unit};
 use crate::pattern::Pattern;
 use plush_loom::{BodyShape, Cue, Foot, Mark, Posture, frame_mat4};
 
-const PLANTED: f32 = 0.6;
 const RAISED: f32 = 80.0;
 
 /// How one build walks: long quick steps for a light toy, short rolling ones for a heavy wide one.
@@ -25,16 +23,6 @@ pub struct Stride {
     pub waddle: f32,
     /// How far the arms swing, in degrees.
     pub swing: f32,
-}
-
-pub(super) fn footing(phase: f32, planted: f32, air: impl Fn(f32) -> [f32; 3]) -> ([f32; 3], bool) {
-    let phase = phase.rem_euclid(1.0);
-    let lifted = 1.0 - planted;
-    if phase >= lifted {
-        ([1.0 - 2.0 * (phase - lifted) / planted, 0.0, 0.0], true)
-    } else {
-        (air(phase / lifted), false)
-    }
 }
 
 pub(super) fn cycle(distance: f32, step: f32) -> f32 {
@@ -105,44 +93,17 @@ impl Stride {
     /// The footfalls as fractions of [`Stride::fraction`].
     #[must_use]
     pub const fn marks() -> [Mark; 2] {
-        footfalls([1.0 - PLANTED, 1.5 - PLANTED])
+        footfalls([1.0 - WALKS, 1.5 - WALKS])
     }
 
     /// The step over `base` after walking `distance`; `amount` blends it in from 0 to 1. A foot on the ground stays put.
     #[must_use]
     pub fn pose(&self, base: &PlushRigPose, distance: f32, amount: f32) -> PlushRigPose {
-        let Some(amount) = some_of(base, amount) else {
-            return base.clone();
+        let tread = Tread {
+            phase: self.fraction(distance),
+            runs: 0.0,
         };
-        let phase = self.fraction(distance);
-        let air = |t: f32| [-(t * PI).cos(), (t * PI).sin(), 24.0 * (t * TAU).sin()];
-        let far = PLANTED * self.step * amount;
-        let mut dip = 0.0_f32;
-        let feet = [phase, phase + 0.5].map(|phase| {
-            let ([ahead, high, tilt], down) = footing(phase, PLANTED, air);
-            let ahead = ahead * far;
-            if down {
-                let tall = (self.leg * self.leg - ahead * ahead).max(0.0).sqrt();
-                dip = dip.max(self.leg - tall);
-            }
-            let by = Vec3::new(0.0, high * self.lift * amount, ahead);
-            (by, tilt * amount)
-        });
-        let mut posture = stepped(&self.shape, base, feet);
-        let pose = &mut posture.pose;
-        let (sway, stroll) = (
-            (phase * TAU - 0.4 * TAU * 0.5).sin(),
-            (phase * TAU + 0.6).cos(),
-        );
-        pose.y -= dip + self.crouch * amount;
-        pose.roll -= self.waddle * sway * amount;
-        pose.lean += 3.0 * amount;
-        pose.head[2] += self.waddle * 0.6 * sway * amount;
-        pose.head[0] -= 3.0 * amount;
-        let swing = self.swing * stroll * amount;
-        arms(pose, [-swing, swing], 0.0, 12.0 * amount);
-        pose.tail += 6.0 * (phase * 2.0 * TAU).sin() * amount;
-        posture.grounded(&self.shape)
+        self.tread(base, tread, amount)
     }
 }
 

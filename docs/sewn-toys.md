@@ -84,6 +84,17 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   steps, land on `Stride::run_marks()` and never slide on it. `toy::airborne(&shape, &base, climb, amount)` takes
   `climb` from 1, rising, to -1, falling. `toy::swimming(&shape, &base, [phase, speed], amount)` paddles, and swims as
   `speed` nears 1. Every `amount` blends the move in from 0 to 1, so a host can fade one into the next.
+- **Getting about.** `toy::Going` does that fading. Each frame the host tells it with `toy::Moves` how far the toy has gone,
+  how fast, and whether it is off the ground or in water. `going.step(&stride, &moves, dt)` goes on, alike at any frame
+  rate, and `going.pose(&stride, &base, &moves)` is the toy between all its ways to move. Between a walk and a run it has
+  one gait with steps of a length between theirs. `going.lands()` says whether a foot came down in the last step, for a
+  sound or a print. The legs take about a third of a second to let go of a jump and two thirds to let go of a swim, and no
+  foot counts as down before that. `stride.lands([from, to], runs)` says so for a host that draws a whole walk or a whole
+  run itself.
+  Both know a toy that goes backward, as `gone` falls.
+- **Work with the hands.** `plush_loom::Arms` is the upper body at one moment. `Arms::sample(&moments, rest, progress)` goes
+  through a few of them, each at a time between 0 and 1, from `rest` and back. `arms.on(&shape, &pose, leg)` puts them on
+  a pose, bent over its own feet; a toy that lies keeps its legs.
 - **People.** `Fabric::VINYL` is smooth moulded skin, and `pattern.human(&Human::default())` gives a head a nose,
   ears and painted eyes. `pattern.haired(Hair::short(stuff))` moulds hair over it in one piece; `Hair::bob`,
   `Hair::swept`, `.bun(..)`, `.tail(..)` and `.with(locks)` give other cuts. A lock can be flat, paired or hollow like

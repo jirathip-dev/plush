@@ -1,5 +1,5 @@
 use loom_render::Vec3;
-use plush_loom::frame_mat4;
+use plush_loom::{frame_mat4, marks_crossed};
 use plush_sewn::toy::{Stride, airborne, swimming};
 use plushspec::PlushRigPose;
 
@@ -12,35 +12,51 @@ fn shoes(pattern: &plush_sewn::Pattern, pose: &PlushRigPose) -> [Vec3; 2] {
 }
 
 #[test]
-fn a_run_leaves_the_ground_and_never_slides_on_it() {
+fn a_foot_lands_on_its_mark_and_stays_put_until_it_lifts_either_way() {
     for (name, pattern) in toys::all() {
-        let stride = Stride::of(&pattern);
-        let feet = |distance: f32| {
-            let pose = stride.run(&idle(), distance, 1.0);
-            shoes(&pattern, &pose).map(|shoe| shoe + Vec3::Z * distance)
-        };
-        let low = shoes(&pattern, &idle()).map(|shoe| shoe.y);
-        let near = 0.002 * stride.step;
-        let tick = stride.leap() * 0.01;
-        let (mut flying, mut still) = (0_u16, 0_u16);
-        for i in 0..200_u16 {
-            let (now, next) = (feet(f32::from(i) * tick), feet(f32::from(i + 1) * tick));
-            let mut down = 0_u16;
-            for ((a, b), low) in now.iter().zip(&next).zip(low) {
-                assert!(
-                    a.y > low - 0.02 * stride.step,
-                    "{name}: under the ground at {i}"
-                );
-                if a.y < low + near && b.y < low + near {
-                    down += 1;
-                    let slip = a.distance(*b);
-                    assert!(slip < tick * 0.35, "{name}: a foot slips {slip} at {i}");
+        let (stride, low) = (Stride::of(&pattern), shoes(&pattern, &idle()));
+        for (n, runs) in [false, true, false, true].into_iter().enumerate() {
+            let step = if runs { stride.leap() } else { stride.step };
+            let marks = if runs {
+                Stride::run_marks()
+            } else {
+                Stride::marks()
+            };
+            let feet = |gone: f32| {
+                let [walk, run] = [!runs, runs].map(|on| f32::from(u8::from(on)));
+                let pose = stride.run(&stride.pose(&idle(), gone, walk), gone, run);
+                let [left, right] = shoes(&pattern, &pose);
+                [left - low[0], right - low[1]].map(|shoe| (shoe + Vec3::Z * gone) / stride.step)
+            };
+            let tick = if n < 2 { 0.01 } else { -0.01 };
+            let (mut none, mut still) = (0_u16, 0_u16);
+            for i in 0..400_u16 {
+                let way = [i, i + 1].map(|i| step * (0.0137 + tick * f32::from(i)));
+                let [was, now] = way.map(feet);
+                let (mut lands, mut down) = (false, 0_u16);
+                for (was, now) in was.iter().zip(now) {
+                    assert!(now.y > -0.02, "{name} {runs}: under the ground at {i}");
+                    let on = [was.y, now.y].map(|high| high < 0.002);
+                    lands |= on == [false, true];
+                    let slip = was.distance(now);
+                    let most = if on[0] && on[1] { 0.0035 } else { 0.04 };
+                    assert!(
+                        on == [false; 2] || on[0] != on[1] && !runs || slip < most,
+                        "{name} {i}: {slip}"
+                    );
+                    down += u16::from(on == [true; 2]);
                 }
+                none += u16::from(down == 0);
+                still += down;
+                assert_eq!(stride.lands(way, runs), lands, "{name} {runs} {way:?}");
+                let [from, to] = way.map(|gone| (gone / step * 0.5).rem_euclid(1.0));
+                let marked = marks_crossed(&marks, from, to).count() > 0;
+                assert!(tick < 0.0 || marked == lands, "{name} {runs} {way:?}");
             }
-            flying += u16::from(down == 0);
-            still += down;
+            let [most, least] = if runs { [240, 260] } else { [0, 460] };
+            let fits = none <= most && still > least && (none > 80) == runs;
+            assert!(fits, "{name} {runs}: {none} {still}");
         }
-        assert!(flying > 40 && still > 50, "{name}: {flying} {still}");
     }
 }
 
@@ -116,54 +132,6 @@ fn a_running_body_is_highest_between_steps_and_lowest_over_a_foot() {
                     let within = stance - 1e-4..=flight + 1e-4;
                     assert!(within.contains(&now), "{name} {land} {i}: {now}");
                 }
-            }
-        }
-    }
-}
-
-#[test]
-fn a_running_foot_lands_on_its_mark_and_stays_down_until_it_lifts() {
-    for (name, pattern) in toys::all() {
-        let stride = Stride::of(&pattern);
-        let low = shoes(&pattern, &idle()).map(|shoe| shoe.y);
-        let [left, right] = Stride::run_marks().map(|mark| mark.at);
-        for (foot, land, lift) in [(0, left, 1.0), (1, right, 0.5)] {
-            let off = |phase: f32| {
-                let pose = stride.run(&idle(), phase * 2.0 * stride.leap(), 1.0);
-                let ground = low.get(foot).copied().unwrap_or(f32::NAN);
-                let shoe = shoes(&pattern, &pose).get(foot).map(|shoe| shoe.y);
-                shoe.map_or(f32::NAN, |y| (y - ground) / stride.step)
-            };
-            for i in 1..34_u16 {
-                let now = off(land + f32::from(i) * 0.01);
-                assert!(now.abs() < 0.005, "{name} {foot}: {now} up at {i}");
-            }
-            for phase in [land - 0.02, lift + 0.02] {
-                assert!(off(phase) > 0.02, "{name} {foot}: down at {phase}");
-            }
-        }
-    }
-}
-
-#[test]
-fn a_running_foot_does_not_jump_as_it_lands_or_lifts() {
-    const BY: f32 = 1e-4;
-    for (name, pattern) in toys::all() {
-        let stride = Stride::of(&pattern);
-        let cycle = 2.0 * stride.leap();
-        let [left, right] = Stride::run_marks().map(|mark| mark.at);
-        for amount in [0.3, 1.0] {
-            let feet = |phase: f32| {
-                let pose = stride.run(&idle(), phase * cycle, amount);
-                shoes(&pattern, &pose).map(|shoe| shoe + Vec3::Z * phase * cycle)
-            };
-            for (foot, at) in [(0, left), (0, 1.0), (1, right), (1, 0.5)] {
-                let [was, now] = [at - BY, at + BY].map(|phase| feet(phase).get(foot).copied());
-                let jump = was
-                    .zip(now)
-                    .map_or(f32::NAN, |(was, now)| was.distance(now));
-                let jump = jump / stride.step;
-                assert!(jump < 0.003, "{name} {foot} at {at} by {amount}: {jump}");
             }
         }
     }
