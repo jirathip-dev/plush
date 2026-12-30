@@ -1,0 +1,37 @@
+# Temporary, for issue 139 only: that pull request removes code together with its laws,
+# proofs and property tests. Each count is capped at the floor left after it: 8 laws,
+# 8 proofs and 49 property tests. One less than a floor is still refused.
+# Delete this file as soon as issue 139 has landed; the built-in recipe then counts from there.
+
+[[metric]]
+name = "laws"
+unit = "laws"
+better = "higher"
+measure = "n=$({drover} ratchet invariants --root . --kind laws) || exit 1; if [ \"$n\" -gt 8 ]; then echo 8; else echo \"$n\"; fi"
+runs = 1
+noise_pct = 0
+guard = "pr"
+paths = [".gatekeeper/gates/**"]
+budget_secs = 60
+
+[[metric]]
+name = "kani-proofs"
+unit = "proofs"
+better = "higher"
+measure = "n=$({drover} ratchet invariants --root . --kind kani --lang rust) || exit 1; if [ \"$n\" -gt 8 ]; then echo 8; else echo \"$n\"; fi"
+runs = 1
+noise_pct = 0
+guard = "pr"
+paths = ["**/*.rs"]
+budget_secs = 60
+
+[[metric]]
+name = "property-tests-rust"
+unit = "properties"
+better = "higher"
+measure = "n=$({drover} ratchet invariants --root . --kind proptest --lang rust) || exit 1; if [ \"$n\" -gt 49 ]; then echo 49; else echo \"$n\"; fi"
+runs = 1
+noise_pct = 0
+guard = "pr"
+paths = ["**/*.rs"]
+budget_secs = 60
