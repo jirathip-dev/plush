@@ -139,21 +139,6 @@ impl Solid {
             .fold(start, |(low, high), p| (low.min(*p), high.max(*p)))
     }
 
-    /// Which way each corner faces.
-    pub fn normals(&self) -> Vec<Vec3> {
-        let mut normals = vec![Vec3::ZERO; self.at.len()];
-        for tri in &self.tris {
-            let [a, b, c] = self.corners(tri);
-            for i in tri {
-                if let Some(normal) = normals.get_mut(*i) {
-                    *normal += (b - a).cross(c - a);
-                }
-            }
-        }
-        let long = |normal: Vec3| normal.normalize_or(Vec3::Y);
-        normals.into_iter().map(long).collect()
-    }
-
     /// How many edges do not have exactly one triangle on each side.
     pub fn open_edges(&self) -> usize {
         let mut edges: BTreeMap<(usize, usize), i32> = BTreeMap::new();

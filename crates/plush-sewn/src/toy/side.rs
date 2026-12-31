@@ -30,6 +30,7 @@ pub(super) struct Side {
 pub(super) struct Level {
     pub(super) meshes: Vec<SewnMesh>,
     pub(super) hard: Hard,
+    pub(super) cells: [f32; 2],
 }
 
 #[derive(Clone, Debug)]
@@ -188,7 +189,11 @@ impl Side {
             goods = plain(goods, sewing.doll.pattern.stuff.fabric);
         }
         let meshes = finished(goods, &hard, sewing.doll.field.unit, self.near);
-        self.done = Level { meshes, hard };
+        self.done = Level {
+            meshes,
+            hard,
+            cells: [self.cell, self.coarser(sewing)],
+        };
     }
 }
 

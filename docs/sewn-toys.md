@@ -66,6 +66,8 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   outside whatever is cut close to the body. Sizes are shares of the wearer. The body and inner clothes are left out
   only where whole cloth lies over them, looking straight out and at a slant, past any tear. So the toy's inside stays
   hidden under an edge that is torn, `eased` or lifted by a garment below it.
+- **Do they fit?** `sewn.fit(&pose)` tells how much of the skin that the clothes should cover comes out through them, `poking`,
+  or can be seen with none over it, `bare`. See [Checking a fit](#checking-a-fit).
 - **Joints.** A toy has at most 256 joints and 147 of them hang cloth. Garments that hang share these, each with fewer
   folds the more there are. Past nine, the innermost do not hang and `sewn.unhung()` names them.
 - **Hoods** lie close at the face and on the shoulders of any head shape, and follow the chest and arms below the neck.
@@ -108,6 +110,38 @@ characters of one pattern and outfit share both. `Toy::free` gives them back.
   `Form::Pin` is a stem with a knob anywhere else. A hood, helm or tall hat leaves out any antenna or pin it would meet
   or nearly touch, and no other. A tall hat rests on a block head however round its corners are.
 - **Poses** made for a shape take `pattern.shape()`.
+
+## Checking a fit
+
+A host that sizes its own garments can test them in the poses it uses:
+
+```rust
+let fit = sewn.fit(&pose);
+assert!(fit.poking < 0.02 && fit.bare < 0.03, "{fit:?}");
+
+// For many poses, or to say how near a hem counts: made once.
+let fitting = sewn.fitting(0.03);
+for pose in &poses {
+    let fit = fitting.fit(pose);
+}
+```
+
+- **What is judged.** Skin that is under cloth on the toy at rest. Hands, a chin and all else that is bare there is bare on
+  purpose. So is what lies near a hem, within 0.05 of the toy's height along the skin, or as near as `fitting` is told. `covered`
+  is the share of the body that is left to judge. At 0 the other two tell nothing: a belt is all hem unless `fitting` is told 0.03.
+- **A gap.** Bare skin between two garments cut close to the body, each as near as a hem counts, is taken for a gap and is `bare`
+  in every pose, also beside skin that is bare on purpose. Boots too low for the trousers are found so, already at rest. A wider
+  strip counts as bare on purpose, but for its middle where that is still near both hems. So a larger hem finds wider gaps.
+- **What to expect.** On the test toys a whole outfit without a long skirt stays under 0.02 `poking` and 0.03 `bare` as it stands,
+  walks and works. A skirt, cape or coat swings away from legs that step or sit, and shows up to 0.15 of what it covers at rest.
+- **Show it a bad fit first**, such as boots too low, to see your limits fail. It judges the body alone and not how one garment
+  lies on another, so trousers much too wide for the tunic over them are not found.
+- **What it leaves out.** Hair, loose pieces, fibres and props are not judged, and no prop counts as cloth. Skin hidden in a fold,
+  or seen only from below, is not bare. It judges the close meshes.
+- **A part of the body.** `fitting.at_rest()` gives each corner of the bare body and whether it is covered at rest, to ask
+  whether a garment reaches as far as it should.
+- **Cost.** 0.3 to 0.6 s to make a `fitting` of a test toy in a whole outfit and 0.03 to 0.08 s a pose, on four cores of a cloud
+  machine. `fit` does both each time.
 
 ## Wool, for the screen and for a film
 
@@ -445,7 +479,7 @@ Arrows run one way, and nothing below knows what is above it.
 | `face/`, `doll/` | the bare body and its face |
 | `cloth/` | the garments in one table, where each ends, and the hanging cloth |
 | `hard/` | rigid pieces, one a file |
-| `toy/` | baking, posing, drawing, walking, touching, following a saved motion, meeting |
+| `toy/` | baking, posing, drawing, walking, judging a fit, touching, following a saved motion, meeting |
 
 ## Adding one
 

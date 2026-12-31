@@ -7,7 +7,8 @@ pub(crate) use loose::Lathed;
 use loom_procgen::{Bake, BakeError, MeshData, Sdf};
 use loom_render::{Skin, Vec3};
 
-use crate::count::{float, slot, step};
+use crate::cloth::left_out;
+use crate::count::{float, step};
 use crate::face::Mask;
 use crate::form::field::Field;
 use crate::form::joints::Frames;
@@ -111,8 +112,7 @@ pub(crate) struct Cover<'a> {
 
 fn bare(sheet: &mut Sheet, cover: &Cover) {
     let covered: Vec<bool> = sheet.at.iter().map(|&p| (cover.hidden)(p)).collect();
-    let hidden = |corner: &u32| covered.get(slot(*corner)).copied().unwrap_or(false);
-    sheet.tris.retain(|tri| !tri.corners.iter().all(hidden));
+    sheet.tris.retain(|tri| !left_out(&covered, tri.corners));
 }
 
 impl Doll {

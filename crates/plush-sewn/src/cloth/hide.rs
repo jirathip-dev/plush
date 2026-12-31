@@ -1,6 +1,7 @@
 use loom_render::Vec3;
 
 use super::cut::{Garment, Past, TUCK};
+use crate::count::slot;
 use crate::form::field::slope;
 use crate::form::tape::Fit;
 
@@ -12,6 +13,16 @@ const UNDER: f32 = 0.008;
 const RIM: f32 = 0.02;
 const HEM: f32 = 0.016;
 const SPREAD: f32 = 1.5;
+
+pub(crate) fn hidden(worn: &[Garment], fit: &Fit, p: Vec3) -> bool {
+    let covered = worn.iter().any(|garment| garment.covers(fit, p));
+    covered && !worn.iter().any(|garment| garment.keeps(fit, p))
+}
+
+pub(crate) fn left_out(hidden: &[bool], tri: [u32; 3]) -> bool {
+    let hidden = |corner: u32| hidden.get(slot(corner)).copied().unwrap_or(false);
+    tri.into_iter().all(hidden)
+}
 
 impl Garment {
     pub(crate) fn covers(&self, fit: &Fit, p: Vec3) -> bool {

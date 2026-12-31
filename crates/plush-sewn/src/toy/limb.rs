@@ -22,10 +22,15 @@ impl Limb {
     }
 
     pub(super) fn has(self, joint: usize) -> bool {
-        if joint >= BODY + FACE {
-            return self.0 == Bone::Hips;
-        }
-        let own = bone_of(joint).unwrap_or((Bone::Head, false));
-        Self::of(own.0, own.1) == self
+        Self::moving(joint).map_or(self.0 == Bone::Hips, |own| own == self)
+    }
+
+    pub(super) fn moving(joint: usize) -> Option<Self> {
+        let (bone, right) = bone_of(joint).unwrap_or((Bone::Head, false));
+        (joint < BODY + FACE).then(|| Self::of(bone, right))
+    }
+
+    pub(super) fn hung_over(self) -> bool {
+        matches!(self.0, Bone::Hips | Bone::Leg | Bone::Tail)
     }
 }

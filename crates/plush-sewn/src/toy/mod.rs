@@ -8,6 +8,7 @@ mod draw;
 mod ease;
 mod finish;
 mod fit;
+mod fitting;
 mod follow;
 mod gait;
 mod going;
@@ -41,6 +42,7 @@ pub use baking::Baking;
 pub use contact::{Contact, Meeting, When};
 pub use draw::Toy;
 pub use finish::{Finished, Met};
+pub use fitting::{Fitted, Fitting};
 pub use follow::{Bent, Follower};
 pub use going::{Going, Moves, closer};
 pub use late::Loose;
@@ -73,6 +75,7 @@ use side::Level;
 pub struct Sewn {
     near: Level,
     far: Level,
+    worn: Vec<Garment>,
     drapes: Vec<Drape>,
     props: Vec<Prop>,
     unhung: Vec<Garment>,
@@ -122,7 +125,7 @@ impl Sewn {
         share: f32,
         lay: impl Fn(usize) -> Option<Lay<'a>>,
     ) -> Result<Vec<Fibres>, TooMany> {
-        let Level { meshes, hard } = self.level(near);
+        let Level { meshes, hard, .. } = self.level(near);
         let wools = meshes.iter().enumerate().filter_map(|(i, mesh)| {
             let wool = mesh.fabric.weave().wool?;
             Some((i, mesh.pelt(hard, self.doll.field.unit), wool))

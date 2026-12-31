@@ -4,7 +4,7 @@ use loom_render::Vec3;
 use super::place::soles;
 use super::side::{Level, Side};
 use super::{Outfit, Sewn};
-use crate::cloth::{Drape, Garment, ROWS, columns};
+use crate::cloth::{Drape, Garment, ROWS, columns, hidden};
 use crate::count::float;
 use crate::doll::{COARSE, Cover, Doll};
 use crate::face::FACE;
@@ -78,6 +78,7 @@ impl Sewing {
             near,
             far,
             unhung: self.unhung,
+            worn: self.worn,
             drapes: self.drapes,
             props: self.props,
             doll: self.doll,
@@ -92,10 +93,7 @@ impl Sewing {
         (tufts, coarser): (usize, f32),
     ) -> (Goods, usize) {
         let fit = doll.fit();
-        let hidden = |p: Vec3| {
-            let covered = self.worn.iter().any(|g| g.covers(&fit, p));
-            covered && !self.worn.iter().any(|g| g.keeps(&fit, p))
-        };
+        let hidden = |p: Vec3| hidden(&self.worn, &fit, p);
         let fur = |p: Vec3| {
             let pressed = self.worn.iter().map(|g| g.pressed(&fit, p));
             let hung = self.drapes.iter().map(|drape| drape.pressed(p));

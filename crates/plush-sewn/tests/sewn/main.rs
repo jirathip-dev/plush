@@ -13,6 +13,7 @@ mod dents;
 mod eases;
 mod extremes;
 mod faces;
+mod fits;
 mod flows;
 mod follows;
 mod fronts;
