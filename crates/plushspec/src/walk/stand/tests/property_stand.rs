@@ -6,13 +6,10 @@ use crate::walk::tests::{Slope, slope};
 use crate::walk::{Feet, Level, Walk};
 use proptest::prelude::*;
 
-#[derive(Debug, Clone, Copy)]
-enum Ask {
-    To([f32; 2]),
-    Stand,
-    Sit,
-}
+type Ask = (Option<[f32; 2]>, Feet);
 
+const STAND: Ask = (None, Feet::Placed);
+const SIT: Ask = (None, Feet::AsPosed);
 const HAIR: f32 = 1e-5;
 const SINK: f32 = 1e-3;
 const SLOPE: (f32, f32, f32) = (0.2, 0.0, 1e-4);
@@ -43,12 +40,7 @@ fn never_sinks(
     let rest = walker.legs.ankle_rest_height();
     let asks = asks.iter().cycle();
     let asks = asks.flat_map(|(ask, steps)| std::iter::repeat_n(*ask, *steps));
-    for ((step, dt), ask) in ticks.into_iter().enumerate().zip(asks) {
-        let (towards, feet) = match ask {
-            Ask::To(spot) => (Some(spot), Feet::Placed),
-            Ask::Stand => (None, Feet::Placed),
-            Ask::Sit => (None, Feet::AsPosed),
-        };
+    for ((step, dt), (towards, feet)) in ticks.into_iter().enumerate().zip(asks) {
         let walk = Walk {
             towards,
             pose: &pose,
@@ -74,50 +66,41 @@ fn spot() -> impl Strategy<Value = [f32; 2]> {
     prop::array::uniform2(-3.0_f32..3.0)
 }
 
+fn to(spot: [f32; 2]) -> Ask {
+    (Some(spot), Feet::Placed)
+}
+
 fn ask() -> impl Strategy<Value = Ask> {
-    prop_oneof![
-        3 => spot().prop_map(Ask::To),
-        1 => Just(Ask::Stand),
-        1 => Just(Ask::Sit),
-    ]
+    prop_oneof![3 => spot().prop_map(to), 1 => Just(STAND), 1 => Just(SIT)]
 }
 
 fn held(ask: impl Strategy<Value = Ask>) -> impl Strategy<Value = (Ask, usize)> {
     (ask, 5_usize..40)
 }
 
-fn ticks() -> impl Strategy<Value = Vec<f32>> {
-    prop::collection::vec(0.0_f32..0.05, 90)
-}
-
 proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn a_walk_whose_target_moves_or_that_stands_and_sits_never_puts_a_foot_below_the_ground(
-        ground in slope(),
-        heading in -3.0_f32..3.0,
-        asks in prop_oneof![
-            prop::collection::vec(held(spot().prop_map(Ask::To)), 1..6),
-            prop::collection::vec(held(ask()), 2..6),
-        ],
-        ticks in ticks(),
-    ) {
-        never_sinks(&ground, SLOPE, ([0.0; 2], heading), &asks, ticks)?;
-    }
-
-    #[test]
-    fn no_foot_goes_into_a_step_however_a_figure_walks_turns_stops_and_crouches(
-        rise in 0.0_f32..0.081,
-        tread in 0.25_f32..0.5,
+    fn no_foot_goes_into_a_slope_or_step_however_a_figure_walks_turns_stops_sits_and_crouches(
+        slope in slope(),
+        stairs in prop::option::of((0.0_f32..0.081, 0.25_f32..0.5)),
         stride in 0.08_f32..0.25,
         at in prop::array::uniform2(-0.3_f32..0.3),
-        y in -0.06_f32..0.0,
+        y in -0.2_f32..0.0,
         heading in -3.0_f32..3.0,
-        asks in prop::collection::vec(held(ask()), 1..6),
-        ticks in ticks(),
+        asks in prop_oneof![
+            prop::collection::vec(held(spot().prop_map(to)), 1..6),
+            prop::collection::vec(held(ask()), 1..6),
+        ],
+        ticks in prop::collection::vec(0.0_f32..0.05, 90),
     ) {
-        never_sinks(&Stairs(rise, tread), (stride, y, SINK), (at, heading), &asks, ticks)?;
+        let start = (at, heading);
+        if let Some((rise, tread)) = stairs {
+            never_sinks(&Stairs(rise, tread), (stride, y, SINK), start, &asks, ticks)?;
+        } else {
+            never_sinks(&slope, (stride, y, 1e-4), start, &asks, ticks)?;
+        }
     }
 }
 
@@ -126,10 +109,10 @@ fn bug_183_a_long_stride_that_turns_and_stops_on_stairs_stands_and_never_sinks()
 -> Result<(), TestCaseError> {
     let stairs = Stairs(0.08, 0.25);
     let asks = [
-        (Ask::To([0.0, 2.0]), 25),
-        (Ask::To([-1.0, -1.0]), 29),
-        (Ask::To([1.0, 1.0]), 26),
-        (Ask::Stand, 40),
+        (to([0.0, 2.0]), 25),
+        (to([-1.0, -1.0]), 29),
+        (to([1.0, 1.0]), 26),
+        (STAND, 40),
     ];
     for heading in [-2.9, -2.8, -2.0, 0.0, 1.5, 2.9] {
         for dt in [0.025, 1.0 / 60.0] {
@@ -144,7 +127,7 @@ fn bug_183_a_long_stride_that_turns_and_stops_on_stairs_stands_and_never_sinks()
 fn bug_91_standing_up_on_a_slope_keeps_every_foot_out_of_the_ground() -> Result<(), TestCaseError> {
     for rise in [[-0.15, 0.0], [0.15, 0.0], [0.4, -0.4], [-0.3, 0.2]] {
         let ground = Slope { height: 0.0, rise };
-        let asks = [(Ask::Sit, 15), (Ask::To([0.0, 2.0]), 30)];
+        let asks = [(SIT, 15), (to([0.0, 2.0]), 30)];
         never_sinks(&ground, SLOPE, ([0.0; 2], 0.0), &asks, vec![1.0 / 60.0; 90])?;
     }
     Ok(())
@@ -157,7 +140,7 @@ fn bug_91_a_sharp_turn_keeps_every_foot_out_of_the_ground() -> Result<(), TestCa
             for far in [0.25, 0.5, 0.82, 2.0] {
                 for (dt, steps) in [(1.0 / 60.0, 120), (0.05, 60)] {
                     let ground = Slope { height: 0.0, rise };
-                    let asks = [(Ask::To([0.0, far]), steps)];
+                    let asks = [(to([0.0, far]), steps)];
                     never_sinks(&ground, SLOPE, ([0.0; 2], heading), &asks, vec![dt; steps])?;
                 }
             }

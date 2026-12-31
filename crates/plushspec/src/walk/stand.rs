@@ -1,4 +1,5 @@
 use super::foot::Footing;
+use super::posed::mean;
 use super::{Ground, GroundPoint, PI, SIDES, Walker, forward};
 use crate::math::{V3, add, sub};
 use crate::rig::PlushRigPose;
@@ -26,14 +27,14 @@ impl Walker {
         footings: &[Footing],
         ground: &dyn Ground,
     ) -> f32 {
-        let base = footings.iter().map(|f| f.ground).sum::<f32>() / 2.0;
+        let base = mean(footings) + self.lag;
         let top = footings.iter().map(|f| f.ground).fold(base, f32::max);
         let ankles = self.ankles(pose.y, base, footings);
         let drop = self.drop(&ankles, footings);
         let down = if drop > 0.0 {
             drop
         } else {
-            -self.rise(&ankles, footings, top - base)
+            -self.rise(&ankles, footings)
         };
         let mut legs = self.aimed(&ankles, footings, down);
         let figure = base - down;
@@ -72,32 +73,20 @@ impl Walker {
             .fold(0.0, f32::max)
     }
 
-    fn rise(&self, ankles: &[(V3, V3)], footings: &[Footing], step: f32) -> f32 {
-        let planted: Vec<(V3, V3)> = ankles
-            .iter()
-            .zip(footings)
-            .filter(|(_, f)| f.planted)
-            .map(|(leg, _)| *leg)
-            .collect();
-        let stands = |rise: f32| {
-            planted.iter().any(|(hip, ankle)| {
-                let aim = sub(sub(*ankle, [0.0, rise, 0.0]), *hip);
-                self.legs.reaches(aim)
+    fn rise(&self, ankles: &[(V3, V3)], footings: &[Footing]) -> f32 {
+        let planted = ankles.iter().zip(footings).filter(|(_, f)| f.planted);
+        planted
+            .map(|((hip, ankle), _)| {
+                let across = (ankle[0] - hip[0]).hypot(ankle[2] - hip[2]);
+                let (over, fold) = (hip[1] - ankle[1], self.folded(across));
+                let is_above = (over + fold).is_sign_negative();
+                if is_above { 0.0 } else { fold - over }
             })
-        };
-        let room = planted
-            .iter()
-            .map(|(hip, ankle)| self.legs.room(*hip, *ankle))
-            .fold(0.0, f32::max);
-        let most = step.min(room);
-        if stands(0.0) || !stands(most) {
-            return 0.0;
-        }
-        let halve = |(low, high): (f32, f32), _| {
-            let mid = f32::midpoint(low, high);
-            if stands(mid) { (low, mid) } else { (mid, high) }
-        };
-        (0..HALVINGS).fold((0.0, most), halve).1
+            .fold(0.0, f32::max)
+    }
+
+    pub(super) fn folded(&self, across: f32) -> f32 {
+        (self.least.powi(2) - across.powi(2)).max(0.0).sqrt()
     }
 
     fn aimed(&self, ankles: &[(V3, V3)], footings: &[Footing], down: f32) -> Vec<Leg> {
@@ -120,18 +109,13 @@ impl Walker {
         heights: &Heights,
         ground: &dyn Ground,
     ) -> f32 {
-        let mut spare = Some(ground);
         let mut raise = if legs.iter().any(|leg| leg.stands) {
             0.0
         } else {
             f32::NEG_INFINITY
         };
-        for planted in [true, false] {
-            for (leg, footing) in legs.iter_mut().zip(footings) {
-                if footing.planted == planted && !leg.stands {
-                    raise = raise.max(self.sunk(leg, footing, footings, heights, spare.take()));
-                }
-            }
+        for leg in legs.iter_mut().filter(|leg| !leg.stands) {
+            raise = raise.max(self.sunk(leg, footings, heights, ground));
         }
         raise
     }
@@ -139,37 +123,28 @@ impl Walker {
     fn sunk(
         &self,
         leg: &mut Leg,
-        footing: &Footing,
         footings: &[Footing],
         heights: &Heights,
-        ground: Option<&dyn Ground>,
+        ground: &dyn Ground,
     ) -> f32 {
         let end = self.legs.end(leg.angles);
         let ankle = add(leg.hip, end);
         let spot = self.beside([ankle[0], ankle[2]]);
-        let own = footing.plane(spot);
-        let known = footings.iter().map(|f| f.from[1]);
-        let asked = ground.map(|ground| ground.at(spot[0], spot[1]).height);
-        let uneven = |floor: f32| footings.iter().any(|f| f.is_uneven(spot, floor));
-        let floor = asked.unwrap_or_else(|| {
-            if uneven(own) {
-                known.fold(own, f32::max)
-            } else {
-                own
-            }
-        });
+        let floor = ground.at(spot[0], spot[1]).height;
+        let uneven = footings.iter().any(|f| f.is_uneven(spot, floor));
         let under = floor + self.legs.ankle_rest_height() - (heights.figure + ankle[1]);
         let most = heights.drop.max(heights.top.max(floor) - heights.figure);
-        let want = if uneven(floor) { under } else { under - most };
-        if want <= 0.0 {
-            return under.min(most);
-        }
-        let bend = self.bend(end, want);
+        let want = if uneven { under } else { under - most };
+        let bend = if (STEP - want).is_sign_negative() {
+            self.bend(end, want)
+        } else {
+            0.0
+        };
         if bend <= STEP {
-            return under.min(most);
+            return under;
         }
         leg.angles = self.legs.solve(raised(end, bend));
-        (under - bend).min(most)
+        under - bend
     }
 
     fn bend(&self, end: V3, want: f32) -> f32 {

@@ -47,7 +47,7 @@ cargo test --workspace
 change a pose there, not in Rust. A host plays its own library with `plushspec::cycle(&library, name, phase)`.
 `overlay(&pose, &walking_pose(&gait, distance, weight), Idle::sample(seconds, phase))` lays the walk's swing, breath
 and sway over any pose. `FootedWalker::new(&rig, gait, at, heading)` joins the activities to `plushspec::walk::Walker`, which
-plants the feet of any rig.
+plants the feet of any rig. A toy that wakes from `Activity::Sleep` gets up on the spot, and then turns and goes.
 
 ## One-shot gestures
 

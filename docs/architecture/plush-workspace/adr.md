@@ -151,7 +151,7 @@ never reads the recipe's `gait`, which only the fixtures use (run: README).
 |---|---|---|---|
 | A | plush gives the gait's numbers; each host places the feet | no new code | a walk an app and one more a game: what the owner ruled out |
 | B | the host sends the heights with each step | nothing calls back across the binding | the host must first learn where plush wants its feet: two calls a step, and the foot rule leaks |
-| **C** | **a walker in the core that is handed a ground to ask; the Swift protocol is generated from the Rust trait** | one walk; a host answers one question and learns nothing else; a flat floor is one line | the question crosses the binding up to three times a step, so the answer must be quick |
+| **C** | **a walker in the core that is handed a ground to ask; the Swift protocol is generated from the Rust trait** | one walk; a host answers one question and learns nothing else; a flat floor is one line | the question crosses the binding up to four times a step, so the answer must be quick |
 | D | the host hands over a height map | no call back | plush would hold the terrain: the owner said no |
 
 C. The walker returns an ordinary pose and a placement, so the skeleton, the rig bytes and the shader do not
@@ -207,7 +207,7 @@ adapter answers the ground.
   first changed-look card.
 - The walk changes: it follows the recipe's `gait` and plants its feet, where plush-kit swung the legs by its
   own numbers. No picture holds it, as every shot is a still; its fixture and its rules do (shapes §12).
-- The ground is asked on the thread that steps the walker, up to three times a step. An answer that waits
+- The ground is asked on the thread that steps the walker, up to four times a step. An answer that waits
   stalls the frame.
 - A scene's lights and focal length are read for the first time. The version 1 step writes plush-kit's
   numbers over the file's own, which were never drawn, so a converted scene draws as before; its keeper

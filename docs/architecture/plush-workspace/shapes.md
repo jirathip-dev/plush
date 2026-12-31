@@ -584,11 +584,15 @@ type answers the Rust walker (§5).
    knee and ankle angles are solved from the hip joint to the foot over the rig's two bones and written into
    the pose. A planted foot far from the hip brings the hips down, but
    not so far that the other leg, with no room to place its foot, puts it in the ground. A leg bends to lift its
-   foot over a step that its way would cut through, and only where it cannot bend does the figure rise instead.
+   foot over a step that its way would cut through, and only where it cannot bend does the figure rise instead. A pose
+   lower than the legs can fold is held up by them: no foot goes under the ground, on a level floor either.
 6. Standing, both feet are planted under the hips. On a slope the figure stays upright and the soles tilt.
-7. `Feet::AsPosed` stands the figure on the ground under it and leaves the pose's legs alone.
-8. It asks the ground at most three times a step: at each foot's point and under an ankle off its spot, or under the
-   figure as posed. It keeps no answer for the next step, so a floor that moves works. It draws no random number.
+7. `Feet::AsPosed` stands the figure on the ground under it and leaves the pose's legs alone. From there it gets up with
+   its hips where they lay. If they lay too low for its legs to fold under them, one foot stands ahead and one behind,
+   and both stay where they are until it walks.
+8. It asks the ground at most four times a step: at each foot's point and under each ankle off its spot, or, as posed,
+   under the figure and at each foot. It keeps no answer for the next step, so a floor that moves works. It draws no
+   random number.
 
 **The tests**, through `Walker` alone, on a level floor, a ramp and a kerb:
 
@@ -597,7 +601,7 @@ type answers the Rust walker (§5).
   other strides and paces, and no sole is under the ground when it lands;
 - on the level floor at full pace, the arms, the roll, the tail, the ears and the bob are `sample_gait`'s at
   the same phase, so the walk stays tied to MATH §5 and its vectors;
-- it arrives; a counting ground is asked no more than three times a step;
+- it arrives; a counting ground is asked no more than four times a step;
 - in Swift, through the bindings: a Swift ground that is a ramp gives the same stances as the Rust one.
 
 **On plush's own stage** `PlushStageState.ground` is `level(height: 0)` until the app sets one. The stage

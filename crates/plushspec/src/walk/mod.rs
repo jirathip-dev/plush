@@ -1,6 +1,7 @@
 mod foot;
 mod ground;
 mod legs;
+mod posed;
 #[cfg(kani)]
 mod proofs;
 mod stand;
@@ -57,11 +58,14 @@ pub struct Walker {
     gait: PlushGait,
     legs: Legs,
     spread: f32,
+    least: f32,
     at: [f32; 2],
     heading: f32,
     phase: f32,
     speed: f32,
     feet: [Foot; 2],
+    slept: Option<f32>,
+    lag: f32,
 }
 
 impl Walker {
@@ -73,6 +77,7 @@ impl Walker {
             gait,
             legs,
             spread: legs.spread(),
+            least: legs.least(),
             at,
             heading,
             phase: 0.0,
@@ -86,6 +91,8 @@ impl Walker {
                 start: 0.0,
                 lead: 0.0,
             }; 2],
+            slept: None,
+            lag: 0.0,
         };
         let spots = SIDES.map(|s| walker.spot(s, 0.0));
         for (foot, xz) in walker.feet.iter_mut().zip(spots) {
@@ -94,19 +101,19 @@ impl Walker {
         walker
     }
 
-    /// One step of `dt` seconds towards `walk.towards`, asking `ground` at most three times.
+    /// One step of `dt` seconds towards `walk.towards`, asking `ground` at most four times.
     pub fn step(&mut self, dt: f32, walk: &Walk, ground: &dyn Ground) -> Stance {
         let dt = dt.max(0.0);
         let target = walk.towards.filter(|t| distance(self.at, *t) > ARRIVE);
         match target {
             Some(t) => self.walk_to(t, dt, walk.feet),
-            None => self.settle(dt),
+            None => self.settle(dt, walk.feet),
         }
         let gait = sample_gait(&self.gait, self.phase, self.speed);
         let view = walk.pose.view.to_radians();
         let (pose, height) = match walk.feet {
-            Feet::Placed => self.placed(walk.pose, &gait, ground),
-            Feet::AsPosed => (walk.pose.clone(), self.as_posed(ground)),
+            Feet::Placed => self.placed(dt, walk.pose, &gait, ground),
+            Feet::AsPosed => (walk.pose.clone(), self.as_posed(walk.pose.y, ground)),
         };
         let world =
             Frame::t([self.at[0], height, self.at[1]]).then(&Frame::r(ry(self.heading - view)));
@@ -143,8 +150,13 @@ impl Walker {
         }
     }
 
-    fn settle(&mut self, dt: f32) {
+    fn settle(&mut self, dt: f32, feet: Feet) {
         if self.speed <= 0.0 || self.cycle() <= 0.0 {
+            self.speed = 0.0;
+            return;
+        }
+        if feet == Feet::AsPosed || self.slept.is_some() {
+            self.phase = if self.left_stands() { LANDS_L } else { LANDS_R };
             self.speed = 0.0;
             return;
         }
@@ -157,6 +169,10 @@ impl Walker {
         } else {
             self.phase = next;
         }
+    }
+
+    fn left_stands(&self) -> bool {
+        (LANDS_L..LANDS_R).contains(&self.phase)
     }
 
     fn cycle(&self) -> f32 {
@@ -177,8 +193,7 @@ impl Walker {
     fn hurried(&self) -> f32 {
         let left = self.landing() - self.phase;
         let [l, r] = &self.feet;
-        let left_stands = (LANDS_L..LANDS_R).contains(&self.phase);
-        let stood = if left_stands { l } else { r };
+        let stood = if self.left_stands() { l } else { r };
         let room = self.gait.stride_length + stood.lead;
         let cycle = self.cycle();
         if left < room * HURRY * cycle {
@@ -201,28 +216,15 @@ impl Walker {
         ]
     }
 
-    fn as_posed(&mut self, ground: &dyn Ground) -> f32 {
-        let under = ground.at(self.at[0], self.at[1]);
-        let spots = SIDES.map(|s| self.spot(s, 0.0));
-        for (foot, xz) in self.feet.iter_mut().zip(spots) {
-            *foot = Foot {
-                xz,
-                height: Some(under.plane(self.at, xz)),
-                planted: true,
-                lead: 0.0,
-                ..*foot
-            };
-        }
-        under.height
-    }
-
     fn placed(
         &mut self,
+        dt: f32,
         asked: &PlushRigPose,
         gait: &GaitPose,
         ground: &dyn Ground,
     ) -> (PlushRigPose, f32) {
         let footings = self.footings(gait, ground);
+        self.level(dt, gait.pelvis_y_offset, &footings);
         let mut pose = overlay(asked, gait, Idle::default());
         let height = self.stand(&mut pose, &footings, ground);
         (pose, height)

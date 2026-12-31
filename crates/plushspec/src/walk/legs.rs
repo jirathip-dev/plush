@@ -3,6 +3,7 @@ use crate::math::{add, dot, length, sub};
 use crate::rig::{PlushRigSpec, mat_vec, rx, rz};
 
 pub(super) const HIT: f32 = 1e-5;
+const SPARE: f32 = 0.01;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Legs {
@@ -48,6 +49,10 @@ impl Legs {
 
     pub(super) fn drop(&self, hip: V3, ankle: V3) -> f32 {
         (-self.room(hip, ankle)).max(0.0)
+    }
+
+    pub(super) fn least(&self) -> f32 {
+        length(self.shin(self.fold(0.0))).hypot(SPARE)
     }
 
     fn fold(&self, far: f32) -> f32 {

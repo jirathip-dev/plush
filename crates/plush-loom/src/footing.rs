@@ -3,6 +3,8 @@ use plushspec::{PlushGait, PlushRigPose, PlushRigSpec};
 
 use crate::{Activity, Expression, PoseBlender, activity_pose};
 
+const UP: f32 = 0.02;
+
 /// Bridges any height and slope callback to `plushspec::walk::Ground`.
 pub struct SurfaceQuery<F> {
     sample: F,
@@ -31,12 +33,13 @@ where
     }
 }
 
-/// Combines grounded IK foot placement with smooth activity and expression blending.
+/// Grounded feet and smooth activity and expression blends. A toy that wakes gets up, and only then turns and walks.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FootedWalker {
     walker: Walker,
     blender: PoseBlender,
     phase: f32,
+    is_low: bool,
 }
 
 impl FootedWalker {
@@ -48,6 +51,7 @@ impl FootedWalker {
             walker: Walker::new(rig, gait, at, heading),
             blender: PoseBlender::new(initial, 9.0),
             phase: 0.0,
+            is_low: false,
         }
     }
 
@@ -64,20 +68,21 @@ impl FootedWalker {
         self.phase = (self.phase + dt * 5.2).rem_euclid(std::f32::consts::TAU);
         let target_pose = activity_pose(activity, expression, self.phase);
         let blended = self.blender.step(&target_pose, dt).clone();
-        let feet = if matches!(activity, Activity::Sleep) {
-            Feet::AsPosed
-        } else {
-            Feet::Placed
-        };
-        self.walker.step(
+        let asleep = matches!(activity, Activity::Sleep);
+        let is_under = (blended.y + UP - target_pose.y).is_sign_negative();
+        self.is_low = asleep || self.is_low && is_under;
+        let waits = self.is_low && !asleep && towards.is_some();
+        let mut stance = self.walker.step(
             dt,
             &Walk {
-                towards,
+                towards: towards.filter(|_| !waits),
                 pose: &blended,
-                feet,
+                feet: if asleep { Feet::AsPosed } else { Feet::Placed },
             },
             ground,
-        )
+        );
+        stance.arrived &= !waits;
+        stance
     }
 
     /// Current blended pose before leg placement.

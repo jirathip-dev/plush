@@ -68,7 +68,8 @@ Each `step(dt, walk, ground)`:
    With no stride, `rate = 0`; with `Feet::AsPosed`, `rate = k`.
 2. **Standing** (no spot, or within `0.03` m, `arrived`): while `s > 0`, `s = max(s - dt / 0.25, 0.25)` and the
    phase runs on by `s * pace * dt * 2π / (4 * stride_length)` until it reaches the next landing
-   `π/2 + k·π`; there it stops and `s = 0`.
+   `π/2 + k·π`; there it stops and `s = 0`. A figure as posed, and one on its first step up from that, has no step
+   to finish: `s = 0` at once, and the phase goes back to the landing it had last, `π/2 + n·π` with step 1's `n`.
 3. `g = gait(phase, s)` (above). A foot is lifted while `g.foot_S_y > 0`, else planted.
 4. **Spots.** A foot's rest offset is `rest.S = (side * hip_joint.x + knee.x + ankle.x, hip_joint.z + knee.z + ankle.z)`,
    its spot `spot.S(ahead) = at + rot(heading)(rest.S + (0, ahead))`. `Walker::new` plants each foot on `spot.S(0)`.
@@ -97,8 +98,8 @@ Each `step(dt, walk, ground)`:
    the stride, the pace or the stops on the way; only a stride too long for the leg's reach does.
 7. **The pose.** The caller's pose with `y += pelvis_y_offset`, `roll += torso_roll`, `armL[0] += arm_l_swing`,
    `armR[0] += arm_r_swing`, `tail += tail_yaw` (radians to degrees); `ears = ear_bounce`.
-8. **The legs**, in the walk frame (origin at `(at.x, base - down, at.z)`, `+Z` forward), where `base` is the
-   mean of the two feet's ground (a lifted foot's is its line's height), `top` the higher of the two,
+8. **The legs**, in the walk frame (origin at `(at.x, base - down, at.z)`, `+Z` forward), where `base` is the sum of the
+   mean of the two feet's ground (a lifted foot's is its line's height) and `lag`, `top` the highest of `base` and the two,
    `rest_height = hip_joint.y + knee.y + ankle.y` and `reach = |knee + ankle|`:
    ```
    H.S    = (side * hip_joint.x, pose.y + hip_joint.y, hip_joint.z)
@@ -119,13 +120,18 @@ Each `step(dt, walk, ground)`:
    that foot. A leg reaches its aim `D` when `|E - D| < 1e-5`. A lifted foot out of reach does not bring the hips down:
    its leg stretches towards it.
 
-   `rise` is for a figure that stands between two heights in a crouch so low that no planted leg can fold to its own
-   spot. It is `0` when a planted leg reaches its aim with `down = 0`, and when none does with `down = -most`, where
-   `most = min(top - base, max(0, max over planted feet of room.S))`. Else it is where `high` ends after 12 halvings
-   of `low…high = 0…most`: the middle becomes `high` when a planted leg reaches its aim there, `low` when none does.
+   `rise` is for a crouch lower than a leg can fold: it lifts the hips until every planted foot can have its spot.
+   ```
+   least   = hypot(|knee + rx(atan2(S, C) + π) · ankle|, 0.01)     (the leg folded all the way, with a little to spare)
+   fold(a) = sqrt(max(least² - a², 0))
+   rise    = max(0, max of fold(across.S) - (H.y - A0.y) over the planted feet with A0.y - H.y <= fold(across.S))
+   ```
+   `lag` is for a figure that gets up: its hips start at the height they had as posed, not over the feet's mean. It is `0`
+   for `Walker::new`. On the first step after one with `Feet::AsPosed` it is that step's figure height less the mean of the
+   two feet's ground and less `pelvis_y_offset`, and each later step brings it nearer to `0` by up to `0.5 * dt`.
 9. **Out of the ground.** A lifted foot's line cuts the corner of a step, and hips brought down over one foot can
-   leave the other leg no way to its own spot. For each foot but a planted one whose leg reaches its aim, a planted one
-   first, where `to` is `land` with its height for a lifted foot, and `from` and `to` are both the foot for a planted one:
+   leave the other leg no way to its own spot. For each foot but a planted one whose leg reaches its aim, where `to` is
+   `land` with its height for a lifted foot, and `from` and `to` are both the foot for a planted one:
    ```
    Q.S        = at + rot(heading)((H.S + E.S).xz)
    plane.S(q) = to.S.y + slope.S · (q - to.S.xz)
@@ -137,24 +143,31 @@ Each `step(dt, walk, ground)`:
    bend.S     = 0 when want.S <= 0, want.S when the leg reaches the aim E.S + (0, want.S, 0), else where `low` ends after
                 12 halvings of low…high = 0…want.S: the middle becomes `low` when the leg reaches the aim that much over
                 E.S, `high` when it does not; one of at most 1e-4 is 0. The leg takes the angles for E.S + (0, bend.S, 0)
-   raise      = the largest of min(under.S - bend.S, most.S), and of 0 when a planted leg reaches its aim
+   raise      = the largest of under.S - bend.S, and of 0 when a planted leg reaches its aim
    ```
    So a leg bends to lift its foot over a step, straight up from where it is, and the foot that stands stays where it
    stands. Only when the knee is folded as far as it goes does the figure rise by what is left. On ground that every
    answer puts in one plane there is no step: the figure gives back as much of `drop` as brings the ankle out of the
-   ground. The figure never stands above `base` on a level floor, nor above `top` and the floor it clears elsewhere.
-
-   A planted leg is always stretched to its aim when `drop > 0`, so in all but a crouch lower than `rise` can help one
-   foot stands and the other has the one ask that is left. When none stands, `raise` may be less than 0 and brings the
-   figure down to the ground, and the second foot to ask takes `plane.S(Q.S)` for its floor, or the highest of that and
-   both feet's `from.y` when `uneven(plane.S(Q.S))`.
+   ground, and a leg bends only for what is over that. No foot is left under the ground. A figure stands above `base` on a
+   level floor only in a crouch too low for its legs. When no planted leg reaches its aim, `raise` may be less than 0 and
+   brings the figure down to the ground.
 10. **The placement.** `world = t(at.x, base - down + raise, at.z) · ry(heading - pose.view)`, so the figure faces its
-   heading whatever the pose's `view`; `squash = pose.squash`. With `Feet::AsPosed` the ground is asked once,
-   under `at`, the figure stands at that height and the pose is returned as given. Its feet are planted on `spot.S(0)`
-   with `lead.S = 0`, each at the height that answer gives there, `height + slope · (spot.S(0) - at)`.
+   heading whatever the pose's `view`; `squash = pose.squash`. With `Feet::AsPosed` the figure stands at the height `y0`
+   of the ground under `at`, and the pose is returned as given. Its feet are planted where they can stay when it gets up,
+   with `rest` that of a foot at `side = 0`:
+   ```
+   low(h)  = y0 + pose.y + hip_joint.y - rest_height - h < fold(hypot(rest.x, rest.z - hip_joint.z))
+   out.S   = ±fold(rest.x) - (rest.z - hip_joint.z)         (+ for the foot that stands, step 1's S, - for the other)
+   lead.S  = out.S when low(y0 + slope · (spot.S(0) - at)), else 0
+   foot.y  = the ground asked at spot.S(lead.S)
+   lead.S  = out.S when low(foot.y) and lead.S = 0
+   foot.xz = spot.S(lead.S)
+   ```
+   A foot stays on its spot when the leg can fold to it. A lower figure has one foot ahead of its hips and the one that
+   lifts next behind, each as far as the folded leg is long, so it gets up with both feet on the ground and in place.
 
-The ground is asked at most three times a step (once a foot and once more under an ankle that is lifted or off its spot, or
-once as posed) and no answer is kept for the next step. No random number is drawn. `walk-conformance-v2.json` holds the neutral figure walked
+The ground is asked at most four times a step (once a foot and once more under each ankle that is lifted or off its spot; as
+posed, once under the figure and once a foot) and no answer is kept for the next step. No random number is drawn. `walk-conformance-v2.json` holds the neutral figure walked
 over a level floor, a ramp and a kerb, straight and through a sharp turn, every tenth step's stance, to `1e-5` (except the leg IK degree
 fields `legL`, `legR`, `kneeL`, `kneeR`, where `acos` at full reach and small `hypot(P.x, P.y)` magnifies
 1-ulp platform `libm` differences when converted to degrees; those use a fixed `ik_angle_tolerance` of `5e-3`

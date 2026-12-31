@@ -1,6 +1,6 @@
 use super::foot::Foot;
 use super::legs::Legs;
-use super::{FRAC_PI_2, Ground, GroundPoint, Level, PI, TAU, Walker};
+use super::{FRAC_PI_2, Feet, Ground, GroundPoint, Level, PI, TAU, Walker};
 use crate::tests::{Figure, neutral};
 use proptest::prelude::*;
 
@@ -81,7 +81,7 @@ fn a_step_that_ends_right_on_a_landing_stops_there() -> serde_json::Result<()> {
     (walker.phase, walker.speed) = (0.0, 0.25);
     let next = 0.25 * walker.gait.pace * 4.0 * walker.cycle();
     assert_eq!(next.to_bits(), landing.to_bits(), "the step ends on it");
-    walker.settle(4.0);
+    walker.settle(4.0, Feet::Placed);
     assert_eq!(walker.phase.to_bits(), landing.to_bits());
     assert_eq!(walker.speed.to_bits(), 0.0_f32.to_bits());
     Ok(())
