@@ -49,6 +49,7 @@ proptest! {
             stride: 0.2,
             hip: land,
             reach: 1.0,
+            spread: 1.0,
         };
         for _ in 0..3 {
             let got = foot.plant(true, 1.0, &tether, &ground);
@@ -64,19 +65,22 @@ proptest! {
         spot in spot(),
         turn in -3.0_f32..3.0,
         stride in 0.05_f32..0.3,
-        reach in 0.05_f32..0.6,
+        [reach, narrow] in [0.05_f32..0.6, 0.5_f32..1.0],
         lead in -1.0_f32..1.0,
     ) {
         let (sin, cos) = turn.sin_cos();
-        let tether = Tether { spot, forward: [sin, cos], stride, hip: spot, reach };
+        let spread = reach * narrow;
+        let tether = Tether { spot, forward: [sin, cos], stride, hip: spot, reach, spread };
         let mut foot = Foot { lead, ..foot(own) };
         let got = foot.plant(false, 0.5, &tether, &ground);
         let far = |xz: [f32; 2]| (xz[0] - spot[0]).hypot(xz[1] - spot[1]);
         let most = reach.min((STANCE + SPARE) * stride);
         prop_assert!(far(foot.xz) <= most + NEAR, "{} over {most}", far(foot.xz));
+        let aside = (foot.xz[0] - spot[0]) * cos - (foot.xz[1] - spot[1]) * sin;
+        prop_assert!(aside.abs() <= spread + NEAR, "{aside} over {spread}");
         prop_assert!((got.ground - ground.at(foot.xz[0], foot.xz[1]).height).abs() < NEAR);
         let kept = foot.xz.map(f32::to_bits) == own.map(f32::to_bits);
-        prop_assert_eq!(kept || far(own) > reach.min(stride), true);
+        prop_assert_eq!(kept || far(own) > spread.min(stride), true);
         let again = foot.plant(false, 0.5, &tether, &ground);
         prop_assert!(length(sub(again.point, got.point)) < NEAR);
     }

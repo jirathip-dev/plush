@@ -82,53 +82,79 @@ Each `step(dt, walk, ground)`:
    (`s = 0`). `lead.S` is then how far it stands ahead of its spot, `forward · (foot.xz - spot.S(0))`, and each later
    step takes its `moved` off: where the foot would be, from its spot, had the body not turned. `Walker::new` starts it
    at `0`. The foot holds its `(x, z)` until the body turns away and leaves it behind: one farther than `slack` from
-   `spot.S(0)` is drawn along, and so is one out of its leg's `reach` (step 8's) from the hip joint. It asks the ground at
-   the point it ends on and stands at the height given.
+   `spot.S(0)` is drawn along, and so is one out of its leg's `reach` (step 8's) from the hip joint, or farther to a side
+   of it than `spread`: a leg stretched to its `reach` gets no farther aside, as its joints are not in one line (`P` is
+   step 8's). It asks the ground at the point it ends on and stands at the height given.
    ```
    slack   = 0.1 * stride_length + clamp(|lead.S|, stride_length, 2 * stride_length)
    hip.S   = at + rot(heading)(side * hip_joint.x, hip_joint.z)
-   foot.xz = within(hip.S, reach, within(spot.S(0), slack, foot.xz))
+   foot.xz = aside(within(hip.S, reach, within(spot.S(0), slack, foot.xz)))
    within(c, r, p) = c + (p - c) * r / |p - c|  when |p - c| > r, else p
+   spread  = hypot(P.x, P.y)  for |D| = reach
+   aside(p) = hip.S + rot(heading)(clamp(q.x, -spread, spread), q.z)  where q = rot(-heading)(p - hip.S)
    ```
    A walk that does not turn never leaves a foot more than `|lead.S|` from its spot, so the slack draws none, whatever
    the stride, the pace or the stops on the way; only a stride too long for the leg's reach does.
 7. **The pose.** The caller's pose with `y += pelvis_y_offset`, `roll += torso_roll`, `armL[0] += arm_l_swing`,
    `armR[0] += arm_r_swing`, `tail += tail_yaw` (radians to degrees); `ears = ear_bounce`.
-8. **The legs**, in the walk frame (origin at `(at.x, base - drop, at.z)`, `+Z` forward), where `base` is the
-   mean of the two feet's ground (a lifted foot's is its line's height), `rest_height = hip_joint.y + knee.y + ankle.y`
-   and `reach = |knee + ankle|`:
+8. **The legs**, in the walk frame (origin at `(at.x, base - down, at.z)`, `+Z` forward), where `base` is the
+   mean of the two feet's ground (a lifted foot's is its line's height), `top` the higher of the two,
+   `rest_height = hip_joint.y + knee.y + ankle.y` and `reach = |knee + ankle|`:
    ```
    H.S    = (side * hip_joint.x, pose.y + hip_joint.y, hip_joint.z)
-   A.S    = (rot(-heading)(foot.xz - at), foot.y + rest_height - base + drop)
-   drop   = max(0, max over planted feet of (H.y - A0.y - sqrt(max(reach² - across², 0))))
+   A.S    = (rot(-heading)(foot.xz - at), foot.y + rest_height - base + down)
+   room.S = sqrt(max(reach² - across², 0)) - (H.y - A0.y)
+   drop   = max(0, max over planted feet of -room.S)
+   down   = drop, or -rise when drop = 0
    D      = A.S - H.S
    C      = knee.y * ankle.y + knee.z * ankle.z,   S = knee.z * ankle.y - knee.y * ankle.z
    kneeS  = max(0, atan2(S, C) + acos(clamp(((|D|² - |knee|² - |ankle|²) / 2 - knee.x * ankle.x) / hypot(C, S), -1, 1)))
    P      = knee + rx(kneeS) · ankle
    legS.1 = whichever of wrap(±acos(clamp(D.x / hypot(P.x, P.y), -1, 1)) - atan2(P.y, P.x)) is nearer 0
    legS.0 = wrap(atan2(D.z, D.y) - atan2(P.z, sin(legS.1) * P.x + cos(legS.1) * P.y))
+   E.S    = rx(legS.0) · rz(legS.1) · P                 (the ankle the angles give, from the hip)
    ankleS = clamp(-atan(slope.x * sin heading + slope.z * cos heading), -30°, 30°)
    ```
-   `A0` is `A` with `drop = 0`, `across` the horizontal distance from `H` to `A`, and `slope` the answer asked for
-   that foot. A lifted foot out of reach does not bring the hips down: its leg stretches towards it.
-9. **Out of the ground.** Hips brought down over one foot can leave the other leg no way to its own spot, and it
-   ends off its aim. The figure then gives back as much of `drop` as brings that ankle out of the ground:
+   `A0` is `A` with `down = 0`, `across` the horizontal distance from `H` to `A`, and `slope` the answer asked for
+   that foot. A leg reaches its aim `D` when `|E - D| < 1e-5`. A lifted foot out of reach does not bring the hips down:
+   its leg stretches towards it.
+
+   `rise` is for a figure that stands between two heights in a crouch so low that no planted leg can fold to its own
+   spot. It is `0` when a planted leg reaches its aim with `down = 0`, and when none does with `down = -most`, where
+   `most = min(top - base, max(0, max over planted feet of room.S))`. Else it is where `high` ends after 12 halvings
+   of `low…high = 0…most`: the middle becomes `high` when a planted leg reaches its aim there, `low` when none does.
+9. **Out of the ground.** A lifted foot's line cuts the corner of a step, and hips brought down over one foot can
+   leave the other leg no way to its own spot. For each foot but a planted one whose leg reaches its aim, a planted one
+   first, where `to` is `land` with its height for a lifted foot, and `from` and `to` are both the foot for a planted one:
    ```
-   E.S     = rx(legS.0) · rz(legS.1) · P                 (the ankle the angles give, from the hip)
-   Q.S     = at + rot(heading)((H.S + E.S).xz)
-   floor.S = the ground asked at Q.S for a lifted foot, foot.y + slope · (Q.S - foot.xz) for a planted one
-   under.S = floor.S + rest_height - (base - drop + H.y + E.y)
-   miss.S  = |E.y - D.y| + |(E.x - D.x, E.z - D.z)|
-   raise   = max(0, min(drop, max over both feet of min(under.S, miss.S)))
+   Q.S        = at + rot(heading)((H.S + E.S).xz)
+   plane.S(q) = to.S.y + slope.S · (q - to.S.xz)
+   uneven(h)  = |h - plane.F(Q.S)| > 1e-4 or |from.F.y - plane.F(from.F.xz)| > 1e-4,   for either foot F
+   floor.S    = the ground asked at Q.S
+   under.S    = floor.S + rest_height - (base - down + H.y + E.y)
+   most.S     = max(drop, max(top, floor.S) - (base - down))
+   want.S     = under.S when uneven(floor.S), else under.S - most.S
+   bend.S     = 0 when want.S <= 0, want.S when the leg reaches the aim E.S + (0, want.S, 0), else where `low` ends after
+                12 halvings of low…high = 0…want.S: the middle becomes `low` when the leg reaches the aim that much over
+                E.S, `high` when it does not; one of at most 1e-4 is 0. The leg takes the angles for E.S + (0, bend.S, 0)
+   raise      = the largest of min(under.S - bend.S, most.S), and of 0 when a planted leg reaches its aim
    ```
-   A leg that ends on its aim misses nothing and raises nothing, and the figure never stands above `base`.
-10. **The placement.** `world = t(at.x, base - drop + raise, at.z) · ry(heading - pose.view)`, so the figure faces its
+   So a leg bends to lift its foot over a step, straight up from where it is, and the foot that stands stays where it
+   stands. Only when the knee is folded as far as it goes does the figure rise by what is left. On ground that every
+   answer puts in one plane there is no step: the figure gives back as much of `drop` as brings the ankle out of the
+   ground. The figure never stands above `base` on a level floor, nor above `top` and the floor it clears elsewhere.
+
+   A planted leg is always stretched to its aim when `drop > 0`, so in all but a crouch lower than `rise` can help one
+   foot stands and the other has the one ask that is left. When none stands, `raise` may be less than 0 and brings the
+   figure down to the ground, and the second foot to ask takes `plane.S(Q.S)` for its floor, or the highest of that and
+   both feet's `from.y` when `uneven(plane.S(Q.S))`.
+10. **The placement.** `world = t(at.x, base - down + raise, at.z) · ry(heading - pose.view)`, so the figure faces its
    heading whatever the pose's `view`; `squash = pose.squash`. With `Feet::AsPosed` the ground is asked once,
    under `at`, the figure stands at that height and the pose is returned as given. Its feet are planted on `spot.S(0)`
    with `lead.S = 0`, each at the height that answer gives there, `height + slope · (spot.S(0) - at)`.
 
-The ground is asked at most three times a step (once a foot and once more under a lifted ankle, or once as posed) and no answer is
-kept for the next step. No random number is drawn. `walk-conformance-v2.json` holds the neutral figure walked
+The ground is asked at most three times a step (once a foot and once more under an ankle that is lifted or off its spot, or
+once as posed) and no answer is kept for the next step. No random number is drawn. `walk-conformance-v2.json` holds the neutral figure walked
 over a level floor, a ramp and a kerb, straight and through a sharp turn, every tenth step's stance, to `1e-5` (except the leg IK degree
 fields `legL`, `legR`, `kneeL`, `kneeR`, where `acos` at full reach and small `hypot(P.x, P.y)` magnifies
 1-ulp platform `libm` differences when converted to degrees; those use a fixed `ik_angle_tolerance` of `5e-3`

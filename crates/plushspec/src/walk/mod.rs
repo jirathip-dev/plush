@@ -56,6 +56,7 @@ pub struct Stance {
 pub struct Walker {
     gait: PlushGait,
     legs: Legs,
+    spread: f32,
     at: [f32; 2],
     heading: f32,
     phase: f32,
@@ -67,9 +68,11 @@ impl Walker {
     /// A figure with this rig and gait, standing at `at` (x, z), facing `heading` (radians about +y; 0 faces +z).
     #[must_use]
     pub fn new(rig: &PlushRigSpec, gait: PlushGait, at: [f32; 2], heading: f32) -> Self {
+        let legs = Legs::of(rig);
         let mut walker = Self {
             gait,
-            legs: Legs::of(rig),
+            legs,
+            spread: legs.spread(),
             at,
             heading,
             phase: 0.0,
@@ -241,6 +244,7 @@ impl Walker {
             stride: self.gait.stride_length,
             hip: self.beside([s * self.legs.hip[0], self.legs.hip[2]]),
             reach: self.legs.reach(),
+            spread: self.spread,
         });
         let sides = lifts
             .into_iter()

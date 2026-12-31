@@ -19,6 +19,8 @@ pub(super) struct Footing {
     pub(super) point: V3,
     pub(super) ground: f32,
     pub(super) slope: [f32; 2],
+    pub(super) from: V3,
+    pub(super) to: V3,
     pub(super) planted: bool,
 }
 
@@ -28,6 +30,7 @@ pub(super) struct Tether {
     pub(super) stride: f32,
     pub(super) hip: [f32; 2],
     pub(super) reach: f32,
+    pub(super) spread: f32,
 }
 
 impl Tether {
@@ -39,7 +42,11 @@ impl Tether {
     fn hold(&self, xz: [f32; 2], lead: f32) -> [f32; 2] {
         let far = lead.abs().min(STANCE * self.stride).max(self.stride);
         let slack = SPARE.mul_add(self.stride, far).max(0.0);
-        within(self.hip, self.reach, within(self.spot, slack, xz))
+        let [x, z] = within(self.hip, self.reach, within(self.spot, slack, xz));
+        let ([hx, hz], [fx, fz]) = (self.hip, self.forward);
+        let aside = (x - hx) * fz - (z - hz) * fx;
+        let over = aside - aside.clamp(-self.spread, self.spread);
+        [x - over * fz, z + over * fx]
     }
 }
 
@@ -79,6 +86,8 @@ impl Foot {
             point: [line[0], line[1] + lift, line[2]],
             ground: line[1],
             slope: asked.slope,
+            from: self.from,
+            to: self.to,
             planted: false,
         }
     }
@@ -103,10 +112,13 @@ impl Foot {
         self.xz = tether.hold(self.xz, self.lead);
         let asked = ground.at(self.xz[0], self.xz[1]);
         self.height = Some(asked.height);
+        let point = [self.xz[0], asked.height, self.xz[1]];
         Footing {
-            point: [self.xz[0], asked.height, self.xz[1]],
+            point,
             ground: asked.height,
             slope: asked.slope,
+            from: point,
+            to: point,
             planted: true,
         }
     }

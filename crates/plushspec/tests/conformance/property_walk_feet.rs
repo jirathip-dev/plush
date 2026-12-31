@@ -1,6 +1,6 @@
 use super::cycles::config;
 use super::walk_feet::{Straight, figure};
-use super::walk_grounds::grounds;
+use super::walk_grounds::{Stairs, grounds};
 use proptest::prelude::*;
 
 proptest! {
@@ -33,4 +33,33 @@ proptest! {
         let (slid, off) = (walk.slid, walk.off);
         prop_assert!(slid <= 1e-3 && off <= 1e-4, "a planted foot slid {slid}, {off} off the ground");
     }
+
+    #[test]
+    fn no_planted_foot_slides_or_leaves_its_stair_while_the_other_knee_can_bend(
+        heading in -3.0_f32..3.0,
+        stride in 0.08_f32..0.24,
+        dt in 0.005_f32..0.04,
+    ) {
+        climbs(heading, stride, dt)?;
+    }
+}
+
+fn climbs(heading: f32, stride: f32, dt: f32) -> Result<(), TestCaseError> {
+    let figure = figure(stride, 0.62).map_err(|e| TestCaseError::fail(e.to_string()))?;
+    let mut walk = Straight::new(figure, heading);
+    walk.ground = &Stairs;
+    for _ in 0..200 {
+        walk.step(dt, Some(90.0));
+    }
+    let (slid, off, loose, jump) = (walk.slid, walk.off, walk.loose, walk.jump);
+    prop_assert!(slid <= 1e-3, "a planted foot slid {slid}");
+    prop_assert!(loose <= 1e-3, "one lifts {loose} with a knee left to bend");
+    prop_assert!(off <= 0.04, "a planted foot was {off} off");
+    prop_assert!(jump < 0.18 + 1.5 * dt, "a foot jumped {jump}");
+    Ok(())
+}
+
+#[test]
+fn bug_183_a_planted_foot_stays_down_while_the_other_clears_a_step() -> Result<(), TestCaseError> {
+    climbs(-1.4, 0.2, 1.0 / 60.0)
 }

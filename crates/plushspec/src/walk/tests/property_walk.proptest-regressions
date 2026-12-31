@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f5bc20ff8e9ade2ed33991ba793104987ae1b6f7368f935f4407b1c5297f631d # shrinks to ground = Slope { height: 0.0, rise: [0.0, 0.0] }, spot = [0.0, 0.0], heading = 0.0, dt = 0.01, [placed, level] = [true, false], y = -0.2313379, kerb = 0.0

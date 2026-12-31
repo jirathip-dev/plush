@@ -1,4 +1,4 @@
-use plushspec::walk::Ground;
+use plushspec::walk::{Ground, Stance};
 use plushspec::{PlushGait, PlushRigSpec};
 use proptest::prelude::*;
 use serde::Deserialize;
@@ -17,39 +17,54 @@ fn figure() -> Result<Figure, TestCaseError> {
     serde_json::from_str(text).map_err(|e| TestCaseError::fail(e.to_string()))
 }
 
+const HAIR: f32 = 1e-5;
+const TREAD: f32 = 0.3;
+
+fn gaps(rig: &PlushRigSpec, stance: &Stance, ground: &dyn Ground) -> [[f32; 3]; 2] {
+    let contact = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
+    rig.skeleton(&stance.pose, 0.0, 0.0).shoe.map(|shoe| {
+        let [x, y, z] = stance.place.world.then(&shoe).origin;
+        [-HAIR, 0.0, HAIR].map(|hair| y - ground.at(x, z + hair).height - contact)
+    })
+}
+
+fn awake() -> impl Strategy<Value = Activity> {
+    activity().prop_filter("asleep it lies", |activity| *activity != Activity::Sleep)
+}
+
+fn towards() -> impl Strategy<Value = Option<[f32; 2]>> {
+    prop::option::weighted(0.7, prop::array::uniform2(-3.0_f32..3.0))
+}
+
 proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn a_foot_stays_planted_on_stairs_and_slopes_and_none_sinks_in_a_slope(
+    fn a_foot_stays_planted_and_none_sinks_however_a_toy_goes_over_stairs_and_slopes(
         rise in -0.27_f32..0.27,
-        stairs in any::<bool>(),
-        mut towards in prop::array::uniform2(-3.0_f32..3.0),
-        expression in expression(),
+        on_stairs in any::<bool>(),
+        at in prop::array::uniform2(-0.3_f32..0.3),
+        heading in -3.0_f32..3.0,
+        stride in 0.08_f32..0.25,
+        acts in prop::collection::vec((towards(), awake(), expression(), 1_u8..120), 1..5),
         dt in 0.005_f32..0.04,
     ) {
-        let Figure { gait, rig } = figure()?;
-        let rise = if stairs { rise.abs() } else { rise };
-        if stairs {
-            towards = [0.0, 3.0];
-        }
-        let ground = SurfaceQuery::new(|_, z| if stairs {
-            (0.3 * rise * (z / 0.3).floor(), [0.0; 2])
-        } else {
-            (rise * z, [0.0, rise])
-        });
-        let contact = rig.hip_joint[1] + rig.knee[1] + rig.ankle[1];
-        let heading = towards[0].atan2(towards[1]);
-        let mut walker = FootedWalker::new(&rig, gait, [0.0; 2], heading);
-        for _ in 0..120 {
-            let stance = walker.step(dt, Some(towards), Activity::Walk, expression, &ground);
-            let shoes = rig.skeleton(&stance.pose, 0.0, 0.0).shoe;
-            let shoes = shoes.map(|shoe| stance.place.world.then(&shoe).origin);
-            let edge = |z: f32| stairs && (z / 0.3 - (z / 0.3).round()).abs() < 0.03;
-            let on_edge = shoes.iter().any(|[_, _, z]| edge(*z));
-            let gaps = shoes.map(|[x, y, z]| y - ground.at(x, z).height - contact);
-            prop_assert!(on_edge || gaps.iter().any(|gap| gap.abs() < 1e-3), "{gaps:?}");
-            prop_assert!(on_edge || gaps.iter().all(|gap| *gap > -1e-3), "{gaps:?}");
+        let Figure { mut gait, rig } = figure()?;
+        gait.stride_length = stride;
+        let slope = SurfaceQuery::new(|_, z| (rise * z, [0.0, rise]));
+        let step = TREAD * rise.abs();
+        let stairs = SurfaceQuery::new(|_, z| (step * (z / TREAD).floor(), [0.0; 2]));
+        let ground: &dyn Ground = if on_stairs { &stairs } else { &slope };
+        let mut walker = FootedWalker::new(&rig, gait, at, heading);
+        for (towards, activity, expression, steps) in acts {
+            for _ in 0..steps {
+                let stance = walker.step(dt, towards, activity, expression, ground);
+                let gaps = gaps(&rig, &stance, ground);
+                let stands = |gaps: &[f32; 3]| gaps.iter().any(|gap| gap.abs() < 1e-3);
+                let is_out = |gaps: &[f32; 3]| gaps.iter().any(|gap| *gap > -1e-3);
+                prop_assert!(gaps.iter().any(stands), "{gaps:?}");
+                prop_assert!(gaps.iter().all(is_out), "{gaps:?}");
+            }
         }
     }
 

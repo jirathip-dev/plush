@@ -5,6 +5,8 @@ use plushspec::walk::{Feet, Ground, Level, Stance, Walk, Walker};
 
 const DT: f32 = 1.0 / 60.0;
 const HELD: f32 = 1e-4;
+const HAIR: f32 = 1e-5;
+const FOLDED: f32 = 161.5;
 
 pub(super) fn figure(stride_length: f32, pace: f32) -> Checked<Figure> {
     let mut figure = Figure::neutral()?;
@@ -20,6 +22,9 @@ pub(super) struct Straight {
     held: [Option<[f32; 2]>; 2],
     pub(super) slid: f32,
     pub(super) off: f32,
+    pub(super) loose: f32,
+    pub(super) jump: f32,
+    last: [f32; 2],
     landings: usize,
     lowest_hip: f32,
 }
@@ -34,6 +39,9 @@ impl Straight {
             held: [None; 2],
             slid: 0.0,
             off: 0.0,
+            loose: 0.0,
+            jump: 0.0,
+            last: [f32::NAN; 2],
             landings: 0,
             lowest_hip: f32::INFINITY,
         }
@@ -52,11 +60,21 @@ impl Straight {
         let still = stance.speed <= 0.0;
         let planted = [still || swing <= 0.0, still || swing >= 0.0];
         let shoes = self.figure.rig.skeleton(&stance.pose, 0.0, 0.0).shoe;
-        for ((held, planted), shoe) in self.held.iter_mut().zip(planted).zip(shoes) {
+        let others = [stance.pose.knee_r, stance.pose.knee_l];
+        let feet = self.held.iter_mut().zip(&mut self.last).zip(planted);
+        for ((((held, last), planted), other), shoe) in feet.zip(others).zip(shoes) {
             let [x, y, z] = stance.place.world.then(&shoe).origin;
+            self.jump = self.jump.max((y - std::mem::replace(last, y)).abs());
             if planted {
-                let floor = self.ground.at(x, z).height + self.figure.ankle();
-                self.off = self.off.max((y - floor).abs());
+                let sole = y - self.figure.ankle();
+                let off = [-HAIR, 0.0, HAIR]
+                    .map(|hair| (sole - self.ground.at(x, z + hair).height).abs())
+                    .into_iter()
+                    .fold(f32::INFINITY, f32::min);
+                self.off = self.off.max(off);
+                if other < FOLDED {
+                    self.loose = self.loose.max(off);
+                }
             }
             if !planted {
                 *held = None;

@@ -31,10 +31,17 @@ struct Kerb;
 
 impl Ground for Kerb {
     fn at(&self, _x: f32, z: f32) -> GroundPoint {
-        GroundPoint {
-            height: if z >= 0.7 { 0.05 } else { 0.0 },
-            slope: [0.0, 0.0],
-        }
+        let (height, slope) = (if z >= 0.7 { 0.05 } else { 0.0 }, [0.0; 2]);
+        GroundPoint { height, slope }
+    }
+}
+
+pub(super) struct Stairs;
+
+impl Ground for Stairs {
+    fn at(&self, _x: f32, z: f32) -> GroundPoint {
+        let (height, slope) = (0.08 * (z / 0.3).floor(), [0.0; 2]);
+        GroundPoint { height, slope }
     }
 }
 

@@ -583,10 +583,11 @@ type answers the Rust walker (§5).
 5. The hips ride at the pose's own height over the two feet's ground, with the gait's bob. Each leg's hip,
    knee and ankle angles are solved from the hip joint to the foot over the rig's two bones and written into
    the pose. A planted foot far from the hip brings the hips down, but
-   not so far that the other leg, with no room to place its foot, puts it in the ground.
+   not so far that the other leg, with no room to place its foot, puts it in the ground. A leg bends to lift its
+   foot over a step that its way would cut through, and only where it cannot bend does the figure rise instead.
 6. Standing, both feet are planted under the hips. On a slope the figure stays upright and the soles tilt.
 7. `Feet::AsPosed` stands the figure on the ground under it and leaves the pose's legs alone.
-8. It asks the ground at most three times a step: at each foot's point and under a lifted ankle, or under the
+8. It asks the ground at most three times a step: at each foot's point and under an ankle off its spot, or under the
    figure as posed. It keeps no answer for the next step, so a floor that moves works. It draws no random number.
 
 **The tests**, through `Walker` alone, on a level floor, a ramp and a kerb:
