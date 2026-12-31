@@ -1,9 +1,10 @@
 use std::f32::consts::TAU;
 
 use loom_render::{Mat4, Vec3};
-use plushspec::PlushRigPose;
+use plushspec::{PlushGait, PlushRigPose, PlushRigSpec};
 use proptest::prelude::*;
 use proptest::sample::select;
+use serde::Deserialize;
 
 use crate::articulated::extent;
 use crate::{
@@ -15,6 +16,17 @@ use crate::{
 mod cycles;
 
 pub(crate) use cycles::{config, finite};
+
+#[derive(Deserialize)]
+pub(crate) struct Figure {
+    pub(crate) gait: PlushGait,
+    pub(crate) rig: PlushRigSpec,
+}
+
+pub(crate) fn figure() -> Result<Figure, TestCaseError> {
+    let text = include_str!("../../../../../spec/fixtures/neutral-figure.json");
+    serde_json::from_str(text).map_err(|e| TestCaseError::fail(e.to_string()))
+}
 
 pub(crate) fn activity() -> impl Strategy<Value = Activity> {
     use Activity::{Carry, Celebrate, Idle, Rest, Sleep, Walk, Work};

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0403ce081939492c802cc6e9fa9e9e443465dd669cb7b51b8e1c5898dc1f75a4 # shrinks to own = Bear, reaction = Dodge, mut base = PlushRigPose { label: "", view: 0.0, y: 0.07226877, lean: 0.0, roll: 0.0, splay: 22.0, head: [-12.0, -5.420158, -1.7155353], arm_l: [-165.84032, -22.0], arm_r: [-144.15968, 22.0], leg_l: [0.0, 0.0], leg_r: [0.0, 0.0], ankle_l: 0.0, ankle_r: 0.0, tail: -21.680632, elbow_l: 0.0, elbow_r: 0.0, knee_l: 0.0, knee_r: 0.0, squash: 0.0, eyes: "open", tongue: Flag(false), mouth: Flag(true), chalky: Flag(false), lie: Flag(false) }, view = 0.0, trip = Some(Trip { runs: 0.7711324, ticks: [24, 7], turn: Some(-0.92179036), rise: -0.1901676 }), knees = [0.0, 0.0], thighs = [0.0, 0.0], out = 0.0
+cc dee028354c18c738ad0fae95180dd3d71a57493d2f498bfc5dacf6045c48517e # shrinks to own = Fox, reaction = Knockdown, mut base = PlushRigPose { label: "", view: 0.0, y: -0.18, lean: 22.0, roll: 0.0, splay: 22.0, head: [26.0, 0.0, 0.0], arm_l: [-24.0, 16.0], arm_r: [-24.0, -16.0], leg_l: [0.0, 0.0], leg_r: [0.0, 0.0], ankle_l: 0.0, ankle_r: 0.0, tail: 0.0, elbow_l: 0.0, elbow_r: 0.0, knee_l: 0.0, knee_r: 0.0, squash: 0.0, eyes: "shut", tongue: Flag(false), mouth: Flag(false), chalky: Flag(false), lie: Flag(false) }, view = 0.0, trip = Some(Trip { runs: 0.90363526, ticks: [35, 0], turn: None, rise: 0.15108219 }), knees = [0.0, 0.0], thighs = [0.0, 0.0], out = 0.0

@@ -1,21 +1,9 @@
+use plushspec::PlushRigSpec;
 use plushspec::walk::{Ground, Stance};
-use plushspec::{PlushGait, PlushRigSpec};
 use proptest::prelude::*;
-use serde::Deserialize;
 
-use crate::gesture::tests::any::{activity, config, expression, finite};
+use crate::gesture::tests::any::{Figure, activity, config, expression, figure, finite};
 use crate::{Activity, Expression, FootedWalker, SurfaceQuery, activity_pose};
-
-#[derive(Deserialize)]
-struct Figure {
-    gait: PlushGait,
-    rig: PlushRigSpec,
-}
-
-fn figure() -> Result<Figure, TestCaseError> {
-    let text = include_str!("../../../../../spec/fixtures/neutral-figure.json");
-    serde_json::from_str(text).map_err(|e| TestCaseError::fail(e.to_string()))
-}
 
 const HAIR: f32 = 1e-5;
 const TREAD: f32 = 0.3;

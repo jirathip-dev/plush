@@ -9,6 +9,7 @@ mod motion;
 mod portrait;
 mod reference;
 mod talk;
+mod turning;
 
 use std::collections::BTreeMap;
 use std::error::Error;
